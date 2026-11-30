@@ -22131,6 +22131,28 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
     if (typeof toast === 'function') toast('📥 Planilha gerada: ' + A[0].n + ' de agência e ' + A[1].n + ' sem registro.');
   };
+  // um arquivo só para Agência ou só para Sem registro
+  function baixar(blob, nome) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000); }
+  function arqExt(tipo, mes, ano) {
+    var ext = DB.g('colab-ext').filter(function (c) { return c.st !== 'Encerrado' && (tipo === 'agencia' ? c.tipo === 'agencia' : c.tipo !== 'agencia'); }).sort(function (a, b) { return (a.n || '').localeCompare(b.n || ''); });
+    var A = tipo === 'agencia' ? aba('AGÊNCIA', 'RELAÇÃO DE LANÇAMENTOS DO MÊS – COLABORADORES DE AGÊNCIA', ext, mes, ano) : aba('SEM REGISTRO', 'RELAÇÃO DE LANÇAMENTOS DO MÊS – COLABORADORES SEM REGISTRO', ext, mes, ano);
+    baixar(xlsx([A]), String(mes + 1).padStart(2, '0') + '_' + ano + '_LANÇAMENTOS - ' + (tipo === 'agencia' ? 'AGÊNCIA' : 'SEM REGISTRO') + '.xlsx');
+    return A.n;
+  }
+  window.flArqSeparado = async function (tipo) {
+    var mn = el('fl-sep-menu'); if (mn) mn.style.display = 'none';
+    if (typeof window.flLinhaMes !== 'function') { alert('Abra os Lançamentos da folha novamente.'); return; }
+    var mes = +el('fl-mes').value, ano = +el('fl-ano').value, msg = [];
+    if (tipo === 'clt' || tipo === 'todos') await flExportar();
+    if (tipo === 'agencia' || tipo === 'todos') { if (tipo === 'todos') await new Promise(function (r) { setTimeout(r, 700); }); msg.push(arqExt('agencia', mes, ano) + ' de agência'); }
+    if (tipo === 'semreg' || tipo === 'todos') { if (tipo === 'todos') await new Promise(function (r) { setTimeout(r, 700); }); msg.push(arqExt('semreg', mes, ano) + ' sem registro'); }
+    if (msg.length && typeof toast === 'function') toast('📥 Arquivo' + (msg.length > 1 ? 's' : '') + ' gerado' + (msg.length > 1 ? 's' : '') + ': ' + msg.join(' · ') + (tipo === 'todos' ? ' (+ CLT)' : ''));
+  };
+  window.flSepMenu = function (ev) {
+    if (ev) ev.stopPropagation();
+    var m = el('fl-sep-menu'); if (!m) return; m.style.display = m.style.display === 'block' ? 'none' : 'block';
+  };
+  document.addEventListener('click', function (e) { var m = el('fl-sep-menu'); if (m && m.style.display === 'block' && !e.target.closest('#fl-sep-wrap')) m.style.display = 'none'; });
   window.flExtXlsx = function (mes, ano) { var ext = DB.g('colab-ext').filter(function (c) { return c.st !== 'Encerrado'; }); return xlsx([aba('AGÊNCIA', 'T', ext.filter(function (c) { return c.tipo === 'agencia'; }), mes, ano), aba('SEM REGISTRO', 'T', ext.filter(function (c) { return c.tipo !== 'agencia'; }), mes, ano)]); };
   var _ab = window.flAbrir;
   if (typeof _ab === 'function') {
@@ -22138,6 +22160,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       var r = _ab.apply(this, arguments);
       try {
         if (!el('btn-flext')) { var b = document.querySelector('#modal-folha-lanc button[onclick="flExportar()"]'); if (b) b.insertAdjacentHTML('afterend', '<button class="btn btn-outline" id="btn-flext" onclick="flExportarExt()" title="Lançamentos do mês dos colaboradores de agência e sem registro (uma aba para cada)">📥 Agência e Sem registro (Excel)</button>'); }
+        if (!el('fl-sep-wrap')) { var b2 = el('btn-flext') || document.querySelector('#modal-folha-lanc button[onclick="flExportar()"]'); if (b2) b2.insertAdjacentHTML('afterend', '<span id="fl-sep-wrap" style="position:relative;display:inline-block;"><button class="btn btn-primary" type="button" onclick="flSepMenu(event)" title="Gerar um arquivo para cada tipo de colaborador">📥 Gerar arquivo separado ▾</button><div id="fl-sep-menu" style="display:none;position:absolute;right:0;top:calc(100% + 4px);z-index:50;min-width:260px;background:#fff;border:1px solid #ddd;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.15);overflow:hidden;"><button type="button" onclick="flArqSeparado(\'clt\')" style="display:block;width:100%;text-align:left;padding:8px 12px;border:0;background:#fff;cursor:pointer;font-size:13px;" onmouseover="this.style.background=\'#f5f5f5\'" onmouseout="this.style.background=\'#fff\'"><b>👔 CLT</b><br><small style="color:#777;">Planilha da contabilidade (uma aba por empresa)</small></button><button type="button" onclick="flArqSeparado(\'agencia\')" style="display:block;width:100%;text-align:left;padding:8px 12px;border:0;background:#fff;cursor:pointer;font-size:13px;" onmouseover="this.style.background=\'#f5f5f5\'" onmouseout="this.style.background=\'#fff\'"><b>🏢 Agência</b><br><small style="color:#777;">Só os colaboradores de agência</small></button><button type="button" onclick="flArqSeparado(\'semreg\')" style="display:block;width:100%;text-align:left;padding:8px 12px;border:0;background:#fff;cursor:pointer;font-size:13px;" onmouseover="this.style.background=\'#f5f5f5\'" onmouseout="this.style.background=\'#fff\'"><b>📝 Sem registro</b><br><small style="color:#777;">Só os colaboradores sem registro</small></button><button type="button" onclick="flArqSeparado(\'todos\')" style="display:block;width:100%;text-align:left;padding:8px 12px;border:0;background:#fff;cursor:pointer;font-size:13px;" onmouseover="this.style.background=\'#f5f5f5\'" onmouseout="this.style.background=\'#fff\'"><b>📦 Os 3 arquivos</b><br><small style="color:#777;">CLT, Agência e Sem registro, cada um no seu arquivo</small></button></div></span>'); }
       } catch (e) {}
       return r;
     };
