@@ -27547,7 +27547,12 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
         var adm = p.adm || (f && f.adm) || '';
         if (adm && adm.slice(0, 7) === comp) { var dA = +adm.slice(8, 10); if (dA >= 16) { dias = 0; obs.push('admitido em ' + br(adm) + ' (após o dia 15): sem adiantamento'); } else { dias -= dA - 1; obs.push('admitido em ' + br(adm) + ': ' + dias + ' dias'); } }
         var fm = f ? feriasNoMes(f.id, comp) : 0; if (fm && dias) { dias = Math.max(0, dias - fm); obs.push(fm + ' dia(s) de férias no mês'); }
-        add('Adiantamento', 'Valor do adiantamento (' + nfmt(pct) + '% × ' + dias + '/30 dias)', soma(A), r2(sal * pct / 100 * dias / 30), 0.02, obs.join(' · '));
+        var vA = soma(A), espA = r2(sal * pct / 100 * dias / 30), dPdf = sal > 0 && pct > 0 ? vA / (sal * pct / 100 / 30) : -1;
+        if (fm && Math.abs(vA - espA) > 0.02 && dPdf >= 0 && dPdf <= 30 && Math.abs(dPdf - Math.round(dPdf)) < 0.02) {
+          // férias no mês: a folha usou outra quantidade de dias → mostra a explicação em vez de acusar erro
+          var gz = (DB.g('ferias') || []).filter(function (r) { return r.fid === f.id && diasNoMes(/^\d{4}-\d{2}-\d{2}$/.test(r.ini || '') ? r.ini : isoBr(r.ini), /^\d{4}-\d{2}-\d{2}$/.test(r.fim || '') ? r.fim : isoBr(r.fim), comp) > 0; }).map(function (r) { return br(/^\d{4}/.test(r.ini) ? r.ini : isoBr(r.ini)) + ' a ' + br(/^\d{4}/.test(r.fim || '') ? r.fim : isoBr(r.fim)); }).join(', ');
+          add('Adiantamento', 'Valor do adiantamento (' + nfmt(pct) + '% × dias trabalhados antes das férias)', vA, null, 0, '🏖️ A folha pagou ' + Math.round(dPdf) + ' dia(s); pelo Controle de Férias' + (gz ? ' (gozo ' + gz + ')' : '') + ' seriam ' + dias + '. Se a data das férias no sistema estiver diferente da contabilidade, corrija em Férias.');
+        } else add('Adiantamento', 'Valor do adiantamento (' + nfmt(pct) + '% × ' + dias + '/30 dias)', vA, espA, 0.02, obs.join(' · '));
       }
       if (doc.tipo === '13a' || doc.tipo === '13i') {
         var ano = +comp.slice(0, 4), mesC = doc.tipo === '13i' ? 12 : +comp.slice(5, 7), adm2 = p.adm || (f && f.adm) || '', avos = 0;
