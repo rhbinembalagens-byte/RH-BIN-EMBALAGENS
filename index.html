@@ -23508,7 +23508,17 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       L.push({ pk: '__seed3', em: new Date().toISOString() }); DB.s(K_PES, L);
     } catch (e) { console.error(e); }
   }
-  semear(); semear2(); semear3();
+  // 01/12/2026: Emelly passa a Subgerente, igual aos outros (cota + saldo da faixa de subgerente), sem o complemento de R$ 124
+  function semear4() {
+    try {
+      var L = DB.g(K_PES); if (L.some(function (x) { return x.pk === '__seed4'; })) return;
+      var A = DB.g('funcionarios').filter(function (f) { return !f._ext && f.st !== 'Desligado' && nrm(f.n).indexOf('EMELLY') === 0; }); if (A.length !== 1) return;
+      var pk = 'f:' + A[0].id, r = L.find(function (x) { return x.pk === pk; }); if (!r) { r = { pk: pk, auto: true }; L.push(r); }
+      r.papel = 'sub'; if (r.comp === 124) { r.comp = 0; r.motivoComp = ''; }
+      L.push({ pk: '__seed4', em: new Date().toISOString() }); DB.s(K_PES, L);
+    } catch (e) { console.error(e); }
+  }
+  semear(); semear2(); semear3(); semear4();
   function iso(s) { s = String(s || '').trim(); var m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return m[0]; m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/); if (m) return (m[3].length === 2 ? '20' + m[3] : m[3]) + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0'); return ''; }
   function addD(i, n) { var d = new Date(i + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); }
   function addM(i, n) { var d = new Date(i + 'T12:00:00'); d.setMonth(d.getMonth() + n); return d.toISOString().slice(0, 10); }
