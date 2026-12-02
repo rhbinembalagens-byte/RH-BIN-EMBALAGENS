@@ -14934,7 +14934,7 @@ function abrirManual() {
     ['s18', '18. 🗂️ Lançamentos da folha e 🧾 Conferência de folha', `
       <ul>
         <li><strong>Lançamentos da folha do mês:</strong> horas extras, faltas, vale compra, farmácia, plano etc. por colaborador. Em <em>📥 Gerar arquivo separado ▾</em> gere o arquivo só de <strong>CLT</strong>, só de <strong>Agência</strong>, só de <strong>Sem registro</strong> ou os três.</li>
-        <li><strong>Conferência de folha:</strong> suba os PDFs do Domínio (Extrato Mensal) de <em>pagamento, adiantamento ou 13º</em>. O sistema confere totais, salário × cadastro, dias, férias, horas extras, faltas, DSR, descontos lançados, adiantamento, INSS, IRRF, FGTS, salário-família, VT e avos do 13º, e aponta quem está no sistema mas não veio na folha.</li>
+        <li><strong>Conferência de folha:</strong> suba os PDFs do Domínio (Extrato Mensal) de <em>pagamento, adiantamento ou 13º</em>. O sistema confere totais, salário × cadastro, dias, férias, horas extras, faltas, DSR, descontos lançados, adiantamento, INSS, IRRF, FGTS, salário-família, desconto de VT (6% do salário ou o valor do VT por dia do pedido de benefícios, o que for menor; Mobilidade em valor fixo mensal e gerentes não têm desconto) e avos do 13º, e aponta quem está no sistema mas não veio na folha.</li>
         <li><strong>📊 Tabelas de impostos:</strong> atualize INSS, IRRF, salário mínimo, FGTS e salário-família sempre que mudarem (vale a partir da competência informada).</li>
         <li><strong>🗂️ Conferências anteriores:</strong> histórico, impressão do relatório e Excel.</li>
       </ul>`],
@@ -27509,6 +27509,26 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     var d = Math.round((new Date(f + 'T12:00:00') - new Date(i + 'T12:00:00')) / 86400000) + 1;
     return Math.min(30, d);
   }
+  // VT fornecido no mês: pedidos de benefícios (Histórico de compras) com período começando na competência — Mobilidade + VT Depósito
+  function vtFornecido(p, f, comp) {
+    var c = dig(p.cpf || (f && f.cpf) || ''), n = norm(p.nome), v = 0, per = [], mens = 0;
+    // regra de Atribuir Benefícios: Mobilidade / VT Depósito "por dia" = VT (tem desconto); "Mensal fixo" = sem desconto
+    var AT = f ? (DB.g('benef-atrib') || []).filter(function (a) { return a.fid === f.id && (a.st || 'Ativo') === 'Ativo'; }) : [];
+    var aMob = AT.find(function (a) { return (a.tipoBase || a.tipo) === 'Mobilidade'; }), aDep = AT.find(function (a) { return /^(VT )?Dep[oó]sito$/.test(a.tipoBase || a.tipo); });
+    var mobDia = aMob ? aMob.tipoCalc === 'dia' : true, depDia = aDep ? aDep.tipoCalc === 'dia' : true;
+    (DB.g('flash-hist') || []).forEach(function (hh) {
+      var de = /^\d{4}-\d{2}/.test(hh.de || '') ? hh.de : isoBr(hh.de); if (!de || de.slice(0, 7) !== comp) return; var achou = false;
+      (hh.linhas || []).forEach(function (l) {
+        if (!((c.length === 11 && dig(l.cpf) === c) || (n && norm(l.nome) === n))) return;
+        var t = typeof window.histLinhaTot === 'function' ? window.histLinhaTot(l) : { mob: +l.mob || 0 };
+        var vm = +t.mob || 0, vd = +l.vtdepLivre || 0;
+        v += (mobDia ? vm : 0) + (depDia ? vd : 0); mens += (mobDia ? 0 : vm) + (depDia ? 0 : vd); achou = true;
+      });
+      if (achou) per.push(br(de) + (hh.ate ? ' a ' + br(/^\d{4}/.test(hh.ate) ? hh.ate : isoBr(hh.ate)) : ''));
+    });
+    var isentoAt = !!(aMob && !mobDia) && !(aDep && depDia) && !AT.some(function (a) { return (a.tipoBase || a.tipo) === 'VT'; });
+    return { v: r2(v), mens: r2(mens), per: per.join(', '), isentoAt: isentoAt };
+  }
   function feriasNoMes(fid, comp) {
     var n = 0; (DB.g('ferias') || []).forEach(function (r) {
       if (r.fid !== fid) return; var i = /^\d{4}-\d{2}-\d{2}$/.test(r.ini || '') ? r.ini : isoBr(r.ini), f = /^\d{4}-\d{2}-\d{2}$/.test(r.fim || '') ? r.fim : (isoBr(r.fim) || (r.ret ? new Date(new Date((/^\d{4}/.test(r.ret) ? r.ret : isoBr(r.ret)) + 'T12:00:00') - 86400000).toISOString().slice(0, 10) : ''));
@@ -27630,9 +27650,20 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
         // salário-família
         var SF = evs(p, /SAL[AÁ]RIO FAM[IÍ]LIA/, 'P');
         if (SF.length) { var q = soma(SF, 'ref'), cheio = r2(q * T.sfCota), vSF = soma(SF); if (p.baseInss > T.sfLim) add('Benefícios', 'Salário-família', vSF, 0, 0.02, '⚠️ remuneração ' + brl(p.baseInss) + ' acima do limite de ' + brl(T.sfLim)); else if (vSF < cheio - 0.02) add('Benefícios', 'Salário-família (' + nfmt(q) + ' cota × ' + brl(T.sfCota) + ' = ' + brl(cheio) + ')', vSF, null, 0, 'menor que a cota cheia: proporcional aos dias (admissão/desligamento/afastamento)'); else add('Benefícios', 'Salário-família (' + nfmt(q) + ' cota × ' + brl(T.sfCota) + ')', vSF, cheio, 0.02); }
-        // VT
-        var VT = evs(p, /VALE TRANSP|V\.T\./, 'D');
-        if (VT.length) { var lim = r2(sal * (VT[0].ref || T.vt) / 100); add('Benefícios', 'Vale-transporte (até ' + nfmt(VT[0].ref || T.vt) + '% do salário = ' + brl(lim) + ')', soma(VT), soma(VT) <= lim + 0.02 ? soma(VT) : lim, 0.02, 'pode ser menor (proporcional ou custo real do VT)'); }
+        // VT: desconto de até 6% do salário × VT fornecido (Mobilidade + VT Depósito do pedido de benefícios do mês)
+        var VT = evs(p, /VALE TRANSP|V\.T\.|\bVT\b/, 'D', /DINHEIRO|DEPOSITO|DEPÓSITO/), pctVT = (VT[0] && VT[0].ref > 0 && VT[0].ref <= 6) ? VT[0].ref : T.vt, lim = r2(sal * pctVT / 100), vf = vtFornecido(p, f, comp), dVT = soma(VT);
+        var carVT = norm(p.cargo || (f && (f.car || f.cargo)) || ''), gerVT = /\bGERENTE\b/.test(carVT) && !/SUB/.test(carVT);
+        if (gerVT || (vf.v <= 0 && (vf.mens > 0 || vf.isentoAt))) {
+          var porqueVT = gerVT ? 'gerente não tem desconto de VT' : 'mobilidade/VT em valor fixo mensal' + (vf.mens > 0 ? ' (R$ ' + brl(vf.mens) + ', pedido ' + vf.per + ')' : ' (Atribuir Benefícios)') + ' não tem desconto de 6%';
+          if (VT.length) add('Benefícios', 'Vale-transporte: não deve ter desconto', dVT, 0, 0.02, '⚠️ ' + porqueVT + ' — a folha descontou ' + brl(dVT));
+          else add('Benefícios', 'Vale-transporte: sem desconto', 0, 0, 0.02, porqueVT);
+        } else if (vf.v > 0) {
+          var espVT = r2(Math.min(lim, vf.v)), ondeVT = 'VT por dia R$ ' + brl(vf.v) + ' (pedido ' + vf.per + ')' + (vf.mens > 0 ? ' · R$ ' + brl(vf.mens) + ' em valor fixo mensal fica fora da conta' : '');
+          if (!VT.length) add('Benefícios', 'Vale-transporte: desconto de ' + nfmt(pctVT) + '% (menor entre ' + brl(lim) + ' e o VT fornecido)', 0, espVT, 0.02, '⚠️ ' + ondeVT + ', mas a folha não descontou o VT');
+          else if (dVT > espVT + 0.02) add('Benefícios', 'Vale-transporte: desconto de ' + nfmt(pctVT) + '% (menor entre ' + brl(lim) + ' e o VT fornecido)', dVT, espVT, 0.02, 'descontou mais que o permitido · ' + ondeVT);
+          else if (dVT < espVT - 0.02) add('Benefícios', 'Vale-transporte: desconto de ' + nfmt(pctVT) + '% (menor entre ' + brl(lim) + ' e o VT fornecido)', dVT, null, 0, 'ℹ️ descontou menos que ' + brl(espVT) + ' — normal se o salário do mês foi proporcional (férias, admissão, faltas) · ' + ondeVT);
+          else add('Benefícios', 'Vale-transporte: desconto de ' + nfmt(pctVT) + '% (menor entre ' + brl(lim) + ' e o VT fornecido)', dVT, espVT, 0.02, ondeVT);
+        } else if (VT.length) add('Benefícios', 'Vale-transporte (até ' + nfmt(pctVT) + '% do salário = ' + brl(lim) + ')', dVT, dVT <= lim + 0.02 ? dVT : lim, 0.02, 'sem pedido de benefícios (Mobilidade/VT Depósito) no período que começa em ' + comp.slice(5, 7) + '/' + comp.slice(0, 4) + ' — conferido só o limite de ' + nfmt(pctVT) + '%');
       }
       var nDif = it.filter(function (x) { return x.st === 'dif'; }).length + (!f && !p.contrib ? 1 : 0);
       res.push({ cod: p.cod, nome: p.nome, cpf: p.cpf, fid: f ? f.id : '', situ: p.situ, cargo: p.cargo, sal: sal, prov: p.prov, desc: p.desc, liq: p.liq, obs: p.obs, itens: it, nDif: nDif, ev: p.ev, nd: p.nd, nf: p.nf });
