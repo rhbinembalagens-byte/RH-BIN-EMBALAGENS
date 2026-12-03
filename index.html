@@ -14920,6 +14920,7 @@ function abrirManual() {
         <li><strong>Vale-transporte:</strong> preencha meio de transporte de ida e volta, valor e tipo de cartão. Campos em branco dos modelos podem ser preenchidos antes de gerar.</li>
         <li><strong>Termo de Recebimento de Uniforme:</strong> já traz as peças entregues pelo Estoque de Uniformes.</li>
         <li><strong>📘 Recibo do Regulamento Interno</strong> (RH 81): recebimento e ciência do Regulamento Interno, com assinatura do colaborador e do RH.</li>
+        <li><strong>🏦 Carta de Abertura de Conta-Salário:</strong> carta ao banco (padrão Itaú; banco e agência editáveis) com nome, CPF, cargo, endereço, salário, admissão e empregador. O <strong>carimbo do CNPJ</strong> sai com o CNPJ, a razão social e a cidade da empresa do colaborador escolhido.</li>
         <li><strong>✍️ Enviar para assinatura digital:</strong> gera o PDF e envia ao funcionário pelo WhatsApp (Autentique), com a mensagem de segurança da BIN Embalagens.</li>
       </ul>`],
     ['s16', '16. ✍️ Assinatura digital e 📣 Campanhas', `
@@ -25463,7 +25464,8 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     lgpd: { g: 'doc', ic: '🔒', t: 'TERMO DE CONSENTIMENTO PARA TRATAMENTO DE DADOS PESSOAIS', n: 'Termo de Consentimento – LGPD', d: 'Lei nº 13.709/2018 · dados, finalidades e direitos' },
     cargo: { g: 'doc', ic: '📋', t: 'DESCRIÇÃO DE CARGO', n: 'Descrição de Cargo', d: '11 cargos BIN · missão, atividades, requisitos e ciência' },
     unif: { g: 'doc', ic: '👕', t: 'TERMO DE RECEBIMENTO E RESPONSABILIDADE DE UNIFORME', n: 'Termo de Recebimento de Uniforme', d: 'Itens, tamanhos e quantidades (das entregas do Estoque de Uniformes) · unidade' },
-    regint: { g: 'doc', ic: '📘', t: 'RECIBO DE ENTREGA DO REGULAMENTO INTERNO', n: 'Recibo do Regulamento Interno', d: 'Recebimento e ciência do Regulamento Interno (RH 81)' }
+    regint: { g: 'doc', ic: '📘', t: 'RECIBO DE ENTREGA DO REGULAMENTO INTERNO', n: 'Recibo do Regulamento Interno', d: 'Recebimento e ciência do Regulamento Interno (RH 81)' },
+    contasal: { g: 'doc', ic: '🏦', t: 'SOLICITAÇÃO DE ABERTURA DE CONTA-SALÁRIO', n: 'Carta de Abertura de Conta-Salário', d: 'Carta ao banco com os dados do colaborador e carimbo do CNPJ da empresa' }
   };
   function ehCtr(m) { return !MODELOS[m].g; }
   var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -25531,6 +25533,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       '<div style="display:flex;align-items:center;gap:8px;margin:6px 0;"><strong style="font-size:13px;">Itens entregues</strong><span id="ct-tu-info" style="font-size:11.5px;color:var(--gray-500);"></span><button type="button" class="btn btn-outline btn-sm" style="margin-left:auto;" onclick="ctTuLinha()">+ Item</button></div>' +
       '<div style="display:grid;grid-template-columns:1fr 90px 90px 120px 30px;gap:6px;font-size:11px;font-weight:700;color:var(--gray-600);margin-bottom:4px;"><span>ITEM</span><span>TAMANHO</span><span>QUANTIDADE</span><span>VALOR UNIT. (R$)</span><span></span></div><div id="ct-tu-itens"></div><datalist id="ct-tu-dl"></datalist>' +
       '<div style="font-size:11.5px;color:var(--gray-500);margin-top:4px;">Quem entrega (empregador – nome e cargo) = campo <b>Representante da empresa</b>; data de entrega = <b>Data da assinatura</b>.</div></div>' +
+      '<div class="ct-v-contasal"><div class="ct-sec">Conta-salário</div><div class="form-grid">' + campo('ct-cs-banco', 'Banco') + campo('ct-cs-ag', 'Agência (opcional)') + '</div></div>' +
       '<div class="ct-v-sind"><div class="ct-sec">Sindicato</div><div class="form-grid">' + campo('ct-sind', 'Nome do sindicato', null, 'form-full') + '</div></div>' +
       '<div class="ct-v-cargo"><div class="ct-sec">Descrição de cargo</div><div class="form-grid">' +
       campo('ct-cargok', 'Cargo', '<select id="ct-cargok">' + CARGOS.map(function (x) { return '<option value="' + x.k + '">' + esc(x.t) + '</option>'; }).join('') + '</select>') + campo('ct-gestor', 'Gestor(a) imediato(a) (nome)') + '</div></div>' +
@@ -25574,7 +25577,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     ctrModelo();
   };
   window.ctrMultiTodos = function (g) { document.querySelectorAll('.ct-mchk').forEach(function (c) { c.checked = g === 'doc' ? !!MODELOS[c.value].g : false; }); ctrModelo(); };
-  var VIS = { ctr: ['padrao', 'hibrido', 'motorista'], local: ['padrao', 'hibrido', 'motorista'], jor: ['padrao', 'hibrido', 'motorista', 'comp', 'prorhe', 'ficha'], sal: ['padrao', 'hibrido', 'motorista', 'prorhe', 'ficha', 'cargo'],
+  var VIS = { ctr: ['padrao', 'hibrido', 'motorista'], local: ['padrao', 'hibrido', 'motorista'], jor: ['padrao', 'hibrido', 'motorista', 'comp', 'prorhe', 'ficha'], sal: ['padrao', 'hibrido', 'motorista', 'prorhe', 'ficha', 'cargo', 'contasal'], contasal: ['contasal'],
     hor: ['comp', 'prorhe'], prorhe: ['prorhe'], rep: ['comp', 'prorhe', 'cargo', 'unif', 'regint'], lgpd: ['lgpd'], comp: ['vt', 'ir', 'ficha', 'imagem', 'lgpd'], ficha: ['ficha'], deps: ['ir', 'ficha'], sind: ['oposicao'], cargo: ['cargo'], vt: ['vt'], unif: ['unif'] };
   window.ctrModelo = function () {
     var m = mod(), MS = mods(), tem = function (L) { return MS.some(function (x) { return L.indexOf(x) !== -1; }); };
@@ -25681,7 +25684,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     el('ct-l-tipo').value = 'proprio'; el('ct-data').dataset.auto = '1'; el('ct-prorr').checked = true;
     ['ct-rg', 'ct-rgem', 'ct-nas', 'ct-ec', 'ct-rua', 'ct-num', 'ct-compl', 'ct-bairro', 'ct-cidade', 'ct-uf', 'ct-cep', 'ct-sexo', 'ct-cor', 'ct-escol', 'ct-defic', 'ct-natural', 'ct-nacion', 'ct-pai', 'ct-mae', 'ct-titulo', 'ct-pis', 'ct-tel', 'ct-telres', 'ct-mat', 'ct-cbo', 'ct-banco', 'ct-deps', 'ct-prorext', 'ct-gestor'].forEach(function (i) { sv(i, ''); });
     sv('ct-cid', ls('rh_ctr_cid') || 'São Paulo'); if (el('ct-data-modo')) el('ct-data-modo').value = 'adm'; vtLimpar(); tuPreencher(null);
-    sv('ct-rep', ls('rh_ctr_rep')); sv('ct-sind', ls('rh_ctr_sind') || 'SINDICATO DOS EMPREGADOS NO COMÉRCIO DE GUARULHOS'); sv('ct-e-tel', ls('rh_ctr_etel')); sv('ct-e-mail', ls('rh_ctr_email')); sv('ct-prazo', ls('rh_ctr_prazo') || 'prazo indeterminado');
+    sv('ct-rep', ls('rh_ctr_rep')); sv('ct-sind', ls('rh_ctr_sind') || 'SINDICATO DOS EMPREGADOS NO COMÉRCIO DE GUARULHOS'); if (el('ct-cs-banco')) { sv('ct-cs-banco', ls('rh_ctr_csbanco') || 'Banco Itaú Unibanco S.A.'); sv('ct-cs-ag', ls('rh_ctr_csag')); } sv('ct-e-tel', ls('rh_ctr_etel')); sv('ct-e-mail', ls('rh_ctr_email')); sv('ct-prazo', ls('rh_ctr_prazo') || 'prazo indeterminado');
     if (m) { var r = document.querySelector('input[name="ct-mod"][value="' + m + '"]'); if (r) r.checked = true; }
     el('ct-f-func').innerHTML = ''; ctrFiltro('ini'); ctrModelo(); ctrLocal(); ctrDatas();
     if (E.length === 1) { el('ct-f-emp').value = E[0].id; ctrFiltro('emp'); }
@@ -25943,6 +25946,22 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       s += '<div class="nb">' + P(local, 'c dt') + ass([(d.nome ? esc(d.nome) : 'Nome do Titular') + '<br>Assinatura do Titular']) + '</div>';
     } else if (M === 'unif') {
       s = tuCorpo(d);
+    } else if (M === 'contasal') {
+      // carimbo do CNPJ da empresa do colaborador
+      var cidUf = String(d.eCid || '').replace(/\s*[\/–-]\s*/, ' – ').toUpperCase(), cfgAD = DB.go('assdig-cfg') || {}, rhN = (window.rhAssNome ? rhAssNome('') : '') || esc(d.rep || cfgAD.rhNome || '');
+      var carimbo = '<div style="display:inline-block;transform:rotate(-3deg);border:3px solid #2a3a8f;border-radius:8px;padding:3px;color:#2a3a8f;font-family:Arial,sans-serif;text-align:center;"><div style="border:1.5px solid #2a3a8f;border-radius:5px;padding:6px 16px 7px;">' +
+        '<div style="font-size:17pt;font-weight:800;letter-spacing:.5px;border-bottom:1.5px solid #2a3a8f;padding-bottom:3px;margin-bottom:4px;">' + (d.eCnpj ? esc(d.eCnpj) : '__.___.___/____-__') + '</div>' +
+        '<div style="font-size:10pt;font-weight:800;line-height:1.2;max-width:230px;margin:0 auto;">' + (d.eRazao ? esc(d.eRazao.toUpperCase()) : '______________________') + '</div>' + (cidUf ? '<div style="font-size:9pt;margin-top:3px;">' + esc(cidUf) + '</div>' : '') + '</div></div>';
+      s += P(local, 'dt');
+      s += P('Ao<br><b>' + (d.csBanco ? esc(d.csBanco) : '______________________________') + '</b><br>Agência: ' + (d.csAg ? '<b>' + esc(d.csAg) + '</b>' : '____________________'));
+      s += P('<b>Ref.: Solicitação de abertura de Conta-Salário</b>');
+      s += P('Prezados Senhores,');
+      s += P('Solicitamos a abertura de <b>Conta-Salário</b> em nome do colaborador abaixo identificado, funcionário desta empresa, destinada exclusivamente ao crédito de seus salários e demais verbas trabalhistas, conforme os dados a seguir:');
+      var endC = [d.rua ? d.rua + (d.num ? ', ' + d.num : '') : d.end, d.compl, d.bairro, d.cidade ? d.cidade + (d.uf ? '/' + d.uf : '') : ''].filter(Boolean).join(' – ');
+      s += linhaDados([[['Nome', d.nome, 3]], [['CPF', d.cpf], ['Cargo', d.cargo, 2]], [['Endereço', endC, 3]], [['Salário', d.sal ? 'R$ ' + String(d.sal).replace(/^R\$\s*/, '') + (d.salExt ? ' (' + d.salExt + ')' : '') : '', 2], ['Data de admissão', br(d.ini)]], [['Empregador', d.eRazao, 2], ['CNPJ', d.eCnpj]]]);
+      s += P('Declaramos que as informações acima são verdadeiras e colocamo-nos à disposição para quaisquer esclarecimentos que se fizerem necessários.');
+      s += P('Atenciosamente,');
+      s += '<table class="nb" style="width:100%;border-collapse:collapse;margin-top:30pt;"><tr><td style="width:55%;vertical-align:bottom;padding:0 20pt 0 0;border:0;text-align:left;font-size:10pt;">' + (window.rhAssImg ? rhAssImg({ b: 2, al: 'l' }) : '') + '<span style="display:block;border-top:1px solid #333;padding-top:4px;"><b>' + (rhN || '&nbsp;') + '</b><br>Recursos Humanos<br>' + esc(d.eRazao || 'BIN EMBALAGENS') + (cfgAD.rhTel ? '<br>WhatsApp ' + esc(cfgAD.rhTel) : '') + '</span></td><td style="vertical-align:bottom;text-align:right;border:0;padding:0 8pt 0 0;">' + carimbo + '</td></tr></table>';
     } else if (M === 'regint') {
       s += P('Código: <b>RH 81</b> &nbsp;·&nbsp; Versão 05 &nbsp;·&nbsp; Revisão 03/03/2026', 'c sub');
       s += linhaDados([[['Empresa', d.eRazao, 2], ['CNPJ', d.eCnpj]], [['Colaborador(a)', d.nome, 2], ['CPF', d.cpf]], [['Função', d.cargo], ['CTPS', ctps], ['Admissão', br(d.ini)]]]);
@@ -26030,7 +26049,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       jor: { e1: v('ct-j-e1'), e2: v('ct-j-e2'), i1: v('ct-j-i1'), i2: v('ct-j-i2'), sab: v('ct-j-sab'), sabi: v('ct-j-sabi'), dom: v('ct-j-dom'), domi: v('ct-j-domi') },
       sal: v('ct-sal'), salExt: v('ct-salext'), ini: v('ct-ini'), hDias: v('ct-h-dias'), hAviso: v('ct-h-aviso'), hEq: v('ct-h-eq'), hAj: v('ct-h-aj'), hAjv: v('ct-h-ajv'),
       cid: (function (c) { if (c) ls('rh_ctr_cid', c); return c; })(v('ct-cid')), data: v('ct-data'), prorr: el('ct-prorr').checked, menor: el('ct-menor').checked,
-      rep: v('ct-rep'), eTel: v('ct-e-tel'), eMail: v('ct-e-mail'), prazo: v('ct-prazo'), prorExt: v('ct-prorext'), sind: v('ct-sind').toUpperCase(), cargoK: v('ct-cargok'), gestor: v('ct-gestor').toUpperCase(),
+      rep: v('ct-rep'), eTel: v('ct-e-tel'), eMail: v('ct-e-mail'), prazo: v('ct-prazo'), prorExt: v('ct-prorext'), sind: v('ct-sind').toUpperCase(), csBanco: (function (b) { if (b) ls('rh_ctr_csbanco', b); return b; })(v('ct-cs-banco')), csAg: (function (a) { ls('rh_ctr_csag', a); return a; })(v('ct-cs-ag')), cargoK: v('ct-cargok'), gestor: v('ct-gestor').toUpperCase(),
       rg: v('ct-rg'), rgEm: v('ct-rgem'), nas: v('ct-nas'), ec: v('ct-ec'), rua: v('ct-rua'), num: v('ct-num'), compl: v('ct-compl'), bairro: v('ct-bairro'), cidade: v('ct-cidade'), uf: v('ct-uf'), cep: v('ct-cep'),
       sexo: v('ct-sexo'), cor: v('ct-cor'), escol: v('ct-escol'), defic: v('ct-defic'), natural: v('ct-natural'), nacion: v('ct-nacion'), pai: v('ct-pai'), mae: v('ct-mae'), titulo: v('ct-titulo'), pis: v('ct-pis'), tel: v('ct-tel'), telRes: v('ct-telres'), mat: v('ct-mat'), cbo: v('ct-cbo'), banco: v('ct-banco'), deps: (el('ct-deps') || {}).value || '', vt: vtColetar(), tu: tuColetar(), capa: el('ct-capa') ? el('ct-capa').checked : true
     };
