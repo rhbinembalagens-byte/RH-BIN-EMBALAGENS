@@ -14933,7 +14933,7 @@ function abrirManual() {
       <p>Em <em>Assinatura do RH</em>, envie a imagem da sua assinatura (o fundo é limpo automaticamente) e informe o nome. Ela sai nos campos do RH e, se marcado, também nos campos da empresa/empregador dos documentos gerados. Use <em>Excluir</em> para retirar.</p>`],
     ['s18', '18. 🗂️ Lançamentos da folha e 🧾 Conferência de folha', `
       <ul>
-        <li><strong>Lançamentos da folha do mês:</strong> horas extras, faltas, vale compra, farmácia, plano etc. por colaborador. Em <em>📥 Gerar arquivo separado ▾</em> gere o arquivo só de <strong>CLT</strong>, só de <strong>Agência</strong>, só de <strong>Sem registro</strong> ou os três.</li>
+        <li><strong>Lançamentos da folha do mês:</strong> horas extras, faltas, vale compra, farmácia, plano etc. por colaborador. Também tem <strong>Atestados médicos (quantidade)</strong>: não vai para a planilha da contabilidade, mas quem tem atestado (ou falta) no mês <strong>perde o Bônus por resultado</strong>, e quem tem <strong>5 ou mais atestados</strong> no mês fica <strong>sem Alimentação + Refeição (VA)</strong> no pedido de benefícios do período seguinte. Em <em>📥 Gerar arquivo separado ▾</em> gere o arquivo só de <strong>CLT</strong>, só de <strong>Agência</strong>, só de <strong>Sem registro</strong> ou os três.</li>
         <li><strong>Conferência de folha:</strong> suba os PDFs do Domínio (Extrato Mensal) de <em>pagamento, adiantamento ou 13º</em>. O sistema confere totais, salário × cadastro, dias, férias, horas extras, faltas, DSR, descontos lançados, adiantamento, INSS, IRRF, FGTS, salário-família, desconto de VT (6% do salário ou o valor do VT por dia do pedido de benefícios, o que for menor; Mobilidade em valor fixo mensal e gerentes não têm desconto) e avos do 13º, e aponta quem está no sistema mas não veio na folha.</li>
         <li><strong>📊 Tabelas de impostos:</strong> atualize INSS, IRRF, salário mínimo, FGTS e salário-família sempre que mudarem (vale a partir da competência informada).</li>
         <li><strong>🗂️ Conferências anteriores:</strong> histórico, impressão do relatório e Excel.</li>
@@ -14943,6 +14943,13 @@ function abrirManual() {
         <li><strong>Arquivo Morto:</strong> caixas numeradas com capa para impressão. Os nomes ficam em ordem alfabética; quando encher, clique em <em>Caixa cheia</em> para abrir a próxima. Desligados entram automaticamente na caixa em uso.</li>
         <li><strong>Estoque de Uniformes:</strong> entradas e saídas por item e tamanho; a saída vinculada ao funcionário aparece no cadastro dele.</li>
         <li><strong>Obrigações da Empresa:</strong> controle de prazos e documentos obrigatórios, com alertas de vencimento.</li>
+      </ul>`],
+    ['s20', '20. 💾 Backup semanal', `
+      <ul>
+        <li>Uma vez por semana o sistema salva sozinho uma cópia de <strong>todos os dados</strong> (cadastros, férias, benefícios, documentos, fotos, lançamentos…) no Drive, em <em>RH BIN Embalagens › Backups</em>. Basta abrir o sistema com o Drive conectado.</li>
+        <li>Menu <strong>💾 Backup</strong> (abaixo do Manual): mostra o último backup e o próximo, a lista dos backups feitos, <em>Fazer backup agora</em> e <em>Baixar cópia no computador</em>.</li>
+        <li><strong>♻️ Recuperar de um backup:</strong> escolha o arquivo .json; o sistema mostra o que está faltando e traz de volta só isso — não altera nem apaga o que já existe.</li>
+        <li>O backup não guarda senhas nem chaves de acesso, e os backups antigos nunca são apagados.</li>
       </ul>`]
   ];
   var html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -14966,7 +14973,7 @@ td{padding:8px 14px;border-bottom:1px solid #eee;vertical-align:top;}
 @media print{body{background:#fff;}.btn-print,.indice{display:none;}.sec{box-shadow:none;border:1px solid #eee;page-break-inside:avoid;}
 .topo,th,.sec h2{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
 </style></head><body>
-<div class="topo"><div><h1>📘 Manual do Sistema de RH</h1><p>${emp} · Guia de uso · Versão 4.0 · atualizado em 30/11/2026</p></div>
+<div class="topo"><div><h1>📘 Manual do Sistema de RH</h1><p>${emp} · Guia de uso · Versão 4.1 · atualizado em 02/12/2026</p></div>
 <button class="btn-print" onclick="window.print()">🖨️ Exportar PDF</button></div>
 <div class="container"><div class="indice"><h2>📋 Índice</h2><div class="indice-grid">
 ${secoes.map(function (x) { return '<a href="#' + x[0] + '">' + x[1] + '</a>'; }).join('')}
@@ -18983,6 +18990,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     { k: 'vc',    t: 'Vale compra',               kind: 'valor', rec: 'VALE COMPRA' },
     { k: 'fp',    t: 'Faltas parciais / atrasos', kind: 'horas' },
     { k: 'falta', t: 'Faltas (dias)',             kind: 'falta' },
+    { k: 'atest', t: 'Atestados médicos (quantidade)', kind: 'atest' },
     { k: 'plano', t: 'Plano de saúde',            kind: 'valor', rec: 'PLANO DE SAÚDE' },
     { k: 'farm',  t: 'Convênio farmácia',         kind: 'valor', rec: 'CONVÊNIO FARMÁCIA' },
     { k: 'adiex', t: 'Adiantamento extra',        kind: 'valor', rec: 'ADIANTAMENTO EXTRA' },
@@ -19015,11 +19023,12 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   }
   // consolida o mês de um colaborador no formato da planilha
   function flLinha(pk, mes, ano) {
-    var L = flDoMes(mes, ano, pk), r = { he60: 0, he100: 0, fp: 0, vc: 0, dias: 0, datas: [], dsr: 0, plano: 0, farm: 0, adiex: 0, fcx: 0, outros: [], n: L.length, planoBenef: false };
+    var L = flDoMes(mes, ano, pk), r = { he60: 0, he100: 0, fp: 0, vc: 0, dias: 0, datas: [], dsr: 0, plano: 0, farm: 0, adiex: 0, fcx: 0, outros: [], n: L.length, planoBenef: false, atest: 0, atestDatas: [] };
     L.forEach(function (x) {
       var T = flTipo(x.tipo), v = Number(x.valor) || 0;
       if (T.k === 'he60' || T.k === 'he100' || T.k === 'fp') r[T.k] += minutos(x.horas);
       else if (T.k === 'falta') { r.dias += Number(x.dias) || 0; r.dsr += Number(x.dsr) || 0; if (x.datas) r.datas.push(x.datas); }
+      else if (T.k === 'atest') { r.atest += Number(x.qtd) || 0; if (x.datas) r.atestDatas.push(x.datas); }
       else if (T.k === 'outros') r.outros.push({ d: (x.desc || 'OUTROS DESCONTOS').toLocaleUpperCase('pt-BR'), v: v });
       else r[T.k] += v;
     });
@@ -19038,6 +19047,14 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   }
   window.recFlResumo = flResumo;
   window.flLinhaMes = flLinha;
+  window.flAtestados = function (pk, mes, ano) { return flDoMes(mes, ano, pk).filter(function (x) { return x.tipo === 'atest'; }).reduce(function (s, x) { return s + (Number(x.qtd) || 0); }, 0); };
+  // VA: quem apresentou 5 ou mais atestados no mês anterior ao período do pedido não recebe Alimentação + Refeição
+  window.rhSemVA = function (fid) {
+    var de = (el('flash-de') || {}).value; if (!de) return null;
+    var m = +de.slice(5, 7) - 2, a = +de.slice(0, 4); if (m < 0) { m = 11; a--; }
+    fid = String(fid || ''); var pk = fid.indexOf('x:') === 0 ? fid : 'f:' + fid, q = window.flAtestados(pk, m, a);
+    return q >= 5 ? { q: q, mes: MESES[m] + '/' + a } : null;
+  };
 
   function injetarFolha() {
     if (el('modal-folha-lanc')) return;
@@ -19060,6 +19077,8 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       '<div class="form-group fl-k fl-falta" style="margin:0;width:80px;"><label>Dias</label><input id="fl-dias" type="number" min="0" step="0.5"></div>' +
       '<div class="form-group fl-k fl-falta" style="margin:0;width:150px;"><label>Data(s) da falta</label><input id="fl-datas" type="text" placeholder="04 e 11/09"></div>' +
       '<div class="form-group fl-k fl-falta" style="margin:0;width:80px;"><label>DSR</label><input id="fl-dsr" type="number" min="0" step="1"></div>' +
+      '<div class="form-group fl-k fl-atest" style="margin:0;width:90px;"><label title="Quantidade de atestados apresentados no mês">Qtd. atestados</label><input id="fl-atq" type="number" min="1" step="1" value="1"></div>' +
+      '<div class="form-group fl-k fl-atest" style="margin:0;width:150px;"><label>Data(s) do atestado</label><input id="fl-atd" type="text" placeholder="04 e 11/12"></div>' +
       '<div class="form-group" style="margin:0;flex:1.5;min-width:160px;"><label>Descrição / obs.</label><input id="fl-desc" type="text" placeholder="opcional" style="text-transform:uppercase;"></div>' +
       '<div class="form-group" style="margin:0;width:140px;"><label>Data</label><input id="fl-data" type="date"></div>' +
       '<button class="btn btn-primary" onclick="flAdicionar()" style="height:40px;">+ Lançar</button></div>' +
@@ -19112,6 +19131,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     var rec = { id: uid(), pk: pk, mes: +el('fl-mes').value, ano: +el('fl-ano').value, tipo: T.k, desc: desc, data: el('fl-data').value, criado: new Date().toISOString() };
     if (T.kind === 'valor') { var v = numero(el('fl-valor').value); if (!(v > 0)) { alert('Informe o valor.'); el('fl-valor').focus(); return; } rec.valor = Math.round(v * 100) / 100; }
     if (T.kind === 'horas') { var mn = minutos(el('fl-horas').value); if (!mn) { alert('Informe as horas (ex.: 02h30).'); el('fl-horas').focus(); return; } rec.horas = hhmm(mn); }
+    if (T.kind === 'atest') { rec.qtd = parseInt(el('fl-atq').value, 10) || 0; rec.datas = (el('fl-atd').value || '').trim(); if (!(rec.qtd > 0)) { alert('Informe a quantidade de atestados.'); el('fl-atq').focus(); return; } }
     if (T.kind === 'falta') { rec.dias = parseFloat(el('fl-dias').value) || 0; rec.datas = (el('fl-datas').value || '').trim(); rec.dsr = parseFloat(el('fl-dsr').value) || 0; if (!rec.dias && !rec.datas) { alert('Informe os dias e/ou as datas da falta.'); return; } }
     if (T.k === 'outros' && !desc) { alert('Descreva o evento em "Descrição".'); el('fl-desc').focus(); return; }
     var p = acharPessoa(pk) || {}; rec.nome = p.n || ''; rec.cpf = p.cpf || '';
@@ -19126,7 +19146,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       });
     } else l.push(rec);
     DB.s(FL_KEY, l);
-    ['fl-valor', 'fl-horas', 'fl-dias', 'fl-datas', 'fl-dsr', 'fl-desc'].forEach(function (id) { el(id).value = ''; });
+    ['fl-valor', 'fl-horas', 'fl-dias', 'fl-datas', 'fl-dsr', 'fl-desc', 'fl-atd'].forEach(function (id) { if (el(id)) el(id).value = ''; }); if (el('fl-atq')) el('fl-atq').value = '1';
     el('fl-parc').value = '1'; flParcInfo();
     flRender(); toast(np > 1 ? 'Parcelamento salvo: ' + np + ' parcelas lançadas nos próximos meses ✅' : 'Lançamento salvo ✅');
   };
@@ -19156,24 +19176,25 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     var P = flPessoasMes(mes, ano).filter(function (x) { return !q || (x.nome || '').toLowerCase().indexOf(q) !== -1; });
     var vinc = function (pk) { return pk[0] === 'f' ? 'CLT' : ((DB.g('colab-ext').find(function (c) { return 'x:' + c.id === pk; }) || {}).tipo === 'agencia' ? 'Agência' : 'Sem registro'); };
     var m = function (v) { return v ? brl(v) : ''; }, tot = { vc: 0, plano: 0, farm: 0, adiex: 0, fcx: 0, out: 0, dias: 0 };
-    el('fl-resumo').innerHTML = P.length ? '<thead><tr><th>Colaborador</th><th>Vínculo</th><th>HE 60%</th><th>HE 100%</th><th style="text-align:right;">Vale compra</th><th>Faltas parciais</th><th>Dias faltas</th><th>Data da falta</th><th>DSR</th>' +
+    el('fl-resumo').innerHTML = P.length ? '<thead><tr><th>Colaborador</th><th>Vínculo</th><th>HE 60%</th><th>HE 100%</th><th style="text-align:right;">Vale compra</th><th>Faltas parciais</th><th>Dias faltas</th><th>Data da falta</th><th>DSR</th><th title="Não vai para a planilha da contabilidade — usado no bônus e no VA">Atestados</th>' +
       '<th style="text-align:right;">Plano saúde</th><th style="text-align:right;">Conv. farmácia</th><th style="text-align:right;">Adiant. extra</th><th style="text-align:right;">Falta caixa</th><th style="text-align:right;">Outros</th><th style="text-align:right;">Total R$</th></tr></thead><tbody>' +
       P.map(function (x) {
         var r = flLinha(x.pk, mes, ano), so = r.outros.reduce(function (s, o) { return s + o.v; }, 0), t = r.vc + r.plano + r.farm + r.adiex + r.fcx + so;
         tot.vc += r.vc; tot.plano += r.plano; tot.farm += r.farm; tot.adiex += r.adiex; tot.fcx += r.fcx; tot.out += so; tot.dias += r.dias;
         return '<tr><td><strong>' + esc(x.nome) + '</strong></td><td>' + vinc(x.pk) + '</td><td>' + hhmm(r.he60) + '</td><td>' + hhmm(r.he100) + '</td><td style="text-align:right;">' + m(r.vc) + '</td><td>' + hhmm(r.fp) + '</td>' +
           '<td>' + (r.dias || '') + '</td><td>' + esc(r.datas.join('; ')) + '</td><td>' + (r.dsr || '') + '</td>' +
+          '<td title="' + esc(r.atestDatas.join('; ')) + '">' + (r.atest ? (r.atest >= 5 ? '<strong style="color:#c62828;">' + r.atest + ' 🚫VA</strong>' : r.atest) : '') + '</td>' +
           '<td style="text-align:right;">' + m(r.plano) + (r.planoBenef ? ' <span title="Do cadastro/benefícios" style="font-size:10px;color:var(--gray-400);">(benef.)</span>' : '') + '</td>' +
           '<td style="text-align:right;">' + m(r.farm) + '</td><td style="text-align:right;">' + m(r.adiex) + '</td><td style="text-align:right;">' + m(r.fcx) + '</td>' +
           '<td style="text-align:right;" title="' + esc(r.outros.map(function (o) { return o.d + ': ' + brl(o.v); }).join('\n')) + '">' + m(so) + '</td><td style="text-align:right;font-weight:700;">' + m(t) + '</td></tr>';
-      }).join('') + '<tr style="font-weight:700;background:var(--gray-50);"><td colspan="2">TOTAL (' + P.length + ')</td><td></td><td></td><td style="text-align:right;">' + m(tot.vc) + '</td><td></td><td>' + (tot.dias || '') + '</td><td></td><td></td>' +
+      }).join('') + '<tr style="font-weight:700;background:var(--gray-50);"><td colspan="2">TOTAL (' + P.length + ')</td><td></td><td></td><td style="text-align:right;">' + m(tot.vc) + '</td><td></td><td>' + (tot.dias || '') + '</td><td></td><td></td><td></td>' +
       '<td style="text-align:right;">' + m(tot.plano) + '</td><td style="text-align:right;">' + m(tot.farm) + '</td><td style="text-align:right;">' + m(tot.adiex) + '</td><td style="text-align:right;">' + m(tot.fcx) + '</td><td style="text-align:right;">' + m(tot.out) + '</td>' +
       '<td style="text-align:right;">' + brl(tot.vc + tot.plano + tot.farm + tot.adiex + tot.fcx + tot.out) + '</td></tr></tbody>'
       : '<tr><td style="padding:18px;text-align:center;color:var(--gray-400);">Nenhum lançamento nesta competência.</td></tr>';
     var L = flDoMes(mes, ano).filter(function (x) { return !q || (x.nome || '').toLowerCase().indexOf(q) !== -1; });
     el('fl-lista').innerHTML = L.length ? '<thead><tr><th>Data</th><th>Colaborador</th><th>Lançamento</th><th>Descrição</th><th style="text-align:right;">Valor / qtd.</th><th></th></tr></thead><tbody>' +
       L.slice().sort(function (a, b) { return (b.criado || '').localeCompare(a.criado || ''); }).map(function (x) {
-        var T = flTipo(x.tipo), q2 = T.kind === 'valor' ? 'R$ ' + brl(x.valor) : T.kind === 'horas' ? x.horas : (x.dias ? x.dias + ' dia(s)' : '') + (x.datas ? ' · ' + x.datas : '') + (x.dsr ? ' · DSR ' + x.dsr : '');
+        var T = flTipo(x.tipo), q2 = T.kind === 'valor' ? 'R$ ' + brl(x.valor) : T.kind === 'horas' ? x.horas : T.kind === 'atest' ? (x.qtd || 0) + ' atestado(s)' + (x.datas ? ' · ' + x.datas : '') : (x.dias ? x.dias + ' dia(s)' : '') + (x.datas ? ' · ' + x.datas : '') + (x.dsr ? ' · DSR ' + x.dsr : '');
         return '<tr><td>' + (x.data ? fd(x.data) : '—') + '</td><td>' + esc(x.nome) + '</td><td>' + esc(T.t) + (x.parc ? ' <span title="Desconto parcelado: total R$ ' + brl(x.parc.total) + ' em ' + x.parc.de + 'x, desde ' + esc(x.parc.ini || '') + '" style="display:inline-block;font-size:10.5px;background:#fff7e6;color:#7c4a03;border-radius:5px;padding:0 6px;font-weight:700;">📆 ' + x.parc.n + '/' + x.parc.de + '</span>' : '') + '</td><td>' + esc(x.desc || '') + '</td><td style="text-align:right;">' + esc(q2) + '</td>' +
           '<td><button class="btn-icon danger" title="Excluir" onclick="flExcluir(\'' + x.id + '\')">&#128465;</button></td></tr>';
       }).join('') + '</tbody>' : '';
@@ -22512,7 +22533,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     box.innerHTML = q + ' funcionário(s) com valor · ' + CAT.map(function (c) { return c[1].replace(/ \(soma no Livre\)/, '') + ': <strong>' + brl(T[c[0]]) + '</strong>'; }).join(' · ') + ' · Total cartão: <strong>' + brl(T.mob + LS + T.alim) + '</strong> <span style="color:var(--gray-500);">(na planilha, Livre = Livre + Bônus + Comp. Salário + VT Depósito = ' + brl(LS) + ')</span>';
   }
   window.b3TotGeral = function () { totGeral(); };
-  window.b3Sugerir = function (fid) { if (String(fid).indexOf('x:') === 0) return; var s = sugestao(fid); CAT.forEach(function (c) { var i = el(idDe(c[0], fid)); if (i && !i.dataset.man) { i.value = s[c[0]] > 0 ? s[c[0]].toFixed(2) : ''; i.className = 'b3' + (i.value ? ' has-val' : ''); } }); total(fid); };
+  window.b3Sugerir = function (fid) { if (String(fid).indexOf('x:') === 0) return; var s = sugestao(fid); if (window.rhSemVA && rhSemVA(fid)) s.alim = 0; CAT.forEach(function (c) { var i = el(idDe(c[0], fid)); if (i && !i.dataset.man) { i.value = s[c[0]] > 0 ? s[c[0]].toFixed(2) : ''; i.className = 'b3' + (i.value ? ' has-val' : ''); } }); total(fid); };
   window.b3Detalhe = function (on) { var t = el('flash-table'); if (t) t.classList.toggle('b3-det', !!on); };
   window.b3Limpar = function () { if (!confirm('Apagar os valores de Mobilidade, Livre e Alimentação + Refeição de todos?')) return; document.querySelectorAll('#flash-tbody input.b3').forEach(function (i) { i.value = ''; i.dataset.man = '1'; i.className = 'b3'; }); document.querySelectorAll('#flash-tbody tr').forEach(function (tr) { var i = tr.querySelector('input.b3'); if (i) total(i.dataset.f); }); };
   window.b3Recalcular = function () { document.querySelectorAll('#flash-tbody input.b3').forEach(function (i) { delete i.dataset.man; }); document.querySelectorAll('#flash-tbody tr').forEach(function (tr) { var i = tr.querySelector('input.b3'); if (i) b3Sugerir(i.dataset.f); }); };
@@ -22556,6 +22577,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
         var paX = typeof window.rhPropAdm === 'function' ? window.rhPropAdm(c.adm || c.ini, de, ate, c.escala) : null, frX = paX ? paX.frac : 1; if (paX) dd = paX.dias;
         var nv = typeof window.benefNovosDoFunc === 'function' ? window.benefNovosDoFunc(x.fid) : null, s = { mob: 0, livre: 0, alim: 0, bonus: 0, comp: 0, dep: 0 };
         if (nv) ['mob', 'livre', 'alim', 'bonus', 'comp', 'dep'].forEach(function (k) { var q = nv[k]; s[k] = q ? Math.round((q.dia ? q.v * dd : q.v * (k === 'bonus' ? 1 : frX)) * 100) / 100 : 0; });
+        if (window.rhSemVA && rhSemVA(x.fid)) s.alim = 0;
         var bBase = s.bonus; try { if (typeof window.benefBonusRecibo === 'function') s.bonus = Math.round((s.bonus + benefBonusRecibo(x.fid).v) * 100) / 100; } catch (e) {}
         var tr = document.createElement('tr'); tr.dataset.ext = x.fid;
         tr.innerHTML = '<td style="padding:5px 7px;"><strong style="font-size:12.5px;">' + String(c.n || '').replace(/</g, '&lt;') + '</strong> <span class="badge badge-blue" style="font-size:9.5px;">' + x.g + '</span>' + (paX && window.rhPropTag ? window.rhPropTag(paX) : '') + '</td><td style="padding:5px 7px;"><span style="font-size:11px;color:#555;">' + (c.cpf || '') + '</span></td><td style="padding:5px 7px;"><span style="font-size:11px;color:#333;">' + dep + '</span></td>' + new Array(12).join('<td></td>');
@@ -23465,6 +23487,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   var C = null; // competência
   function chave(pk) { return C.m + '-' + C.a + '-' + pk; }
   function oc(pk) { return DB.g(K_OC).find(function (x) { return x.k === chave(pk); }) || null; }
+  function atestFolha(pk) { return DB.g('folha-lanc').filter(function (x) { return x.pk === pk && +x.mes === C.m && +x.ano === C.a && x.tipo === 'atest'; }).reduce(function (s, x) { return s + (parseInt(x.qtd, 10) || 0); }, 0); }
   function faltasFolha(pk) { return DB.g('folha-lanc').filter(function (x) { return x.pk === pk && +x.mes === C.m && +x.ano === C.a && x.tipo === 'falta'; }).reduce(function (s, x) { return s + (parseFloat(x.dias) || 0); }, 0); }
   // ── regras permanentes por pessoa (papel, valor fixo, complemento) — valem para todos os meses ──
   var K_PES = 'bonus-pessoa';
@@ -23552,7 +23575,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       var o = oc(p.pk), r = reg(p.pk) || {};
       p.papel = p.outra ? 'ger' : (r.papel || (o && o.papel) || papelAuto(p.car)); p.motivo = r.motivo || ''; p.motivoComp = r.motivoComp || ''; p.extra = p.outra ? [] : (r.extra || []);
       p.fixo = r.fixo != null ? +r.fixo : 0; p.comp = r.comp != null ? +r.comp : 0;
-      p.faltas = o && o.faltas != null ? o.faltas : faltasFolha(p.pk); p.atest = o && o.atest != null ? o.atest : 0;
+      p.faltas = o && o.faltas != null ? o.faltas : faltasFolha(p.pk); p.atest = Math.max(o && o.atest != null ? +o.atest || 0 : 0, atestFolha(p.pk));
       p.ferAuto = p.g === 'CLT' ? feriasDias(p.id) : 0; p.fer = o && o.fer != null ? +o.fer : p.ferAuto;
       p.ja = ehJA(p.car, p.esc);
       return p;
@@ -24500,6 +24523,11 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       if (r.v > 0) { q++; tot += r.v; i.title = 'Inclui bônus por resultado de ' + r.mes + ' (' + r.fonte + '): ' + brl(r.v); i.style.borderColor = '#bf360c'; } else { i.title = ''; i.style.borderColor = ''; }
       var lb = i.parentNode.querySelector('.b3-bonlb'); if (!lb) { lb = document.createElement('div'); lb.className = 'b3-bonlb'; lb.style.cssText = 'font-size:10.5px;color:#bf360c;white-space:nowrap;margin-top:2px;'; i.parentNode.appendChild(lb); }
       lb.textContent = r.v > 0 ? '🏆 bônus ' + r.mes + ': ' + brl(r.v) : '';
+    });
+    tb.querySelectorAll('input.b3[id^="alim-"]').forEach(function (i) {
+      var fid = i.id.slice(5), r = window.rhSemVA ? rhSemVA(fid) : null, lb = i.parentNode.querySelector('.b3-valb');
+      if (!lb) { lb = document.createElement('div'); lb.className = 'b3-valb'; lb.style.cssText = 'font-size:10.5px;color:#c62828;white-space:nowrap;margin-top:2px;'; i.parentNode.appendChild(lb); }
+      lb.textContent = r ? '🩺 ' + r.q + ' atestados em ' + r.mes + ' — sem VA' : '';
     });
     var tab = el('flash-table'); if (!tab) return;
     if (!box) { tab.closest('.table-wrap') ? tab.closest('.table-wrap').insertAdjacentHTML('beforebegin', '<div id="b3-bonrec" style="font-size:12.5px;margin:6px 0;"></div>') : tab.insertAdjacentHTML('beforebegin', '<div id="b3-bonrec" style="font-size:12.5px;margin:6px 0;"></div>'); box = el('b3-bonrec'); }
@@ -28074,6 +28102,140 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   function inicial() { try { integrarRecibos(); } catch (e) { console.warn(e); } }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(inicial, 2500); }); else setTimeout(inicial, 2500);
   setTimeout(inicial, 20000);
+})();
+</script>
+<script>
+/* ═══════ 💾 BACKUP SEMANAL AUTOMÁTICO — cópia de todos os dados no Drive (pasta "Backups") ═══════
+   • Uma vez por semana (ao abrir o sistema ou com ele aberto), gera um arquivo .json com todos os dados e salva em RH BIN Embalagens/Backups.
+   • Não guarda senhas nem chaves de acesso. Nunca apaga backups antigos.
+   • "Recuperar de um backup" só traz de volta o que estiver faltando (não sobrescreve nem apaga nada).        */
+(function () {
+  var KEY = 'backup-info', DIAS = 7, FORA = /senha|token|^eq_rt_|doc_preview|sidebar|skip_drive|drive_email|client_id/i;
+  function el(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function dtBr(i) { if (!i) return '—'; var d = new Date(i); return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + pad(d.getHours()) + 'h' + pad(d.getMinutes()); }
+  function info() { var o = DB.go(KEY); return o && typeof o === 'object' ? o : {}; }
+  function salvarInfo(o) { DB.so(KEY, o); }
+  if (window.RT && RT.OBJ && RT.OBJ.indexOf(KEY) === -1) { RT.OBJ.push(KEY); if (RT.ALL && RT.ALL.indexOf(KEY) === -1) RT.ALL.push(KEY); }
+
+  function montar() {
+    var dados = {}, n = 0;
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i); if (!k || k.indexOf('eq_') !== 0 || FORA.test(k)) continue;
+      dados[k] = localStorage.getItem(k); n++;
+    }
+    var now = new Date();
+    var nome = 'Backup RH BIN ' + now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + ' ' + pad(now.getHours()) + 'h' + pad(now.getMinutes()) + '.json';
+    var txt = JSON.stringify({ sistema: 'RH BIN Embalagens', tipo: 'backup', em: now.toISOString(), chaves: n, dados: dados });
+    return { nome: nome, txt: txt, n: n, kb: Math.round(txt.length / 1024) };
+  }
+  function conectado() { return (window.RHB && RHB.ativo()) || (typeof driveReady !== 'undefined' && driveReady && typeof rhFolderId !== 'undefined' && rhFolderId); }
+
+  var rodando = false;
+  async function fazer(manual) {
+    if (rodando) return; rodando = true;
+    try {
+      var b = montar(), file = new File([b.txt], b.nome, { type: 'application/json' }), r = null;
+      if (conectado() && typeof window._mtDrivePasta === 'function') {
+        try { var pasta = await window._mtDrivePasta(['Backups']); r = await window._mtDriveUpload(file, pasta); } catch (e) { console.warn('backup drive', e); r = null; }
+      }
+      if (!r) {
+        if (manual) { baixar(b); registrar(b, null, 'baixado no computador'); if (typeof toast === 'function') toast('💾 Backup baixado no computador (Drive não conectado)'); }
+        else avisoPendente();
+        return;
+      }
+      registrar(b, r, 'Drive');
+      if (typeof toast === 'function') toast('💾 Backup semanal salvo no Drive (pasta Backups)');
+    } finally { rodando = false; desenhar(); }
+  }
+  function registrar(b, r, onde) {
+    var o = info(), h = o.hist || [];
+    h.unshift({ em: new Date().toISOString(), nome: b.nome, kb: b.kb, chaves: b.n, onde: onde, url: r && (r.webViewLink || r.url) || '', id: r && r.id || '' });
+    o.hist = h.slice(0, 30); o.ult = new Date().toISOString(); if (onde === 'Drive') o.ultDrive = o.ult; salvarInfo(o);
+  }
+  function baixar(b) { b = b || montar(); var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([b.txt], { type: 'application/json' })); a.download = b.nome; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500); return b; }
+  function vencido() { var u = info().ultDrive || info().ult; return !u || (Date.now() - new Date(u).getTime()) >= DIAS * 86400000; }
+  var avisado = false;
+  function avisoPendente() {
+    if (avisado || !vencido()) return; avisado = true;
+    if (typeof toast === 'function') toast('💾 Backup semanal pendente: conecte o Drive ou clique em "Backup" no menu para baixar.', 'warn');
+  }
+  function verificar() {
+    if (!vencido()) return;
+    var go = function () { return vencido() ? fazer(false) : null; };
+    if (navigator.locks && navigator.locks.request) navigator.locks.request('rh-backup', { ifAvailable: true }, function (l) { return l ? go() : null; }); else go();
+  }
+  setTimeout(verificar, 45000);           // ~45 s depois de abrir (dá tempo de conectar/sincronizar)
+  setInterval(verificar, 60 * 60 * 1000); // e confere de hora em hora com o sistema aberto
+
+  // ── recuperar: só acrescenta o que estiver faltando ──
+  window.rhBackupRecuperar = function (inp) {
+    var f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function () {
+      var j; try { j = JSON.parse(rd.result); } catch (e) { alert('Arquivo inválido.'); return; }
+      if (!j || j.tipo !== 'backup' || !j.dados) { alert('Este arquivo não é um backup do sistema.'); return; }
+      var plano = [], tot = 0;
+      Object.keys(j.dados).forEach(function (k) {
+        if (FORA.test(k)) return;
+        var bv, cv; try { bv = JSON.parse(j.dados[k]); } catch (e) { bv = j.dados[k]; }
+        var cur = localStorage.getItem(k); try { cv = cur == null ? null : JSON.parse(cur); } catch (e) { cv = cur; }
+        if (Array.isArray(bv)) {
+          var ids = {}; (Array.isArray(cv) ? cv : []).forEach(function (x) { if (x && x.id != null) ids[x.id] = 1; });
+          var falta = bv.filter(function (x) { return x && x.id != null && !ids[x.id]; });
+          if (falta.length) { plano.push({ k: k, tipo: 'lista', add: falta, cur: Array.isArray(cv) ? cv : [] }); tot += falta.length; }
+        } else if (bv && typeof bv === 'object') {
+          var base = cv && typeof cv === 'object' && !Array.isArray(cv) ? cv : {}, novos = Object.keys(bv).filter(function (c) { return !(c in base); });
+          if (novos.length) { plano.push({ k: k, tipo: 'obj', add: novos, bv: bv, cur: base }); tot += novos.length; }
+        } else if (cur == null || cur === '') { plano.push({ k: k, tipo: 'txt', v: j.dados[k] }); tot++; }
+      });
+      if (!plano.length) { alert('Nada a recuperar: tudo o que está no backup de ' + dtBr(j.em) + ' já está no sistema.'); return; }
+      var resumo = plano.slice(0, 15).map(function (p) { return '• ' + p.k.replace(/^eq_/, '') + ': ' + (p.tipo === 'lista' ? p.add.length + ' registro(s)' : p.tipo === 'obj' ? p.add.length + ' item(ns)' : 'valor'); }).join('\n');
+      if (!confirm('Backup de ' + dtBr(j.em) + '\n\nVão VOLTAR para o sistema ' + tot + ' item(ns) que estão faltando:\n' + resumo + (plano.length > 15 ? '\n…' : '') + '\n\nNada do que já existe será alterado ou apagado. Continuar?')) return;
+      plano.forEach(function (p) {
+        var kk = p.k.replace(/^eq_/, '');
+        if (p.tipo === 'lista') DB.s(kk, p.cur.concat(p.add));
+        else if (p.tipo === 'obj') { var o = Object.assign({}, p.cur); p.add.forEach(function (c) { o[c] = p.bv[c]; }); DB.so(kk, o); }
+        else localStorage.setItem(p.k, p.v);
+      });
+      if (typeof toast === 'function') toast('♻️ ' + tot + ' item(ns) recuperado(s) do backup');
+      setTimeout(function () { location.reload(); }, 1200);
+    };
+    rd.readAsText(f);
+  };
+
+  // ── janela ──
+  function desenhar() {
+    var box = el('bk-corpo'); if (!box) return;
+    var o = info(), h = o.hist || [], u = o.ultDrive || o.ult, prox = u ? new Date(new Date(u).getTime() + DIAS * 86400000) : null;
+    box.innerHTML =
+      '<div style="background:' + (vencido() ? '#fff8e1;border:1px solid #ffe082' : '#e8f5e9;border:1px solid #a5d6a7') + ';border-radius:8px;padding:10px 12px;font-size:13px;margin-bottom:10px;">' +
+      (u ? 'Último backup: <b>' + dtBr(u) + '</b>' + (o.ultDrive ? ' (Drive)' : ' (computador)') + ' · próximo automático: <b>' + (vencido() ? 'agora (pendente)' : dtBr(prox.toISOString())) + '</b>' : '<b>Nenhum backup feito ainda.</b> O primeiro é feito automaticamente com o Drive conectado.') +
+      '<br><span style="color:var(--gray-600);font-size:12px;">Drive: ' + (conectado() ? '✅ conectado' : '⚠️ não conectado — o backup automático fica pendente até conectar') + '</span></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">' +
+      '<button class="btn btn-primary btn-sm" onclick="rhBackupAgora()">💾 Fazer backup agora</button>' +
+      '<button class="btn btn-outline btn-sm" onclick="rhBackupBaixar()">⬇️ Baixar cópia no computador</button>' +
+      '<label class="btn btn-outline btn-sm" style="cursor:pointer;margin:0;">♻️ Recuperar de um backup<input type="file" accept=".json,application/json" style="display:none;" onchange="rhBackupRecuperar(this)"></label></div>' +
+      '<div style="font-size:12px;font-weight:700;margin-bottom:4px;">Backups feitos</div>' +
+      (h.length ? '<table style="width:100%;font-size:12px;border-collapse:collapse;"><tr style="background:#f5f5f5;"><th style="text-align:left;padding:4px;">Data</th><th style="text-align:left;padding:4px;">Onde</th><th style="text-align:right;padding:4px;">Tamanho</th><th></th></tr>' +
+        h.map(function (x) { return '<tr style="border-bottom:1px solid #eee;"><td style="padding:4px;">' + dtBr(x.em) + '</td><td style="padding:4px;">' + esc(x.onde) + '</td><td style="padding:4px;text-align:right;">' + (x.kb >= 1024 ? (x.kb / 1024).toFixed(1).replace('.', ',') + ' MB' : x.kb + ' KB') + '</td><td style="padding:4px;text-align:right;">' + (x.url ? '<a href="' + esc(x.url) + '" target="_blank">abrir no Drive</a>' : '') + '</td></tr>'; }).join('') + '</table>' : '<div style="font-size:12px;color:var(--gray-500);">—</div>') +
+      '<div style="font-size:11.5px;color:var(--gray-500);margin-top:10px;line-height:1.5;">O backup guarda todos os dados do sistema (cadastros, férias, benefícios, documentos, fotos, lançamentos…) em <b>RH BIN Embalagens › Backups</b> no Drive, uma vez por semana. Não guarda senhas nem chaves de acesso e nunca apaga backups antigos. <b>Recuperar</b> só traz de volta o que estiver faltando — não altera nem apaga o que já existe.</div>';
+  }
+  window.rhBackupAgora = function () { fazer(true); };
+  window.rhBackupBaixar = function () { var b = baixar(); registrar(b, null, 'baixado no computador'); desenhar(); };
+  window.rhBackupAbrir = function () {
+    if (!el('modal-backup')) document.body.insertAdjacentHTML('beforeend', '<div class="modal-bg" id="modal-backup"><div class="modal" style="max-width:620px;"><div class="modal-header"><span class="modal-title">💾 Backup do sistema</span><button class="modal-close" onclick="closeModal(\'modal-backup\')">×</button></div><div id="bk-corpo"></div><div class="modal-footer"><button class="btn btn-outline" onclick="closeModal(\'modal-backup\')">Fechar</button></div></div></div>');
+    desenhar(); el('modal-backup').classList.add('open');
+  };
+  // item no menu, logo depois do Manual
+  function menu() {
+    if (document.querySelector('[data-backup]')) return;
+    var m = document.querySelector('.nav-item[onclick="abrirManual()"]'); if (!m) return;
+    m.insertAdjacentHTML('afterend', '<div class="nav-item" data-backup onclick="rhBackupAbrir()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg><span>Backup</span></div>');
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', menu); else menu();
+  window.rhBackupVerificar = verificar;
 })();
 </script>
 </body>
