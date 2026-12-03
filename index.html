@@ -8914,7 +8914,7 @@ async function gerarFlashXLSX() {
   });
 
   try { document.querySelectorAll('#flash-tbody tr[data-ext]').forEach(function (tr) { var fx = tr.dataset.ext, x = window.benefPessoaDe ? window.benefPessoaDe(fx) : null; if (!x || x.p.emp !== empId || (window.__benefSoExt && x.g !== window.__benefSoExt)) return; var dpn = (deps.find(function (d) { return d.id === x.p.dep; }) || {}).nome || ''; itensModelo.push({ f: x.p, dep: dpn, dias: 0, vt: 0, vr: 0, va: 0, comb: 0, assim: 0, bonus: 0, odonto: 0, med: 0, tot: window.benefModeloTot(fx) }); }); } catch (e) {}
-  var blob   = window.benefModeloBlob(itensModelo, emp);
+  var blob   = window.benefModeloBlob(itensModelo.filter(function (it) { return !it.tot || (+it.tot.mob || 0) + (+it.tot.livre || 0) + (+it.tot.alim || 0) > 0; }), emp);
   var nomeArq = 'Pedido_Beneficios_' + ((emp && (emp.razao || emp.nome)) || '').replace(/[^A-Za-z0-9À-ÿ]+/g, '_') + '_' + de + '_a_' + ate + '.xlsx';
   var a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = nomeArq; a.click();
@@ -8949,7 +8949,7 @@ async function gerarFlashXLSX() {
         vt:vt2, vr:vr2, va:va2, comb:cb2, assim:as2, bonus:bn2, odonto:od2, med:md2 };
     })
   };
-  try { snapshot.linhas = itensModelo.map(function (it) { return { nome: it.f.n, cpf: it.f.cpf || '', dep: it.dep, dias: it.dias, vt: it.vt, vr: it.vr, va: it.va, comb: it.comb, assim: it.assim, bonus: it.bonus, odonto: it.odonto, med: it.med, mob: it.tot ? it.tot.mob : null, livre: it.tot ? it.tot.livre : null, alim: it.tot ? it.tot.alim : null, bonusLivre: it.tot ? it.tot.bonus : null, compLivre: it.tot ? it.tot.comp : null, vtdepLivre: it.tot ? it.tot.vtdep : null }; }); } catch (e) {}
+  try { snapshot.linhas = itensModelo.map(function (it) { return { nome: it.f.n, cpf: it.f.cpf || '', dep: it.dep, dias: it.dias, vt: it.vt, vr: it.vr, va: it.va, comb: it.comb, assim: it.assim, bonus: it.bonus, odonto: it.odonto, med: it.med, mob: it.tot ? it.tot.mob : null, livre: it.tot ? it.tot.livre : null, alim: it.tot ? it.tot.alim : null, bonusLivre: it.tot ? it.tot.bonus : null, compLivre: it.tot ? it.tot.comp : null, vtdep: it.tot ? it.tot.vtdep : null, vtdepFora: true }; }); } catch (e) {}
   var hist = DB.g('flash-hist');
   // Replace if same empresa+periodo already exists
   var existIdx = hist.findIndex(function(h){ return h.empId===empId && h.de===de && h.ate===ate; });
@@ -14919,6 +14919,7 @@ function abrirManual() {
         <li><strong>Data dos documentos:</strong> puxe a data de admissão ou digite manualmente; a cidade pode ser escolhida pelos botões (ex.: São Paulo).</li>
         <li><strong>Vale-transporte:</strong> preencha meio de transporte de ida e volta, valor e tipo de cartão. Campos em branco dos modelos podem ser preenchidos antes de gerar.</li>
         <li><strong>Termo de Recebimento de Uniforme:</strong> já traz as peças entregues pelo Estoque de Uniformes.</li>
+        <li><strong>📘 Recibo do Regulamento Interno</strong> (RH 81): recebimento e ciência do Regulamento Interno, com assinatura do colaborador e do RH.</li>
         <li><strong>✍️ Enviar para assinatura digital:</strong> gera o PDF e envia ao funcionário pelo WhatsApp (Autentique), com a mensagem de segurança da BIN Embalagens.</li>
       </ul>`],
     ['s16', '16. ✍️ Assinatura digital e 📣 Campanhas', `
@@ -22498,7 +22499,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
 /* ════════ BENEFÍCIOS › GERAR ARQUIVO: lançar direto em Mobilidade, Livre e Alimentação + Refeição ════════ */
 (function () {
   // Livre, Bônus, Comp. Salário e VT Depósito saem somados na coluna LIVRE do arquivo de compra
-  var CAT = [['mob', 'Mobilidade', '#e65100'], ['livre', 'Livre', '#6a1b9a'], ['bonus', 'Bônus (soma no Livre)', '#bf360c'], ['comp', 'Comp. Salário (soma no Livre)', '#00838f'], ['dep', '💵 VT Depósito (soma no Livre)', '#2e7d32'], ['alim', 'Alimentação + Refeição', '#1565c0']];
+  var CAT = [['mob', 'Mobilidade', '#e65100'], ['livre', 'Livre', '#6a1b9a'], ['bonus', 'Bônus (soma no Livre)', '#bf360c'], ['comp', 'Comp. Salário (soma no Livre)', '#00838f'], ['dep', '💵 VT Depósito (fora do cartão)', '#2e7d32'], ['alim', 'Alimentação + Refeição', '#1565c0']];
   function el(id) { return document.getElementById(id); }
   function n(id) { return parseFloat((el(id) || {}).value) || 0; }
   function brl(v) { return 'R$ ' + (v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
@@ -22520,7 +22521,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   }
   // o Bônus vai somado na coluna Livre da planilha
   function idDe(c, fid) { return (c === 'bonus' ? 'b3bonus' : c === 'dep' ? 'b3dep' : c === 'comp' ? 'b3comp' : c) + '-' + fid; }
-  function livreSoma(fid) { return Math.round((n('livre-' + fid) + n('b3bonus-' + fid) + n('b3comp-' + fid) + n('b3dep-' + fid)) * 100) / 100; }
+  function livreSoma(fid) { return Math.round((n('livre-' + fid) + n('b3bonus-' + fid) + n('b3comp-' + fid)) * 100) / 100; }   // VT Depósito fica fora do cartão (vai no Relatório de Depósito)
   window.b3LivreSoma = livreSoma;
   window.b3Dep = function (fid) { return n('b3dep-' + fid); };
   window.benefModeloTot = function (fid) { if (!el('mob-' + fid)) return null; return { mob: n('mob-' + fid), livre: livreSoma(fid), alim: n('alim-' + fid), bonus: n('b3bonus-' + fid), comp: n('b3comp-' + fid), vtdep: n('b3dep-' + fid) }; };
@@ -22529,8 +22530,8 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     var box = el('b3-totais'); if (!box) return; var T = { mob: 0, livre: 0, alim: 0, bonus: 0, comp: 0, dep: 0 }, q = 0;
     document.querySelectorAll('#flash-tbody input.b3').forEach(function (i) { T[i.dataset.c] += parseFloat(i.value) || 0; });
     document.querySelectorAll('#flash-tbody tr').forEach(function (tr) { if (Array.prototype.some.call(tr.querySelectorAll('input.b3'), function (i) { return parseFloat(i.value) > 0; })) q++; });
-    var LS = T.livre + T.bonus + T.comp + T.dep;
-    box.innerHTML = q + ' funcionário(s) com valor · ' + CAT.map(function (c) { return c[1].replace(/ \(soma no Livre\)/, '') + ': <strong>' + brl(T[c[0]]) + '</strong>'; }).join(' · ') + ' · Total cartão: <strong>' + brl(T.mob + LS + T.alim) + '</strong> <span style="color:var(--gray-500);">(na planilha, Livre = Livre + Bônus + Comp. Salário + VT Depósito = ' + brl(LS) + ')</span>';
+    var LS = T.livre + T.bonus + T.comp;
+    box.innerHTML = q + ' funcionário(s) com valor · ' + CAT.map(function (c) { return c[1].replace(/ \(soma no Livre\)/, '') + ': <strong>' + brl(T[c[0]]) + '</strong>'; }).join(' · ') + ' · Total cartão: <strong>' + brl(T.mob + LS + T.alim) + '</strong> <span style="color:var(--gray-500);">(na planilha, Livre = Livre + Bônus + Comp. Salário = ' + brl(LS) + ' · VT Depósito ' + brl(T.dep) + ' fica fora: vai no 💵 Relatório de Depósito)</span>';
   }
   window.b3TotGeral = function () { totGeral(); };
   window.b3Sugerir = function (fid) { if (String(fid).indexOf('x:') === 0) return; var s = sugestao(fid); if (window.rhSemVA && rhSemVA(fid)) s.alim = 0; CAT.forEach(function (c) { var i = el(idDe(c[0], fid)); if (i && !i.dataset.man) { i.value = s[c[0]] > 0 ? s[c[0]].toFixed(2) : ''; i.className = 'b3' + (i.value ? ' has-val' : ''); } }); total(fid); };
@@ -22546,7 +22547,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     var chk = el('flash-benef-checks'); if (chk && chk.parentNode && !chk.parentNode.dataset.b3) {
       chk.parentNode.dataset.b3 = '1';
       Array.prototype.forEach.call(chk.parentNode.children, function (c) { if (c.id !== 'benef-modelo-map') c.style.display = 'none'; });
-      chk.parentNode.insertAdjacentHTML('afterbegin', '<div style="font-weight:700;font-size:13px;color:var(--green-dark);margin-bottom:6px;">💳 Lance os valores do pedido direto em <span style="color:#e65100;">Mobilidade</span>, <span style="color:#6a1b9a;">Livre</span> e <span style="color:#1565c0;">Alimentação + Refeição</span>. <span style="font-weight:500;color:var(--gray-600);">Livre, Bônus, Comp. Salário e VT Depósito saem somados na coluna Livre do arquivo.</span></div>' +
+      chk.parentNode.insertAdjacentHTML('afterbegin', '<div style="font-weight:700;font-size:13px;color:var(--green-dark);margin-bottom:6px;">💳 Lance os valores do pedido direto em <span style="color:#e65100;">Mobilidade</span>, <span style="color:#6a1b9a;">Livre</span> e <span style="color:#1565c0;">Alimentação + Refeição</span>. <span style="font-weight:500;color:var(--gray-600);">Livre, Bônus e Comp. Salário saem somados na coluna Livre do arquivo. VT Depósito e VT Dinheiro não entram no arquivo: saem nos relatórios 💵 Depósito e 💸 VT Dinheiro.</span></div>' +
         '<div style="font-size:12.5px;color:var(--gray-600);margin-bottom:8px;">Os campos já vêm com uma sugestão calculada pelos benefícios do cadastro (VT/VR por dia × dias, VA, combustível etc., conforme as colunas abaixo). É só ajustar o que precisar; o que você digitar fica valendo.</div>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><button class="btn btn-outline btn-sm" onclick="b3Recalcular()">🔄 Recalcular sugestão</button><button class="btn btn-outline btn-sm" onclick="b3Limpar()">🧹 Limpar valores</button>' +
         '<label style="display:flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer;margin-left:6px;"><input type="checkbox" onchange="b3Detalhe(this.checked)" style="width:auto;"> Ver detalhamento (dias, VT, VR, VA…)</label></div>');
@@ -23932,6 +23933,50 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       (D.length > 1 ? '<h3>TOTAL GERAL: R$ ' + brl(G) + '</h3>' : '') + '<div class="ass"><div>' + (window.rhAssImg?rhAssImg():'') + 'Responsável RH</div><div>Financeiro</div></div></body></html>';
     _abrirDocSimples(h, 'Relatorio_Deposito_' + periodo().replace(/\//g, '-').replace(/\s+/g, '_'));
   };
+  // ── VT em dinheiro (Atribuir Benefícios › VT Dinheiro): por dia × dias do período, ou mensal — separado da compra e do depósito ──
+  function dadosVtDin() {
+    var emps = {}, deps = {}; DB.g('empresas').forEach(function (e) { emps[e.id] = e; }); DB.g('departamentos').forEach(function (d) { deps[d.id] = d; });
+    var de = (el('flash-de') || {}).value, ate = (el('flash-ate') || {}).value, G = {}, vistos = {};
+    document.querySelectorAll('#flash-tbody tr').forEach(function (tr) {
+      if (tr.style.display === 'none') return; var i = tr.querySelector('input.b3'); if (!i) return; var fid = i.dataset.f; if (vistos[fid]) return; vistos[fid] = 1;
+      var a = DB.g('benef-atrib').find(function (b) { return b.fid === fid && (b.st || 'Ativo') === 'Ativo' && (b.tipoBase || b.tipo) === 'VT Dinheiro'; }); if (!a) return;
+      var x = window.benefPessoaDe ? benefPessoaDe(fid) : null; if (!x) return; var p = x.p;
+      var dEl = el('dias-' + fid), dias = dEl ? (parseFloat(dEl.value) || 0) : ((typeof window.escDiasPeriodo === 'function' && de && ate) ? window.escDiasPeriodo(p.escala, de, ate) : 22), fr = 1;
+      if (!dEl && typeof window.rhPropAdm === 'function') { var pa = window.rhPropAdm(p.adm || p.ini, de, ate, p.escala); if (pa) { dias = pa.dias; fr = pa.frac; } }
+      if (dEl && dEl.dataset.prop) { var f0 = parseFloat(dEl.dataset.prop); if (f0 >= 0) fr = f0; }
+      var vu = parseFloat(a.valor) || 0, dia = a.tipoCalc === 'dia', v = Math.round((dia ? vu * dias : vu * fr) * 100) / 100; if (!(v > 0)) return;
+      var ek = p.emp || '_', E = G[ek] = G[ek] || { e: emps[p.emp] || { razao: 'SEM EMPRESA NO CADASTRO', cnpj: '' }, L: [], t: 0 };
+      E.L.push({ n: p.n, cpf: p.cpf || '', g: x.g, dep: deps[p.dep] ? deps[p.dep].nome : '', calc: dia ? 'R$ ' + brl(vu) + ' × ' + dias + ' dias' : 'mensal' + (fr < 1 ? ' (' + Math.round(fr * 100) + '%)' : ''), v: v }); E.t += v;
+    });
+    return Object.keys(G).map(function (k) { G[k].L.sort(function (a, b) { return (a.n || '').localeCompare(b.n || '', 'pt-BR'); }); return G[k]; }).sort(function (a, b) { return (a.e.razao || '').localeCompare(b.e.razao || ''); });
+  }
+  window.vtdinRelatorio = function () {
+    var D = dadosVtDin(); if (!D.length) { alert('Ninguém nesta tabela tem VT Dinheiro cadastrado em Benefícios › Atribuir.'); return; }
+    var G = D.reduce(function (s, x) { return s + x.t; }, 0), n = D.reduce(function (s, x) { return s + x.L.length; }, 0);
+    var css = '@page{size:A4;margin:1.2cm;}body{font-family:Calibri,Arial,sans-serif;color:#3A2E1A;font-size:10pt;}h1{font-size:15pt;margin:0 0 2pt;}.sub{color:#8a6420;font-size:9pt;margin-bottom:10pt;}h3{font-size:11.5pt;margin:12pt 0 3pt;color:#5d4037;}table{width:100%;border-collapse:collapse;}th,td{border:1px solid #d9cbb0;padding:3pt 5pt;font-size:9.5pt;text-align:left;}th{background:#efebe9;}.n{text-align:right;white-space:nowrap;}tr.t td{font-weight:700;background:#f7f1e6;}.ass{display:flex;gap:40pt;margin-top:36pt;}.ass div{flex:1;border-top:1px solid #333;text-align:center;padding-top:4pt;font-size:9pt;}';
+    var h = '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Relatório VT em Dinheiro ' + esc(periodo()) + '</title><style>' + css + '</style></head><body>' + (window.rhLogo ? '<img src="' + window.rhLogo + '" style="height:46px;float:right;">' : '') +
+      '<h1>💸 Relatório de VT em Dinheiro</h1><div class="sub">Período ' + esc(periodo()) + ' · ' + n + ' colaborador(es) · total R$ ' + brl(G) + ' · pago em dinheiro (fora da compra no cartão e do depósito)</div>' +
+      D.map(function (x) { return '<h3>' + esc(x.e.razao) + (x.e.cnpj ? ' · CNPJ ' + esc(x.e.cnpj) : '') + '</h3><table><tr><th>Colaborador</th><th>CPF</th><th>Vínculo</th><th>Departamento</th><th>Cálculo</th><th class="n">Valor</th></tr>' +
+        x.L.map(function (l) { return '<tr><td>' + esc(l.n) + '</td><td>' + esc(l.cpf) + '</td><td>' + l.g + '</td><td>' + esc(l.dep) + '</td><td>' + esc(l.calc) + '</td><td class="n">R$ ' + brl(l.v) + '</td></tr>'; }).join('') +
+        '<tr class="t"><td colspan="5">TOTAL DA EMPRESA (' + x.L.length + ')</td><td class="n">R$ ' + brl(x.t) + '</td></tr></table>'; }).join('') +
+      (D.length > 1 ? '<h3>TOTAL GERAL: R$ ' + brl(G) + '</h3>' : '') + '<div class="ass"><div>' + (window.rhAssImg ? rhAssImg() : '') + 'Responsável RH</div><div>Financeiro</div></div></body></html>';
+    _abrirDocSimples(h, 'Relatorio_VT_Dinheiro_' + periodo().replace(/\//g, '-').replace(/\s+/g, '_'));
+  };
+  window.vtdinExcel = function () {
+    var D = dadosVtDin(); if (!D.length) { alert('Ninguém nesta tabela tem VT Dinheiro cadastrado em Benefícios › Atribuir.'); return; }
+    var aoa = [['EMPRESA', 'CNPJ', 'COLABORADOR', 'CPF', 'VÍNCULO', 'DEPARTAMENTO', 'CÁLCULO', 'VALOR (R$)']], G = 0;
+    D.forEach(function (x) { x.L.forEach(function (l) { aoa.push([x.e.razao, x.e.cnpj, l.n, l.cpf, l.g, l.dep, l.calc, l.v]); }); aoa.push(['TOTAL ' + x.e.razao, '', '', '', '', '', '', Math.round(x.t * 100) / 100]); G += x.t; });
+    aoa.push(['TOTAL GERAL', '', '', '', '', '', '', Math.round(G * 100) / 100]);
+    var nome = 'VT_Dinheiro_' + periodo().replace(/\//g, '-').replace(/\s+/g, '_');
+    if (typeof XLSX !== 'undefined') {
+      var ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [{ wch: 34 }, { wch: 20 }, { wch: 34 }, { wch: 15 }, { wch: 13 }, { wch: 18 }, { wch: 22 }, { wch: 13 }];
+      var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'VT Dinheiro'); XLSX.writeFile(wb, nome + '.xlsx');
+    } else {
+      var csv = '\ufeff' + aoa.map(function (r) { return r.map(function (v) { return typeof v === 'number' ? String(v).replace('.', ',') : '"' + String(v).replace(/"/g, '""') + '"'; }).join(';'); }).join('\r\n');
+      var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = nome + '.csv'; a.click();
+    }
+    toast('💸 Planilha de VT em dinheiro gerada');
+  };
   // Depósito (Excel) no mesmo modelo da Planilha da folha — uma aba por empresa
   window.depExcel = async function () {
     var D = dados(); if (!D.length) { alert('Nenhum valor de Depósito na tabela.'); return; }
@@ -23971,7 +24016,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     var hd = document.querySelector('#bt-flash .card-header'); if (!hd || el('btn-dep-rel')) return;
     var b = hd.querySelector('button');
     var w = document.createElement('div'); w.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;';
-    w.innerHTML = '<button class="btn btn-outline btn-sm" id="btn-dep-rel" style="color:#2e7d32;border-color:#81c784;" onclick="depRelatorio()" title="Relatório dos valores pagos por depósito (separado da compra)">💵 Relatório de Depósito</button><button class="btn btn-outline btn-sm" style="color:#2e7d32;border-color:#81c784;" onclick="depExcel()">💵 Depósito (Excel)</button>';
+    w.innerHTML = '<button class="btn btn-outline btn-sm" id="btn-dep-rel" style="color:#2e7d32;border-color:#81c784;" onclick="depRelatorio()" title="Relatório dos valores pagos por depósito (separado da compra)">💵 Relatório de Depósito</button><button class="btn btn-outline btn-sm" style="color:#2e7d32;border-color:#81c784;" onclick="depExcel()">💵 Depósito (Excel)</button><button class="btn btn-outline btn-sm" style="color:#5d4037;border-color:#bcaaa4;" onclick="vtdinRelatorio()" title="VT pago em dinheiro (separado da compra e do depósito)">💸 Relatório VT Dinheiro</button><button class="btn btn-outline btn-sm" style="color:#5d4037;border-color:#bcaaa4;" onclick="vtdinExcel()">💸 VT Dinheiro (Excel)</button>';
     if (b) { b.parentNode.insertBefore(w, b); w.appendChild(b); } else hd.appendChild(w);
   }
   botoes();
@@ -24203,8 +24248,8 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       (hh.linhas || []).forEach(function (l) {
         var id = achar(l.cpf, l.nome); if (!id) return; var x = X[id];
         var t = typeof window.histLinhaTot === 'function' ? histLinhaTot(l) : { mob: +l.mob || 0, livre: +l.livre || 0, alim: +l.alim || 0 };
-        var bo = +l.bonusLivre || 0, co = +l.compLivre || 0, vd = +l.vtdepLivre || 0;
-        x.mob += t.mob; x.alim += t.alim; x.bonus += bo; x.comp += co; x.vtdep += vd; x.livre += Math.max(0, t.livre - bo - co - vd);
+        var bo = +l.bonusLivre || 0, co = +l.compLivre || 0, vdIn = +l.vtdepLivre || 0, vd = vdIn + (+l.vtdep || 0);
+        x.mob += t.mob; x.alim += t.alim; x.bonus += bo; x.comp += co; x.vtdep += vd; x.livre += Math.max(0, t.livre - bo - co - vdIn);
       });
     });
     // VT em dinheiro: recibos de VT (Sem registro) do mês
@@ -24561,7 +24606,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     var tb = el('flash-tbody'); if (!tb) return;
     tb.querySelectorAll('input.b3[data-c="bonus"]').forEach(function (i) {
       if (i.dataset.man) return; var f = i.dataset.f;
-      if (f.indexOf('x:') === 0) { var v = (parseFloat(i.dataset.bbase) || 0) + benefBonusRecibo(f).v; i.value = v > 0 ? v.toFixed(2) : ''; i.className = 'b3' + (i.value ? ' has-val' : ''); if (typeof b3TotGeral === 'function') b3TotGeral(); var c = el('b3tot-' + f); if (c) { var t = ['mob', 'livre', 'b3bonus', 'alim'].reduce(function (s, k) { return s + (parseFloat((el(k + '-' + f) || {}).value) || 0); }, 0); c.textContent = t > 0 ? brl(t) : '—'; } }
+      if (f.indexOf('x:') === 0) { var v = (parseFloat(i.dataset.bbase) || 0) + benefBonusRecibo(f).v; i.value = v > 0 ? v.toFixed(2) : ''; i.className = 'b3' + (i.value ? ' has-val' : ''); if (typeof b3TotGeral === 'function') b3TotGeral(); var c = el('b3tot-' + f); if (c) { var t = ['mob', 'livre', 'b3bonus', 'b3comp', 'alim'].reduce(function (s, k) { return s + (parseFloat((el(k + '-' + f) || {}).value) || 0); }, 0); c.textContent = t > 0 ? brl(t) : '—'; } }
       else if (typeof b3Sugerir === 'function') b3Sugerir(f);
     });
     aviso();
@@ -24591,7 +24636,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       var empId = tr.dataset.emp || empSel, e = DB.g('empresas').find(function (x) { return x.id === empId; }) || {};
       var rb = typeof window.benefBonusRecibo === 'function' ? benefBonusRecibo(f) : { v: 0 };
       var L = { f: f, nome: nome, ext: f.indexOf('x:') === 0, emp: e.razao || '', cnpj: e.cnpj || '', mob: n('mob-' + f), livre: n('livre-' + f), bonus: n('b3bonus-' + f), comp: n('b3comp-' + f), alim: n('alim-' + f), dep: n('b3dep-' + f), brec: rb.v };
-      L.ls = Math.round((L.livre + L.bonus + L.comp + L.dep) * 100) / 100;
+      L.ls = Math.round((L.livre + L.bonus + L.comp) * 100) / 100;
       L.tot = Math.round((L.mob + L.ls + L.alim) * 100) / 100;
       out.push(L);
     });
@@ -24609,7 +24654,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     L.forEach(function (x) { var k = x.emp + '|' + x.cnpj; if (!grupos[k]) { grupos[k] = []; ordem.push(k); } grupos[k].push(x); });
     var C = ['mob', 'livre', 'bonus', 'comp', 'dep', 'ls', 'alim', 'tot'];
     var T = { mob: 0, livre: 0, bonus: 0, comp: 0, dep: 0, ls: 0, alim: 0, tot: 0, brec: 0 }, r = 'text-align:right;white-space:nowrap;';
-    var h = '<thead><tr><th>Colaborador</th><th style="' + r + '">Mobilidade</th><th style="' + r + '">Livre</th><th style="' + r + '">Bônus</th><th style="' + r + '">Comp. Salário</th><th style="' + r + '">VT Depósito</th><th style="' + r + '">Livre na planilha<br><small>(Livre + Bônus + Comp. + VT Dep.)</small></th><th style="' + r + '">Alimentação + Refeição</th><th style="' + r + '">Total cartão</th></tr></thead><tbody>';
+    var h = '<thead><tr><th>Colaborador</th><th style="' + r + '">Mobilidade</th><th style="' + r + '">Livre</th><th style="' + r + '">Bônus</th><th style="' + r + '">Comp. Salário</th><th style="' + r + '">VT Depósito<br><small>(fora do cartão)</small></th><th style="' + r + '">Livre na planilha<br><small>(Livre + Bônus + Comp.)</small></th><th style="' + r + '">Alimentação + Refeição</th><th style="' + r + '">Total cartão</th></tr></thead><tbody>';
     function lin(rot, S, st) { return '<tr style="' + st + '"><td>' + rot + '</td>' + C.map(function (c) { return '<td style="' + r + '">' + brl(S[c]) + '</td>'; }).join('') + '</tr>'; }
     ordem.forEach(function (k) {
       var G = grupos[k], S = { mob: 0, livre: 0, bonus: 0, comp: 0, dep: 0, ls: 0, alim: 0, tot: 0 };
@@ -24639,7 +24684,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     el('bconf-cab').innerHTML = 'Período do pedido: <strong>' + br(de) + ' a ' + br(ate) + '</strong> · ' + L.filter(function (x) { return x.tot > 0; }).length + ' colaborador(es) com valor no cartão · <strong>Total cartão ' + brl(R.T.tot) + '</strong>' +
       (A ? ' · 🏆 Bônus por resultado de ' + A + ': <strong>' + brl(R.T.brec) + '</strong>' : '');
     el('bconf-tab').innerHTML = R.html;
-    el('bconf-obs').innerHTML = 'Confira os valores. Para alterar, clique em <strong>← Voltar e ajustar</strong>, corrija na tabela e clique em Gerar Compra de novo. Livre, Bônus, Comp. Salário e VT Depósito vão <strong>somados na coluna Livre</strong> da planilha.';
+    el('bconf-obs').innerHTML = 'Confira os valores. Para alterar, clique em <strong>← Voltar e ajustar</strong>, corrija na tabela e clique em Gerar Compra de novo. Livre, Bônus e Comp. Salário vão <strong>somados na coluna Livre</strong> da planilha. <strong>VT Depósito e VT Dinheiro não entram no arquivo de compra</strong> — saem no 💵 Relatório de Depósito e no 💸 Relatório de VT em Dinheiro.';
     el('modal-bconf').classList.add('open');
   };
   window.bconfConfirmar = function () { closeModal('modal-bconf'); OK = true; window.gerarFlashXLSX(); };
@@ -25417,7 +25462,8 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     imagem: { g: 'doc', ic: '📸', t: 'AUTORIZAÇÃO PARA USO DA IMAGEM', n: 'Termo de Autorização de Uso da Imagem', d: 'Uso de imagem e voz, a título gratuito' },
     lgpd: { g: 'doc', ic: '🔒', t: 'TERMO DE CONSENTIMENTO PARA TRATAMENTO DE DADOS PESSOAIS', n: 'Termo de Consentimento – LGPD', d: 'Lei nº 13.709/2018 · dados, finalidades e direitos' },
     cargo: { g: 'doc', ic: '📋', t: 'DESCRIÇÃO DE CARGO', n: 'Descrição de Cargo', d: '11 cargos BIN · missão, atividades, requisitos e ciência' },
-    unif: { g: 'doc', ic: '👕', t: 'TERMO DE RECEBIMENTO E RESPONSABILIDADE DE UNIFORME', n: 'Termo de Recebimento de Uniforme', d: 'Itens, tamanhos e quantidades (das entregas do Estoque de Uniformes) · unidade' }
+    unif: { g: 'doc', ic: '👕', t: 'TERMO DE RECEBIMENTO E RESPONSABILIDADE DE UNIFORME', n: 'Termo de Recebimento de Uniforme', d: 'Itens, tamanhos e quantidades (das entregas do Estoque de Uniformes) · unidade' },
+    regint: { g: 'doc', ic: '📘', t: 'RECIBO DE ENTREGA DO REGULAMENTO INTERNO', n: 'Recibo do Regulamento Interno', d: 'Recebimento e ciência do Regulamento Interno (RH 81)' }
   };
   function ehCtr(m) { return !MODELOS[m].g; }
   var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -25529,7 +25575,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   };
   window.ctrMultiTodos = function (g) { document.querySelectorAll('.ct-mchk').forEach(function (c) { c.checked = g === 'doc' ? !!MODELOS[c.value].g : false; }); ctrModelo(); };
   var VIS = { ctr: ['padrao', 'hibrido', 'motorista'], local: ['padrao', 'hibrido', 'motorista'], jor: ['padrao', 'hibrido', 'motorista', 'comp', 'prorhe', 'ficha'], sal: ['padrao', 'hibrido', 'motorista', 'prorhe', 'ficha', 'cargo'],
-    hor: ['comp', 'prorhe'], prorhe: ['prorhe'], rep: ['comp', 'prorhe', 'cargo', 'unif'], lgpd: ['lgpd'], comp: ['vt', 'ir', 'ficha', 'imagem', 'lgpd'], ficha: ['ficha'], deps: ['ir', 'ficha'], sind: ['oposicao'], cargo: ['cargo'], vt: ['vt'], unif: ['unif'] };
+    hor: ['comp', 'prorhe'], prorhe: ['prorhe'], rep: ['comp', 'prorhe', 'cargo', 'unif', 'regint'], lgpd: ['lgpd'], comp: ['vt', 'ir', 'ficha', 'imagem', 'lgpd'], ficha: ['ficha'], deps: ['ir', 'ficha'], sind: ['oposicao'], cargo: ['cargo'], vt: ['vt'], unif: ['unif'] };
   window.ctrModelo = function () {
     var m = mod(), MS = mods(), tem = function (L) { return MS.some(function (x) { return L.indexOf(x) !== -1; }); };
     Object.keys(VIS).forEach(function (k) { document.querySelectorAll('#modal-ctr .ct-v-' + k).forEach(function (x) { x.style.display = tem(VIS[k]) ? '' : 'none'; }); });
@@ -25897,6 +25943,13 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       s += '<div class="nb">' + P(local, 'c dt') + ass([(d.nome ? esc(d.nome) : 'Nome do Titular') + '<br>Assinatura do Titular']) + '</div>';
     } else if (M === 'unif') {
       s = tuCorpo(d);
+    } else if (M === 'regint') {
+      s += P('Código: <b>RH 81</b> &nbsp;·&nbsp; Versão 05 &nbsp;·&nbsp; Revisão 03/03/2026', 'c sub');
+      s += linhaDados([[['Empresa', d.eRazao, 2], ['CNPJ', d.eCnpj]], [['Colaborador(a)', d.nome, 2], ['CPF', d.cpf]], [['Função', d.cargo], ['CTPS', ctps], ['Admissão', br(d.ini)]]]);
+      s += P('Eu, ' + c(d.nome) + ', inscrito(a) no CPF sob nº ' + c(d.cpf) + ', na função de ' + c(d.cargo) + ', declaro que <b>recebi</b> da empresa ' + c(d.eRazao) + ', CNPJ nº ' + c(d.eCnpj) + ', um exemplar do <b>Regulamento Interno</b>, que contém as normas de conduta, disciplina, jornada, uso de uniforme e equipamentos, segurança e demais regras de funcionamento da empresa.');
+      s += P('Declaro ainda que <b>li e tomei ciência</b> de todo o seu conteúdo, que as dúvidas foram esclarecidas pelo RH e que me comprometo a cumpri-lo integralmente, estando ciente de que o seu descumprimento poderá resultar na aplicação das medidas disciplinares cabíveis (advertência, suspensão ou dispensa por justa causa), nos termos da Consolidação das Leis do Trabalho (CLT).');
+      s += P('Estou ciente também de que o Regulamento Interno poderá ser atualizado pela empresa, e que as novas versões me serão comunicadas.');
+      s += '<div class="nb">' + P(local, 'c dt') + ass2([d.nome ? esc(d.nome) + '<br>COLABORADOR(A)' : 'COLABORADOR(A)', (window.rhAssEmp ? rhAssEmp({ b: 2 }) : '') + (d.rep ? esc(d.rep) + '<br>' : '') + 'RH – ' + (d.eRazao ? esc(d.eRazao) : 'EMPRESA')]) + '</div>';
     } else if (M === 'cargo') {
       var C = CARGOS.find(function (x) { return x.k === d.cargoK; }) || CARGOS[0];
       s = P('DESCRIÇÃO DE CARGO', 'tit') + P(esc(C.t.toUpperCase()), 'sub');
@@ -27549,7 +27602,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       (hh.linhas || []).forEach(function (l) {
         if (!((c.length === 11 && dig(l.cpf) === c) || (n && norm(l.nome) === n))) return;
         var t = typeof window.histLinhaTot === 'function' ? window.histLinhaTot(l) : { mob: +l.mob || 0 };
-        var vm = +t.mob || 0, vd = +l.vtdepLivre || 0;
+        var vm = +t.mob || 0, vd = (+l.vtdepLivre || 0) + (+l.vtdep || 0);
         v += (mobDia ? vm : 0) + (depDia ? vd : 0); mens += (mobDia ? 0 : vm) + (depDia ? 0 : vd); achou = true;
       });
       if (achou) per.push(br(de) + (hh.ate ? ' a ' + br(/^\d{4}/.test(hh.ate) ? hh.ate : isoBr(hh.ate)) : ''));
