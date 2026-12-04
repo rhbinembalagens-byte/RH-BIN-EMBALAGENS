@@ -8727,8 +8727,8 @@ function renderFlashTable() {
     var inpDias = document.createElement('input');
     inpDias.type = 'number'; inpDias.min = '1'; inpDias.max = '31';
     inpDias.id = 'dias-'+f.id; // Use escala do cadastro para determinar dias: "55"=Seg-Sex, "56"=Seg-Sab
-    var diasCalc = (typeof window.escDiasPeriodo === 'function' && flashDe && flashAte) ? window.escDiasPeriodo(f.escala, flashDe, flashAte) : ((escBase(f.escala) === '56') ? diasUteisComSab : diasUteisPeriodo);
-    var paAdm = (typeof window.rhPropAdm === 'function') ? window.rhPropAdm(f.adm, flashDe, flashAte, f.escala) : null;
+    var diasCalc = (typeof window.escDiasPeriodo === 'function' && flashDe && flashAte) ? window.escDiasPeriodo(f, flashDe, flashAte) : ((escBase(f.escala) === '56') ? diasUteisComSab : diasUteisPeriodo);
+    var paAdm = (typeof window.rhPropAdm === 'function') ? window.rhPropAdm(f.adm, flashDe, flashAte, f) : null;
     if (paAdm) { diasCalc = paAdm.dias; inpDias.dataset.prop = String(paAdm.frac); }
     inpDias.value = paAdm ? String(paAdm.dias) : (diasCalc || '22');
     inpDias.style.cssText = 'width:52px;border:1.5px solid #7a1215;border-radius:5px;padding:4px 5px;font-size:13px;font-weight:700;color:#7a1215;font-family:inherit;text-align:center;';
@@ -8777,7 +8777,7 @@ window.rhPropAdm = function (adm, de, ate, escala) {
   adm = String(adm || '').slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(adm) || !de || !ate || adm <= de) return null;
   if (adm > ate) return { dias: 0, frac: 0, adm: adm };
-  var dias = (typeof window.escDiasPeriodo === 'function') ? window.escDiasPeriodo(escala, adm, ate) : ((typeof calcDiasUteisGlobal === 'function') ? calcDiasUteisGlobal(adm, ate) : 0);
+  var dias = (typeof window.escDiasPeriodo === 'function') ? window.escDiasPeriodo(escala, adm, ate) : ((typeof calcDiasUteisGlobal === 'function') ? calcDiasUteisGlobal(adm, ate) : 0);   // escala ou pessoa (J.A sem feriados)
   var dd = function (a, b) { return Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5) + 1; };
   return { dias: dias || 0, frac: dd(adm, ate) / dd(de, ate), adm: adm };
 };
@@ -8879,7 +8879,7 @@ async function gerarFlashXLSX() {
     }
 
     var diasInp = getInp('dias-'+f.id);
-    var diasFallback = (typeof window.escDiasPeriodo === 'function') ? window.escDiasPeriodo(f.escala, de, ate) : ((escBase(f.escala) === '56') ? 26 : ((typeof calcDiasUteisGlobal === 'function' ? calcDiasUteisGlobal(de, ate) : 0)||22));
+    var diasFallback = (typeof window.escDiasPeriodo === 'function') ? window.escDiasPeriodo(f, de, ate) : ((escBase(f.escala) === '56') ? 26 : ((typeof calcDiasUteisGlobal === 'function' ? calcDiasUteisGlobal(de, ate) : 0)||22));
     var dias = diasInp !== null ? diasInp : diasFallback;
 
     var vtDia  = chkVT    ? (getInp('vt-'+f.id)    !== null ? getInp('vt-'+f.id)    : findBenef(function(t){ return t==='VT – Vale Transporte'||t.toUpperCase().startsWith('VT'); })) : 0;
@@ -9305,7 +9305,7 @@ var BATR_TIPOS = {
 function batrGetDias() {
   var fid = (document.getElementById('batr-func')||{}).value;
   var func = fid ? DB.g('funcionarios').find(function(f){return f.id===fid;}) : null;
-  if (typeof window.escDiasMes === 'function') { var fx = fid && fid.indexOf('x:') === 0 ? DB.g('colab-ext').find(function(c){return c.id===fid.slice(2);}) : func; return window.escDiasMes(fx ? fx.escala : ''); }
+  if (typeof window.escDiasMes === 'function') { var fx = fid && fid.indexOf('x:') === 0 ? DB.g('colab-ext').find(function(c){return c.id===fid.slice(2);}) : func; return window.escDiasMes(fx || ''); }
   var escala = func ? escBase(func.escala||'55') : '55';
   return escala === '56' ? 26 : 22;
 }
@@ -14943,6 +14943,7 @@ function abrirManual() {
       </ul>`],
     ['s19', '19. 🗄️ Arquivo Morto, 👕 Estoque de Uniformes e 🏛️ Obrigações', `
       <ul>
+        <li><strong>📅 Feriados:</strong> em Escalas (botão 📅 Feriados) ou no Gerar Arquivo de Benefício (📅 Ver feriados considerados) você vê os feriados usados na contagem de dias, desliga algum (ex.: Carnaval) e inclui feriados municipais. Cada loja tem a sua cidade: o funcionário usa os feriados de todas as lojas + os da cidade da loja dele. Jovem aprendiz nunca conta feriado.</li>
         <li><strong>Arquivo Morto:</strong> caixas numeradas com capa para impressão. Os nomes ficam em ordem alfabética; quando encher, clique em <em>Caixa cheia</em> para abrir a próxima. Desligados entram automaticamente na caixa em uso.</li>
         <li><strong>Estoque de Uniformes:</strong> entradas e saídas por item e tamanho; a saída vinculada ao funcionário aparece no cadastro dele.</li>
         <li><strong>Obrigações da Empresa:</strong> controle de prazos e documentos obrigatórios, com alertas de vencimento.</li>
@@ -22620,8 +22621,8 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       if (empId && !ff && typeof window.benefExtLinhas === 'function') window.benefExtLinhas(empId).forEach(function (x) {
         if (el('mob-' + x.fid)) return;
         var c = x.p, dep = (DB.g('departamentos').find(function (d) { return d.id === c.dep; }) || {}).nome || '';
-        var dd = (typeof window.escDiasPeriodo === 'function' && de && ate) ? window.escDiasPeriodo(c.escala, de, ate) : ((typeof escBase === 'function' && escBase(c.escala) === '56') ? 26 : ((typeof calcDiasUteisGlobal === 'function' ? calcDiasUteisGlobal(de, ate) : 0) || 22));
-        var paX = typeof window.rhPropAdm === 'function' ? window.rhPropAdm(c.adm || c.ini, de, ate, c.escala) : null, frX = paX ? paX.frac : 1; if (paX) dd = paX.dias;
+        var dd = (typeof window.escDiasPeriodo === 'function' && de && ate) ? window.escDiasPeriodo(c, de, ate) : ((typeof escBase === 'function' && escBase(c.escala) === '56') ? 26 : ((typeof calcDiasUteisGlobal === 'function' ? calcDiasUteisGlobal(de, ate) : 0) || 22));
+        var paX = typeof window.rhPropAdm === 'function' ? window.rhPropAdm(c.adm || c.ini, de, ate, c) : null, frX = paX ? paX.frac : 1; if (paX) dd = paX.dias;
         var nv = typeof window.benefNovosDoFunc === 'function' ? window.benefNovosDoFunc(x.fid) : null, s = { mob: 0, livre: 0, alim: 0, bonus: 0, comp: 0, dep: 0 };
         if (nv) ['mob', 'livre', 'alim', 'bonus', 'comp', 'dep'].forEach(function (k) { var q = nv[k]; s[k] = q ? Math.round((q.dia ? q.v * dd : q.v * (k === 'bonus' ? 1 : frX)) * 100) / 100 : 0; });
         if (window.rhSemVA && rhSemVA(x.fid)) s.alim = 0;
@@ -22770,7 +22771,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     var c = m[k]; return c === 'mob' || c === 'livre' || c === 'alim' ? c : '';
   }
   function porDia(a) { var t = String(a.tipoBase || a.tipo || '').toUpperCase(); return a.tipoCalc ? a.tipoCalc === 'dia' : /^V[TR]/.test(t); }
-  function dias(f) { if (typeof window.escDiasMes === 'function') return window.escDiasMes(f.escala); return typeof escBase === 'function' && escBase(f.escala) === '56' ? 26 : 22; }
+  function dias(f) { if (typeof window.escDiasMes === 'function') return window.escDiasMes(f); return typeof escBase === 'function' && escBase(f.escala) === '56' ? 26 : 22; }
   function valoresDo(f, atribs) {
     var v = { mob: 0, livre: 0, bonus: 0, alim: 0, dep: 0 };
     atribs.forEach(function (a) { if (a.fid !== f.id) return; var c = catDe(a.tipoBase || a.tipo); if (!c) return; var x = parseFloat(a.valor) || 0; v[c] += porDia(a) ? x * dias(f) : x; });
@@ -23146,6 +23147,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   function diasPer(de, ate, escala) {
     if (!de || !ate || ate < de) return 0;
     if (typeof window.escDiasPeriodo === 'function') return window.escDiasPeriodo(escala, de, ate);
+    if (escala && typeof escala === 'object') escala = escala.escala;
     var d = typeof calcDiasUteisGlobal === 'function' ? calcDiasUteisGlobal(de, ate) : 22;
     if (typeof escBase === 'function' && escBase(escala) === '56') { var fer = new Set(); [+de.slice(0, 4), +ate.slice(0, 4)].forEach(function (a) { if (typeof getFeriadosSPGlobal === 'function') getFeriadosSPGlobal(a).forEach(function (f) { fer.add(f); }); }); for (var t = new Date(de + 'T12:00:00'); t <= new Date(ate + 'T12:00:00'); t.setDate(t.getDate() + 1)) { var ds = t.toISOString().slice(0, 10); if (t.getDay() === 6 && !fer.has(ds)) d++; } }
     return d;
@@ -23197,7 +23199,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     var de = el('rvt-de').value, ate = el('rvt-ate').value, P = pessoas();
     P.forEach(function (c) {
       var a0 = String(c.adm || c.ini || '').slice(0, 10), deP = /^\d{4}-\d{2}-\d{2}$/.test(a0) && a0 > de ? a0 : de;   // admitido no período: conta a partir da admissão
-      var L = LIN[c.id], b = vtDe(c), d = diasPer(deP, ate, c.escala);
+      var L = LIN[c.id], b = vtDe(c), d = diasPer(deP, ate, c);
       if (!L) L = LIN[c.id] = { ck: b.tem, nome: up(c.n), cpf: c.cpf || '', cargo: up(c.car || ''), dias: '', vdia: '', total: '', man: false };
       if (recalc && !L.man) { if (b.dia) { L.dias = b.v ? String(d) : ''; L.vdia = b.v ? brl(b.v) : ''; L.total = b.v ? brl(b.v * d) : ''; } else { L.dias = ''; L.vdia = ''; L.total = b.v ? brl(b.v) : ''; } }
     });
@@ -23367,16 +23369,25 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     return { folgas: b === '56' ? [0] : [0, 6], x1236: false, feriado: false };
   }
   window.escRegra = regra;
+  // J.A (jovem aprendiz): cargo J.A / JA / Jovem aprendiz / Aprendiz…, escala "APRENDIZ" ou tipo de contrato Aprendiz
+  window.rhEhJA = function (p) {
+    if (!p) return false; var N = function (s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase(); };
+    var c = N(p.car || p.cargo).replace(/[^A-Z ]/g, ' ').replace(/\s+/g, ' ').trim();
+    return c === 'JA' || c === 'J A' || /^J ?A\b/.test(c) || /APRENDIZ/.test(c) || /APRENDIZ/.test(N(p.escala)) || /APRENDIZ/.test(N(p.tip || p.tipo || p.tipoContrato));
+  };
+  // dias de trabalho no período pela escala. O 1º parâmetro pode ser a escala ou a própria pessoa
+  // (aí, para J.A, os feriados são sempre descontados, mesmo em escala que "trabalha nos feriados").
   window.escDiasPeriodo = function (valor, de, ate) {
     if (!de || !ate) return 22;
+    var ja = false; if (valor && typeof valor === 'object') { ja = window.rhEhJA(valor); valor = valor.escala; }
     var d1 = new Date(de + 'T12:00:00'), d2 = new Date(ate + 'T12:00:00'); if (isNaN(d1) || isNaN(d2) || d1 > d2) return 0;
     var R = regra(valor), tot = Math.round((d2 - d1) / 864e5) + 1;
-    if (R.x1236) return Math.ceil(tot / 2);
-    var fer = {}; if (!R.feriado && typeof getFeriadosSPGlobal === 'function') for (var y = d1.getFullYear(); y <= d2.getFullYear(); y++) getFeriadosSPGlobal(y).forEach(function (f) { fer[f] = 1; });
+    var fer = {}; if ((!R.feriado || ja) && typeof getFeriadosSPGlobal === 'function') for (var y = d1.getFullYear(); y <= d2.getFullYear(); y++) getFeriadosSPGlobal(y).forEach(function (f) { fer[f] = 1; });
+    if (R.x1236) { if (!ja) return Math.ceil(tot / 2); var k = 0, i = 0, c0 = new Date(d1); while (c0 <= d2) { if (i % 2 === 0 && !fer[iso(c0)]) k++; i++; c0.setDate(c0.getDate() + 1); } return k; }
     var n = 0, c = new Date(d1); while (c <= d2) { if (R.folgas.indexOf(c.getDay()) === -1 && !fer[iso(c)]) n++; c.setDate(c.getDate() + 1); }
     return n;
   };
-  window.escDiasMes = function (valor, m, a) { var h = new Date(); if (m == null) { m = h.getMonth(); a = h.getFullYear(); } return escDiasPeriodo(valor, iso(new Date(a, m, 1)), iso(new Date(a, m + 1, 0))); };
+  window.escDiasMes = function (valor, m, a) { /* valor: escala ou pessoa */ var h = new Date(); if (m == null) { m = h.getMonth(); a = h.getFullYear(); } return escDiasPeriodo(valor, iso(new Date(a, m, 1)), iso(new Date(a, m + 1, 0))); };
   function descRegra(e) {
     var R = regra(e.valor || e.nome);
     if (R.x1236) return '12x36 (dia sim, dia não)';
@@ -23987,8 +23998,8 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       if (tr.style.display === 'none') return; var i = tr.querySelector('input.b3'); if (!i) return; var fid = i.dataset.f; if (vistos[fid]) return; vistos[fid] = 1;
       var a = DB.g('benef-atrib').find(function (b) { return b.fid === fid && (b.st || 'Ativo') === 'Ativo' && (b.tipoBase || b.tipo) === 'VT Dinheiro'; }); if (!a) return;
       var x = window.benefPessoaDe ? benefPessoaDe(fid) : null; if (!x) return; var p = x.p;
-      var dEl = el('dias-' + fid), dias = dEl ? (parseFloat(dEl.value) || 0) : ((typeof window.escDiasPeriodo === 'function' && de && ate) ? window.escDiasPeriodo(p.escala, de, ate) : 22), fr = 1;
-      if (!dEl && typeof window.rhPropAdm === 'function') { var pa = window.rhPropAdm(p.adm || p.ini, de, ate, p.escala); if (pa) { dias = pa.dias; fr = pa.frac; } }
+      var dEl = el('dias-' + fid), dias = dEl ? (parseFloat(dEl.value) || 0) : ((typeof window.escDiasPeriodo === 'function' && de && ate) ? window.escDiasPeriodo(p, de, ate) : 22), fr = 1;
+      if (!dEl && typeof window.rhPropAdm === 'function') { var pa = window.rhPropAdm(p.adm || p.ini, de, ate, p); if (pa) { dias = pa.dias; fr = pa.frac; } }
       if (dEl && dEl.dataset.prop) { var f0 = parseFloat(dEl.dataset.prop); if (f0 >= 0) fr = f0; }
       var vu = parseFloat(a.valor) || 0, dia = a.tipoCalc === 'dia', v = Math.round((dia ? vu * dias : vu * fr) * 100) / 100; if (!(v > 0)) return;
       var ek = p.emp || '_', E = G[ek] = G[ek] || { e: emps[p.emp] || { razao: 'SEM EMPRESA NO CADASTRO', cnpj: '' }, L: [], t: 0 };
@@ -28681,6 +28692,144 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(menu, 300); }); else setTimeout(menu, 300);
   setTimeout(menu, 2000);
+})();
+</script>
+<script>
+/* ═══════ 📅 FERIADOS — lista visível e editável (nacionais, estaduais e municipais por cidade da loja) ═══════
+   • Mostra os feriados que o sistema usa para contar os dias (benefícios, escalas, recibos).
+   • Cada feriado tem abrangência: todas as lojas, ou só uma cidade (São Paulo, Guarulhos…).
+   • Cada loja (departamento) tem a sua cidade → o funcionário usa os feriados da cidade da loja dele.
+   • Dá para desligar um feriado da lista (ex.: Carnaval como ponto facultativo) e incluir feriados novos.
+   • Configuração em 'feriados-cfg' (sincronizada). Nada é apagado dos cadastros.                         */
+(function () {
+  var K = 'feriados-cfg';
+  if (window.RT && RT.OBJ && RT.OBJ.indexOf(K) === -1) { RT.OBJ.push(K); if (RT.ALL && RT.ALL.indexOf(K) === -1) RT.ALL.push(K); }
+  var DS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  function el(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function nrm(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().trim(); }
+  function tc(a) { return String(a).toLowerCase().replace(/(^|\s)(\S)/g, function (m, e, c) { return e + c.toUpperCase(); }).replace(/\b(De|Da|Do|Dos|Das)\b/g, function (w) { return w.toLowerCase(); }); }
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function fmt(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function cfg() { var o = DB.go(K); o = o && typeof o === 'object' ? o : {}; o.off = o.off || {}; o.extras = o.extras || []; o.cid = o.cid || {}; return o; }
+  function salvar(o) { DB.so(K, o); }
+  function pascoa(ano) {
+    var a = ano % 19, b = Math.floor(ano / 100), c = ano % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+    var i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+    return new Date(ano, Math.floor((h + l - 7 * m + 114) / 31) - 1, (h + l - 7 * m + 114) % 31 + 1);
+  }
+  function mv(b, n) { var d = new Date(b); d.setDate(b.getDate() + n); return d; }
+  // lista padrão (a mesma que o sistema já usava, agora com nome e abrangência) + Guarulhos
+  function padrao(ano) {
+    var p = pascoa(ano);
+    return [
+      { k: '01-01', d: ano + '-01-01', n: 'Confraternização Universal', a: 'todos' },
+      { k: 'sp-25-01', d: ano + '-01-25', n: 'Aniversário de São Paulo', a: 'SÃO PAULO' },
+      { k: 'carn-seg', d: fmt(mv(p, -48)), n: 'Carnaval (segunda)', a: 'todos' },
+      { k: 'carn-ter', d: fmt(mv(p, -47)), n: 'Carnaval (terça)', a: 'todos' },
+      { k: 'sexta-santa', d: fmt(mv(p, -2)), n: 'Sexta-feira Santa', a: 'todos' },
+      { k: 'pascoa', d: fmt(p), n: 'Páscoa', a: 'todos' },
+      { k: '04-21', d: ano + '-04-21', n: 'Tiradentes', a: 'todos' },
+      { k: '05-01', d: ano + '-05-01', n: 'Dia do Trabalho', a: 'todos' },
+      { k: 'corpus', d: fmt(mv(p, 60)), n: 'Corpus Christi', a: 'todos' },
+      { k: '07-09', d: ano + '-07-09', n: 'Revolução Constitucionalista (SP)', a: 'todos' },
+      { k: '09-07', d: ano + '-09-07', n: 'Independência do Brasil', a: 'todos' },
+      { k: '10-12', d: ano + '-10-12', n: 'Nossa Senhora Aparecida', a: 'todos' },
+      { k: '11-02', d: ano + '-11-02', n: 'Finados', a: 'todos' },
+      { k: '11-15', d: ano + '-11-15', n: 'Proclamação da República', a: 'todos' },
+      { k: '11-20', d: ano + '-11-20', n: 'Dia da Consciência Negra', a: 'todos' },
+      { k: 'gru-12-08', d: ano + '-12-08', n: 'Aniversário de Guarulhos / N. Sra. da Conceição', a: 'GUARULHOS' },
+      { k: '12-25', d: ano + '-12-25', n: 'Natal', a: 'todos' }
+    ];
+  }
+  // todos os feriados do ano (com marcação de ligado/desligado)
+  function doAno(ano) {
+    var o = cfg(), L = padrao(ano).map(function (f) { return Object.assign({ tipo: 'padrao', on: !o.off[f.k] }, f); });
+    o.extras.forEach(function (x) {
+      var d = x.anual ? ano + '-' + x.d.slice(5) : x.d; if (d.slice(0, 4) !== String(ano)) return;
+      L.push({ k: x.id, d: d, n: x.n, a: x.a || 'todos', tipo: 'extra', on: true, anual: !!x.anual });
+    });
+    return L.sort(function (a, b) { return a.d.localeCompare(b.d); });
+  }
+  // cidade de cada loja (departamento)
+  function cidadeDep(dep) {
+    if (!dep) return '';
+    var o = cfg(); if (o.cid[dep]) return o.cid[dep];
+    var d = (DB.g('departamentos') || []).find(function (x) { return x.id === dep || x.nome === dep; }), n = nrm(d ? d.nome : dep);
+    if (/GUARULHOS|PIMENTAS|BONSUCESSO|CUMBICA|TABOAO|GRU\b/.test(n)) return 'GUARULHOS';
+    return 'SÃO PAULO';
+  }
+  function cidadePessoa(p) { if (!p || typeof p !== 'object') return 'SÃO PAULO'; return cidadeDep(p.dep) || 'SÃO PAULO'; }
+  // conjunto de datas de feriado para uma cidade
+  window.rhFeriados = function (ano, cidade) {
+    cidade = nrm(cidade || 'SÃO PAULO');
+    var s = new Set(); doAno(ano).forEach(function (f) { if (f.on && (f.a === 'todos' || nrm(f.a) === cidade)) s.add(f.d); }); return s;
+  };
+  window.rhCidadePessoa = cidadePessoa;
+  // o sistema inteiro passa a usar esta lista (padrão: cidade de São Paulo, como antes)
+  window.getFeriadosSPGlobal = function (ano) { return window.rhFeriados(ano, 'SÃO PAULO'); };
+  // dias do período: quando recebe a pessoa, usa os feriados da cidade da loja dela
+  var _edp = window.escDiasPeriodo;
+  if (typeof _edp === 'function') window.escDiasPeriodo = function (valor, de, ate) {
+    if (!valor || typeof valor !== 'object') return _edp.apply(this, arguments);
+    var cid = cidadePessoa(valor), g0 = window.getFeriadosSPGlobal;
+    window.getFeriadosSPGlobal = function (ano) { return window.rhFeriados(ano, cid); };
+    try { return _edp.apply(this, arguments); } finally { window.getFeriadosSPGlobal = g0; }
+  };
+
+  // ── janela ──
+  var ANO = new Date().getFullYear();
+  function cidades() { var c = { 'SÃO PAULO': 1, 'GUARULHOS': 1 }, o = cfg(); Object.keys(o.cid).forEach(function (k) { c[o.cid[k]] = 1; }); o.extras.forEach(function (x) { if (x.a && x.a !== 'todos') c[x.a] = 1; }); return Object.keys(c).sort(); }
+  function render() {
+    var box = el('fer-corpo'); if (!box) return;
+    var L = doAno(ANO), C = cidades(), o = cfg(), deps = (DB.g('departamentos') || []).slice().sort(function (a, b) { return (a.nome || '').localeCompare(b.nome || '', 'pt-BR', { numeric: true }); });
+    var abr = function (a) { return a === 'todos' ? '<span style="color:#1565c0;">Todas as lojas</span>' : '<span style="color:#8a6420;">Só ' + esc(tc(a)) + '</span>'; };
+    box.innerHTML =
+      '<div style="font-size:12.5px;color:#555;margin-bottom:10px;line-height:1.5;">Estes são os feriados que o sistema desconta na contagem de dias (benefícios por dia, escalas, recibos de VT). Cada funcionário usa os feriados <b>de todas as lojas</b> + os <b>da cidade da loja dele</b>. Jovem aprendiz nunca conta feriado; os demais seguem a escala (escala que "trabalha nos feriados" conta os feriados como dia de trabalho).</div>' +
+      '<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;"><button class="btn btn-outline btn-sm" onclick="rhFerAno(-1)">◀</button><b style="font-size:16px;">' + ANO + '</b><button class="btn btn-outline btn-sm" onclick="rhFerAno(1)">▶</button>' +
+      '<span style="flex:1"></span><span style="font-size:12px;color:#666;">' + L.filter(function (f) { return f.on; }).length + ' feriado(s) considerado(s)</span></div>' +
+      '<div style="max-height:38vh;overflow:auto;border:1px solid #eee;border-radius:8px;"><table style="width:100%;border-collapse:collapse;font-size:12.5px;"><thead><tr style="background:#f5f5f5;position:sticky;top:0;"><th style="padding:6px;text-align:left;">Considerar</th><th style="padding:6px;text-align:left;">Data</th><th style="padding:6px;text-align:left;">Feriado</th><th style="padding:6px;text-align:left;">Vale para</th><th></th></tr></thead><tbody>' +
+      L.map(function (f) {
+        var d = new Date(f.d + 'T12:00:00');
+        return '<tr style="border-top:1px solid #eee;' + (f.on ? '' : 'opacity:.5;') + '"><td style="padding:5px 6px;">' + (f.tipo === 'padrao' ? '<input type="checkbox" ' + (f.on ? 'checked' : '') + ' onchange="rhFerLiga(\'' + f.k + '\',this.checked)" style="width:auto;">' : '✔') + '</td>' +
+          '<td style="padding:5px 6px;white-space:nowrap;">' + f.d.slice(8) + '/' + f.d.slice(5, 7) + ' <span style="color:#888;">' + DS[d.getDay()] + '</span></td><td style="padding:5px 6px;">' + esc(f.n) + (f.tipo === 'extra' ? ' <span style="font-size:10.5px;color:#2e7d32;">(incluído' + (f.anual ? ', todo ano' : '') + ')</span>' : '') + '</td>' +
+          '<td style="padding:5px 6px;">' + abr(f.a) + '</td><td style="padding:5px 6px;text-align:right;">' + (f.tipo === 'extra' ? '<button class="btn-icon" title="Excluir este feriado" onclick="rhFerExcluir(\'' + f.k + '\')">🗑</button>' : '') + '</td></tr>';
+      }).join('') + '</tbody></table></div>' +
+      '<div style="margin-top:10px;padding:10px;background:#f7f7f7;border-radius:8px;"><b style="font-size:13px;">➕ Incluir feriado</b> <span style="font-size:11.5px;color:#666;">(ex.: feriado municipal, aniversário da cidade, ponte decretada)</span>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:6px;">' +
+      '<div><label style="font-size:11px;">Data</label><br><input type="date" id="fer-d" style="padding:5px;"></div>' +
+      '<div style="flex:1;min-width:180px;"><label style="font-size:11px;">Nome</label><br><input id="fer-n" placeholder="ex.: Aniversário de Guarulhos" style="padding:5px;width:100%;"></div>' +
+      '<div><label style="font-size:11px;">Vale para</label><br><select id="fer-a" style="padding:5px;"><option value="todos">Todas as lojas</option>' + C.map(function (c) { return '<option value="' + esc(c) + '">Só ' + esc(tc(c)) + '</option>'; }).join('') + '<option value="__nova">Outra cidade…</option></select></div>' +
+      '<label style="font-size:12px;display:flex;gap:4px;align-items:center;margin-bottom:6px;"><input type="checkbox" id="fer-anual" checked style="width:auto;"> repete todo ano</label>' +
+      '<button class="btn btn-primary btn-sm" onclick="rhFerIncluir()">Incluir</button></div></div>' +
+      '<div style="margin-top:12px;"><b style="font-size:13px;">🏬 Cidade de cada loja</b> <span style="font-size:11.5px;color:#666;">— define quais feriados municipais valem para os funcionários de cada departamento</span>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px;margin-top:6px;">' +
+      (deps.length ? deps.map(function (d) { var c = cidadeDep(d.id); return '<div style="display:flex;gap:6px;align-items:center;font-size:12.5px;border:1px solid #eee;border-radius:6px;padding:4px 8px;"><span style="flex:1;">' + esc(d.nome) + (o.cid[d.id] ? '' : ' <span style="font-size:10.5px;color:#ef6c00;" title="Sugestão pelo nome — confira">(sugerido)</span>') + '</span><select onchange="rhFerCidade(\'' + d.id + '\',this.value)" style="padding:3px;font-size:12px;">' + C.map(function (x) { return '<option value="' + esc(x) + '"' + (x === c ? ' selected' : '') + '>' + esc(tc(x)) + '</option>'; }).join('') + '</select></div>'; }).join('') : '<span style="font-size:12px;color:#888;">Nenhum departamento cadastrado.</span>') +
+      '</div><div style="font-size:11.5px;color:#888;margin-top:4px;">Funcionário sem departamento usa os feriados de São Paulo.</div></div>';
+  }
+  window.rhFerAno = function (n) { ANO += n; render(); };
+  window.rhFerLiga = function (k, on) { var o = cfg(); if (on) delete o.off[k]; else o.off[k] = 1; salvar(o); render(); };
+  window.rhFerCidade = function (dep, c) { var o = cfg(); o.cid[dep] = c; salvar(o); render(); };
+  window.rhFerExcluir = function (id) { var o = cfg(), x = o.extras.find(function (y) { return y.id === id; }); if (!x || !confirm('Excluir o feriado "' + x.n + '"?')) return; o.extras = o.extras.filter(function (y) { return y.id !== id; }); salvar(o); render(); };
+  window.rhFerIncluir = function () {
+    var d = el('fer-d').value, n = el('fer-n').value.trim(), a = el('fer-a').value;
+    if (!d || !n) { alert('Informe a data e o nome do feriado.'); return; }
+    if (a === '__nova') { a = (prompt('Nome da cidade:') || '').trim().toUpperCase(); if (!a) return; }
+    var o = cfg(); o.extras.push({ id: 'fer' + Date.now().toString(36), d: d, n: n, a: a, anual: el('fer-anual').checked }); salvar(o);
+    ANO = +d.slice(0, 4); render(); toast('📅 Feriado incluído: ' + n);
+  };
+  window.rhFeriadosAbrir = function () {
+    if (!el('modal-feriados')) document.body.insertAdjacentHTML('beforeend', '<div class="modal-bg" id="modal-feriados"><div class="modal" style="max-width:860px;width:96%;"><div class="modal-header"><span class="modal-title">📅 Feriados considerados</span><button class="modal-close" onclick="closeModal(\'modal-feriados\')">×</button></div><div id="fer-corpo"></div><div class="modal-footer"><button class="btn btn-outline" onclick="closeModal(\'modal-feriados\');try{renderFlashTable()}catch(e){}">Fechar</button></div></div></div>');
+    var de = el('flash-de'); if (de && de.value) ANO = +de.value.slice(0, 4);
+    render(); el('modal-feriados').classList.add('open');
+  };
+  // atalhos: no período do Gerar Arquivo de Benefício e na aba Escalas
+  function botoes() {
+    var a = el('flash-ate'); if (a && !el('fer-lk')) a.insertAdjacentHTML('afterend', '<div id="fer-lk" style="font-size:11.5px;margin-top:3px;"><a href="javascript:void(0)" onclick="rhFeriadosAbrir()">📅 Ver feriados considerados</a></div>');
+    var b = document.querySelector('.est-bar button[onclick="estNovo(\'esc\')"]'); if (b && !el('fer-bt')) b.insertAdjacentHTML('beforebegin', '<button id="fer-bt" class="btn btn-outline" style="margin-right:8px;" onclick="rhFeriadosAbrir()">📅 Feriados</button>');
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', botoes); else botoes();
+  setTimeout(botoes, 1500);
 })();
 </script>
 </body>
