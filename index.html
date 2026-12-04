@@ -14939,7 +14939,6 @@ function abrirManual() {
         <li><strong>Conferência de folha:</strong> suba os PDFs do Domínio (Extrato Mensal) de <em>pagamento, adiantamento ou 13º</em>. O sistema confere totais, salário × cadastro, dias, férias, horas extras, faltas, DSR, descontos lançados, adiantamento, INSS, IRRF, FGTS, salário-família, desconto de VT (6% do salário ou o valor do VT por dia do pedido de benefícios, o que for menor; Mobilidade em valor fixo mensal e gerentes não têm desconto) e avos do 13º, e aponta quem está no sistema mas não veio na folha.</li>
         <li><strong>📊 Tabelas de impostos:</strong> atualize INSS, IRRF, salário mínimo, FGTS e salário-família sempre que mudarem (vale a partir da competência informada).</li>
         <li><strong>🗂️ Conferências anteriores:</strong> histórico, impressão do relatório e Excel.</li>
-        <li><strong>Recibo de Pagamento de Salário (CLT):</strong> quando a folha mensal do mês já foi conferida aqui, o recibo (individual e por grupo) e a 📊 Relação de valores usam o <strong>líquido da folha</strong> e os eventos do holerite — o total fica igual ao da folha. Sem a conferência do mês, o recibo usa o cálculo do sistema e avisa.</li>
       </ul>`],
     ['s19', '19. 🗄️ Arquivo Morto, 👕 Estoque de Uniformes e 🏛️ Obrigações', `
       <ul>
@@ -18593,10 +18592,10 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   }
   function demonstrativo(D) {
     var m = function (v) { return v ? brl(v) : ''; };
-    var PI = D.provItens && D.provItens.length ? D.provItens : null, n = Math.max(1, D.itens.length, PI ? PI.length : 0), linhas = '';
+    var n = Math.max(1, D.itens.length), linhas = '';
     for (var i = 0; i < n; i++) {
-      var it = D.itens[i], pv = PI ? PI[i] : null;
-      linhas += '<tr><td>' + (PI ? (pv ? esc(pv.d) + (pv.r ? ' <span class="ref">(' + esc(pv.r) + ')</span>' : '') : '') : (i === 0 ? (D.prov || 'SALÁRIO BASE') + (D.refSal ? ' <span class="ref">(' + D.refSal + ')</span>' : '') : '')) + '</td><td class="n">' + (PI ? (pv ? m(pv.v) : '') : (i === 0 ? m(D.sal) : '')) + '</td>' +
+      var it = D.itens[i];
+      linhas += '<tr><td>' + (i === 0 ? (D.prov || 'SALÁRIO BASE') + (D.refSal ? ' <span class="ref">(' + D.refSal + ')</span>' : '') : '') + '</td><td class="n">' + (i === 0 ? m(D.sal) : '') + '</td>' +
         '<td class="dl">' + (it ? esc(it.d) + (it.r ? ' <span class="ref">(' + esc(it.r) + ')</span>' : '') : '') + '</td><td class="n">' + (it ? m(it.v) : '') + '</td></tr>';
     }
     return '<table class="demo"><colgroup><col style="width:31%"><col style="width:15%"><col style="width:39%"><col style="width:15%"></colgroup>' +
@@ -18735,26 +18734,6 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     g.push(['Sem registro', ext.filter(function (c) { return c.tipo === 'semreg'; }).map(function (c) { return { k: 'x:' + c.id, n: c.n, f: c }; })]);
     return g;
   }
-  // ── líquido da folha (Domínio) lido na Conferência de folha — o recibo de pagamento CLT usa este valor quando existe ──
-  function nrmF(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z ]/g, ' ').replace(/\s+/g, ' ').trim(); }
-  function folhaLiq(pk, mesIdx, ano) {
-    if (!pk || String(pk)[0] !== 'f' || mesIdx === '' || mesIdx == null || !ano) return null;
-    var f = acharPessoa(pk); if (!f) return null;
-    var comp = String(ano) + '-' + String(+mesIdx + 1).padStart(2, '0'), cpf = String(f.cpf || '').replace(/\D/g, ''), nm = nrmF(f.n), achou = null;
-    (DB.g('conf-folha') || []).filter(function (h) { return h.tipo === 'mensal' && h.comp === comp; }).sort(function (a, b) { return String(b.em || '').localeCompare(String(a.em || '')); }).some(function (h) {
-      var x = (h.pessoas || []).find(function (q) { return q.fid === f.id; }) || (cpf.length === 11 && (h.pessoas || []).find(function (q) { return String(q.cpf || '').replace(/\D/g, '') === cpf; })) || (h.pessoas || []).find(function (q) { return nrmF(q.nome) === nm; });
-      if (x) { achou = { liq: +x.liq || 0, prov: +x.prov || 0, desc: +x.desc || 0, ev: x.ev || [], arquivo: h.arquivo || '', empresa: h.empresa || '', comp: comp }; return true; }
-      return false;
-    });
-    return achou;
-  }
-  function demoFolha(F) {
-    var r = function (e) { return e.ref ? String(e.ref).replace('.', ',') : ''; };
-    var P = F.ev.filter(function (e) { return e.t === 'P'; }).map(function (e) { return { d: e.desc, r: r(e), v: e.val }; });
-    var D = F.ev.filter(function (e) { return e.t === 'D'; }).map(function (e) { return { d: e.desc, r: r(e), v: e.val }; });
-    return { prov: 'PROVENTOS', provItens: P, sal: F.prov, itens: D, total: F.desc, liq: F.liq, folha: true };
-  }
-  window.rhFolhaLiq = folhaLiq;
   function acharPessoa(k) {
     if (!k) return null;
     var id = k.slice(2);
@@ -18953,10 +18932,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     if (_tipo !== 'rec_sal') return;
     var v = function (c) { return numero(tr.querySelector(c).value) || 0; };
     var liq = Math.round((v('.g-sal') - v('.g-adi') - v('.g-farm') - v('.g-vc') - v('.g-out')) * 100) / 100;
-    var td = tr.querySelector('.g-liq'), F = folhaLiq(tr.getAttribute('data-pk'), el('rc-mes').value, el('rc-ano').value.trim());
-    if (F) { tr.dataset.folha = '1'; td.innerHTML = brl(F.liq) + '<div style="font-size:10px;font-weight:400;color:#1565c0;white-space:nowrap;">📄 líquido da folha</div>'; td.title = 'Líquido do PDF da folha (Conferência de folha): proventos R$ ' + brl(F.prov) + ' − descontos R$ ' + brl(F.desc) + (Math.abs(F.liq - liq) > 0.009 ? ' · cálculo do sistema seria R$ ' + brl(liq) : ''); td.style.color = ''; return; }
-    delete tr.dataset.folha; td.title = '';
-    td.textContent = v('.g-sal') > 0 ? brl(liq) : ''; td.style.color = liq < 0 ? 'var(--red)' : '';
+    var td = tr.querySelector('.g-liq'); td.textContent = v('.g-sal') > 0 ? brl(liq) : ''; td.style.color = liq < 0 ? 'var(--red)' : '';
   }
   window.recGrupoLinha = function (inp) {
     if (inp.classList.contains('g-sal')) inp.dataset.manual = 1;
@@ -18968,17 +18944,14 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   };
   function valorLinha(tr) {
     if (_tipo === 'rec_adi') { var ta = tr.querySelector('.g-liq'); return ta ? (numero(ta.textContent) || 0) : 0; }
-    if (_tipo === 'rec_sal') { var Fv = folhaLiq(tr.getAttribute('data-pk'), el('rc-mes').value, el('rc-ano').value.trim()); if (Fv) return Fv.liq; var t = tr.querySelector('.g-liq').textContent; return numero(t) || 0; }
+    if (_tipo === 'rec_sal') { var t = tr.querySelector('.g-liq').textContent; return numero(t) || 0; }
     return numero(tr.querySelector('.g-val').value) || 0;
   }
   window.recGrupoTotal = function () {
     var linhas = Array.prototype.filter.call(document.querySelectorAll('#rc-gtab tbody tr'), function (tr) { var c = tr.querySelector('input.ck'); return c && c.checked; });
     var tot = linhas.reduce(function (s, tr) { return s + valorLinha(tr); }, 0), semValor = linhas.filter(function (tr) { return !(valorLinha(tr) > 0); }).length;
-    var nFolha = _tipo === 'rec_sal' ? linhas.filter(function (tr) { return tr.dataset.folha; }).length : 0, nClt = _tipo === 'rec_sal' ? linhas.filter(function (tr) { return String(tr.getAttribute('data-pk'))[0] === 'f'; }).length : 0;
     el('rc-gtot').innerHTML = '<strong>' + linhas.length + '</strong> recibo(s) selecionado(s) · total <strong>R$ ' + brl(tot) + '</strong>' +
-      (semValor ? ' · <span style="color:#e65100;">' + semValor + ' sem valor (sai com a linha em branco)</span>' : '') +
-      (_tipo === 'rec_sal' && nClt ? '<div style="font-size:12px;margin-top:4px;color:' + (nFolha === nClt ? '#1565c0' : '#b26a00') + ';">' + (nFolha ? '📄 ' + nFolha + ' de ' + nClt + ' CLT com o <b>líquido da folha</b> (Conferência de folha deste mês) — igual ao holerite.' : '') +
-        (nFolha < nClt ? ' ⚠️ ' + (nClt - nFolha) + ' CLT sem a folha deste mês na Conferência de folha: valor calculado pelo sistema (sem INSS, IRRF, VT, horas extras…). Confira o PDF da folha mensal na Conferência de folha para igualar.' : '') + '</div>' : '');
+      (semValor ? ' · <span style="color:#e65100;">' + semValor + ' sem valor (sai com a linha em branco)</span>' : '');
   };
   function recGerarGrupo() {
     var R = REC[_tipo];
@@ -18991,9 +18964,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     var dados = linhas.map(function (tr) {
       var pk = tr.getAttribute('data-pk'), p = acharPessoa(pk) || {};
       var e = empresaDados(p.emp || padraoEmp), v = valorLinha(tr), demo = null;
-      var Fg = _tipo === 'rec_sal' ? folhaLiq(pk, mesIdx, ano) : null;
-      if (Fg) demo = demoFolha(Fg);
-      else if (_tipo === 'rec_sal') {
+      if (_tipo === 'rec_sal') {
         var nv = function (c) { return numero(tr.querySelector(c).value) || 0; }, itens = [];
         var a = tr.querySelector('.g-adi');
         if (nv('.g-adi') > 0) itens.push({ d: 'ADIANTAMENTO SALARIAL', r: a.style.background ? '' : (pctRow(tr) || '') + '%', v: nv('.g-adi') });
@@ -19598,16 +19569,9 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
         else { a.value = ''; el('rc-adi-info').textContent = ''; }
         delete a.dataset.manual;
       }
-      var D = calcDemo(), Fi = folhaLiq(el('rc-func').value, el('rc-mes').value, el('rc-ano').value.trim());
-      if (Fi) {
-        el('rc-liq').innerHTML = '📄 <b>Líquido da folha</b> (Conferência de folha ' + esc(Fi.comp.slice(5) + '/' + Fi.comp.slice(0, 4)) + '): proventos R$ ' + brl(Fi.prov) + ' − descontos R$ ' + brl(Fi.desc) + ' = <strong style="font-size:16px;color:var(--green-dark);">R$ ' + brl(Fi.liq) + '</strong>' +
-          '<div style="font-size:11.5px;color:var(--gray-600);margin-top:3px;">O recibo sai com os eventos da folha (igual ao holerite). Os campos acima ficam só como referência' + (Math.abs(D.liq - Fi.liq) > 0.009 && D.sal > 0 ? ' — o cálculo do sistema daria R$ ' + brl(D.liq) : '') + '.</div>';
-        el('rc-valor').value = Fi.liq > 0 ? brl(Fi.liq) : ''; recValorMudou();
-      } else {
-        el('rc-liq').innerHTML = 'Salário R$ ' + brl(D.sal) + ' − descontos R$ ' + brl(D.total) + ' = <strong style="font-size:16px;color:' + (D.liq < 0 ? 'var(--red)' : 'var(--green-dark)') + ';">Líquido a pagar R$ ' + brl(D.liq) + '</strong>' +
-          (String(el('rc-func').value)[0] === 'f' && el('rc-mes').value !== '' ? '<div style="font-size:11.5px;color:#b26a00;margin-top:3px;">⚠️ Sem a folha deste mês na Conferência de folha: valor calculado pelo sistema (sem INSS, IRRF, VT, horas extras…).</div>' : '');
-        if (D.sal > 0) { el('rc-valor').value = D.liq > 0 ? brl(D.liq) : ''; recValorMudou(); }
-      }
+      var D = calcDemo();
+      el('rc-liq').innerHTML = 'Salário R$ ' + brl(D.sal) + ' − descontos R$ ' + brl(D.total) + ' = <strong style="font-size:16px;color:' + (D.liq < 0 ? 'var(--red)' : 'var(--green-dark)') + ';">Líquido a pagar R$ ' + brl(D.liq) + '</strong>';
+      if (D.sal > 0) { el('rc-valor').value = D.liq > 0 ? brl(D.liq) : ''; recValorMudou(); }
     }
   };
   window.recEmpMudou = function () { var e = empresaDados(el('rc-emp').value); el('rc-razao').value = e.razao || ''; el('rc-cnpj').value = e.cnpj || ''; };
@@ -19634,7 +19598,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
         mes: u(mesIdx !== '' ? MESES[+mesIdx] : '', 14), ano: u(ano, 8), periodo: u(periodo, 22)
       }
     };
-    if (_tipo === 'rec_sal') { var Fd = folhaLiq(el('rc-func').value, mesIdx, ano), D = Fd ? demoFolha(Fd) : calcDemo(); if (D.sal > 0) d.demo = D; }
+    if (_tipo === 'rec_sal') { var D = calcDemo(); if (D.sal > 0) d.demo = D; }
     var adiDsc = _tipo === 'rec_adi' ? (numero(el('rc-adi-desc').value) || 0) : 0;
     if (adiDsc > 0 && valorOk) {
       var adiBr = Math.round((n + adiDsc) * 100) / 100;
