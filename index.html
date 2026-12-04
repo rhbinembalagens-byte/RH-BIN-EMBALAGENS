@@ -28401,13 +28401,31 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     (DB.g('funcionarios') || []).forEach(function (f) { if (f.n && !tem[f.id]) P.push({ pk: f.id, nome: f.n, cpf: f.cpf || '', tel: f.tel || '', g: 'CLT (desligado)' }); });
     return P;
   }
-  function acharPessoa(nome, arquivo) {
-    var P = todasPessoas(), n = norm(nome);
-    if (n) { var e = P.find(function (p) { return norm(p.nome) === n; }); if (e) return e; }
-    var a = norm(arquivo).replace(/ /g, '');
-    var melhor = null; P.forEach(function (p) { var pn = norm(p.nome), ps = pn.replace(/ /g, '');
-      if ((n && n.length > 6 && (pn.indexOf(n) === 0 || n.indexOf(pn) === 0)) || (ps.length > 8 && a.indexOf(ps) !== -1)) { if (!melhor || pn.length > norm(melhor.nome).length) melhor = p; } });
-    return melhor;
+  // identifica o funcionário com segurança: nome IGUAL ao cadastro (sem acentos) e, se houver, data de admissão igual.
+  // Nome parecido, nome repetido ou admissão diferente → NÃO publica sozinho: fica "confirme o funcionário".
+  function isoD(s) { var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/) || String(s || '').match(/^(\d{2})\/(\d{2})\/(\d{4})/); return m ? (m[1].length === 4 ? m[1] + '-' + m[2] + '-' + m[3] : m[3] + '-' + m[2] + '-' + m[1]) : ''; }
+  function admDe(pk) {
+    if (String(pk).indexOf('x:') === 0) { var c = (DB.g('colab-ext') || []).find(function (x) { return 'x:' + x.id === pk; }); return isoD(c && (c.ini || c.adm)); }
+    var f = (DB.g('funcionarios') || []).find(function (x) { return x.id === pk; }); return isoD(f && f.adm);
+  }
+  function brD(i) { return i ? i.slice(8, 10) + '/' + i.slice(5, 7) + '/' + i.slice(0, 4) : ''; }
+  function acharPessoa(x, arquivo) {
+    var P = todasPessoas(), n = norm(x.nome), adm = isoD(x.adm);
+    if (n) {
+      var C = P.filter(function (p) { return norm(p.nome) === n; });
+      if (C.length > 1 && adm) C = C.filter(function (p) { return admDe(p.pk) === adm; });
+      if (C.length === 1) {
+        var a2 = admDe(C[0].pk);
+        if (adm && a2 && a2 !== adm) return { p: C[0], ok: false, motivo: 'admissão diferente: no holerite ' + brD(adm) + ', no cadastro ' + brD(a2) };
+        return { p: C[0], ok: true };
+      }
+      if (C.length > 1) return { p: null, ok: false, motivo: 'há ' + C.length + ' pessoas com este nome no cadastro — escolha' };
+    }
+    // sem nome igual: só sugere (nunca publica sozinho)
+    var a = norm(arquivo).replace(/ /g, ''), melhor = null;
+    P.forEach(function (p) { var pn = norm(p.nome), ps = pn.replace(/ /g, '');
+      if ((n && n.length > 6 && (pn.indexOf(n) === 0 || n.indexOf(pn) === 0)) || (!n && ps.length > 8 && a.indexOf(ps) !== -1)) { if (!melhor || pn.length > norm(melhor.nome).length) melhor = p; } });
+    return melhor ? { p: melhor, ok: false, motivo: 'nome parecido (no holerite: ' + (x.nome || arquivo) + ') — confirme' } : { p: null, ok: false, motivo: n ? 'nome do holerite não está no cadastro' : 'não li o nome nesta página' };
   }
 
   // ── leitura de uma página (layout do Recibo de Pagamento do Domínio) ──
@@ -28433,6 +28451,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     var cab = top.filter(function (t) { return lb ? t.y < lb.y - 2 : t.y < 40; }).map(function (t) { return t.s; }).join(' ');
     var mt = cab.match(/(Folha Mensal|Folha Complementar|Adiantamento(?: Salarial| Quinzenal)?|13[ºo°]?\s*Sal[áa]rio(?:\s*-?\s*(?:1ª|2ª|Adiantamento|Integral)[^0-9]{0,12})?|F[ée]rias|Rescis[ãa]o)/i) || txt.match(/(Folha Mensal|Adiantamento|13[ºo°]?\s*Sal[áa]rio|F[ée]rias|Rescis[ãa]o)/i);
     if (mt) o.tipo = mt[1].trim();
+    var ma = txt.match(/Admiss[ãa]o:?\s*(\d{2}\/\d{2}\/\d{4})/i); if (ma) o.adm = ma[1];
     var lq = top.find(function (t) { return /^Valor L[íi]quido/i.test(t.s); });
     if (lq) { var v = top.filter(function (t) { return /^-?[\d.]+,\d{2}$/.test(t.s) && Math.abs(t.y - lq.y) < 7 && t.x > lq.x; }).sort(function (a, b) { return a.x - b.x; })[0]; if (v) o.liq = num(v.s); }
     return o;
@@ -28444,37 +28463,49 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       var f = files[fi], buf = new Uint8Array(await f.arrayBuffer()), doc = await lib.getDocument({ data: buf.slice() }).promise, pags = [];
       for (var i = 1; i <= doc.numPages; i++) { var pg = await doc.getPage(i), vp = pg.getViewport({ scale: 1 }), tc = await pg.getTextContent(); var r = lerPagina(tc.items, vp.height); r.pag = i - 1; pags.push(r); }
       // agrupa páginas seguidas do mesmo funcionário
-      var G = []; pags.forEach(function (r) { var u = G[G.length - 1]; if (u && (norm(u.nome) === norm(r.nome) || !r.nome)) u.pags.push(r.pag); else G.push(Object.assign({}, r, { pags: [r.pag] })); });
+      // página sem nome lido NÃO é juntada com a anterior: vira um item "não identificado"
+      var G = []; pags.forEach(function (r) { var u = G[G.length - 1]; if (u && r.nome && norm(u.nome) === norm(r.nome)) u.pags.push(r.pag); else G.push(Object.assign({}, r, { pags: [r.pag] })); });
       for (var g = 0; g < G.length; g++) {
         var x = G[g], bytes = buf;
         if (G.length > 1) { var PL = await pdflib(), src = await PL.PDFDocument.load(buf), out = await PL.PDFDocument.create(), cp = await out.copyPages(src, x.pags); cp.forEach(function (p) { out.addPage(p); }); bytes = await out.save(); }
-        var p = acharPessoa(x.nome, G.length > 1 ? '' : f.name);
-        novos.push({ id: uid(), comp: x.comp, tipo: x.tipo || 'Folha', nomePdf: x.nome, pk: p ? p.pk : '', nome: p ? p.nome : x.nome, cnpj: x.cnpj, emp: x.emp, liq: x.liq, arquivo: f.name + (G.length > 1 ? ' (pág. ' + x.pags.map(function (n) { return n + 1; }).join(',') + ')' : ''), em: new Date().toISOString(), st: 'novo', _bytes: bytes });
+        // confere o PDF separado: todas as páginas precisam ter o mesmo nome lido
+        var conf2 = true;
+        try { var d2 = await lib.getDocument({ data: new Uint8Array(bytes).slice() }).promise;
+          for (var i2 = 1; i2 <= d2.numPages; i2++) { var p2 = await d2.getPage(i2), v2 = p2.getViewport({ scale: 1 }), t2 = await p2.getTextContent(), r2 = lerPagina(t2.items, v2.height); if (norm(r2.nome) !== norm(x.nome)) conf2 = false; }
+          if (d2.numPages !== x.pags.length) conf2 = false;
+        } catch (e) { conf2 = false; }
+        var ap = acharPessoa(x, G.length > 1 ? '' : f.name), p = ap.p;
+        if (!conf2) ap = { p: null, ok: false, motivo: 'a separação das páginas não conferiu — confira o PDF' }, p = null;
+        novos.push({ id: uid(), comp: x.comp, tipo: x.tipo || 'Folha', nomePdf: x.nome, admPdf: x.adm || '', conf: ap.ok, motivo: ap.ok ? '' : ap.motivo, pk: p ? p.pk : '', nome: p ? p.nome : x.nome, cnpj: x.cnpj, emp: x.emp, liq: x.liq, arquivo: f.name + (G.length > 1 ? ' (pág. ' + x.pags.map(function (n) { return n + 1; }).join(',') + ')' : ''), em: new Date().toISOString(), st: 'novo', _bytes: bytes });
       }
     }
     // grava: mesmo funcionário + competência + tipo substitui o anterior ainda não enviado
-    var L = lista(), sub = 0, mant = 0;
+    var L = lista(), sub = 0, mant = 0, KK = {};
+    // dois holerites do mesmo arquivo para a mesma pessoa/mês/tipo: nenhum é publicado sozinho
+    novos.forEach(function (h) { if (h.pk) { var kk = h.pk + '|' + h.comp + '|' + norm(h.tipo); KK[kk] = (KK[kk] || 0) + 1; } });
+    novos.forEach(function (h) { if (h.pk && KK[h.pk + '|' + h.comp + '|' + norm(h.tipo)] > 1) { h.conf = false; h.motivo = 'há mais de um holerite para esta pessoa neste envio — confira qual é o certo'; } });
     for (var k = 0; k < novos.length; k++) {
-      var h = novos[k], ant = L.find(function (y) { return y.pk && y.pk === h.pk && y.comp === h.comp && norm(y.tipo) === norm(h.tipo); });
+      var h = novos[k], ant = h.conf === false ? null : L.find(function (y) { return y.pk && y.pk === h.pk && y.comp === h.comp && norm(y.tipo) === norm(h.tipo); });
       if (ant && (ant.adId || ant.tok)) { mant++; avisos.push(h.nome + ' (' + compTxt(h.comp) + ') já está no portal — mantive o anterior'); continue; }
       if (ant) { h.id = ant.id; L.splice(L.indexOf(ant), 1); sub++; }
       await pdfPut(h.id, h._bytes);
       delete h._bytes; L.push(h);
     }
     salvar(L);
-    var semP = novos.filter(function (h) { return !h.pk; }).length;
+    var semP = novos.filter(function (h) { return !h.pk || h.conf === false; }).length;
     if (novos.length) { FILTRO.comp = novos[0].comp || FILTRO.comp; }
-    toast('🧾 ' + (novos.length - mant) + ' holerite(s) lançado(s)' + (sub ? ' · ' + sub + ' substituído(s)' : '') + (semP ? ' · ' + semP + ' sem funcionário identificado' : ''));
+    toast('🧾 ' + (novos.length - mant) + ' holerite(s) lançado(s)' + (sub ? ' · ' + sub + ' substituído(s)' : '') + (semP ? ' · ' + semP + ' para você conferir (não publicados)' : ''));
     if (avisos.length) alert(avisos.join('\n'));
     render();
     if (window.rhAdConfigurado && rhAdConfigurado()) await publicarTodos(true);
   }
 
   // ── situação do envio (lista da assinatura digital) ──
-  var STX = { novo: ['⚪ Não publicado', '#757575'], falta: ['⚠️ Falta CPF/nascimento', '#ef6c00'], portal: ['🌐 No portal', '#1565c0'], recebido: ['✅ Recebido', '#2e7d32'], erro: ['⚠️ Erro', '#c62828'] };
+  var STX = { confirmar: ['🔎 Confirme o funcionário', '#c62828'], novo: ['⚪ Não publicado', '#757575'], falta: ['⚠️ Falta CPF/nascimento', '#ef6c00'], portal: ['🌐 No portal', '#1565c0'], recebido: ['✅ Recebido', '#2e7d32'], erro: ['⚠️ Erro', '#c62828'] };
   function situacao(h, P) {
     if (h.recebido) return 'recebido';
     if (h.tok) return 'portal';
+    if (!h.pk || h.conf === false) return 'confirmar';
     if (h.pk && P && !chaveOk(P[h.pk])) return 'falta';
     return h.st === 'erro' ? 'erro' : 'novo';
   }
@@ -28485,9 +28516,9 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     if (!FILTRO.comp || comps.indexOf(FILTRO.comp) === -1) FILTRO.comp = comps[0] || '';
     var P = {}; todasPessoas().forEach(function (p) { P[p.pk] = pessoaDe(p.pk) || p; });
     var V = L.filter(function (h) { return (h.comp || '') === FILTRO.comp; }).sort(function (a, b) { return (a.nome || '').localeCompare(b.nome || '', 'pt-BR'); });
-    var cont = { tot: V.length, portal: 0, rec: 0, pend: 0, falta: 0, semP: 0 };
-    V.forEach(function (h) { var s = situacao(h, P); if (s === 'portal' || s === 'recebido') cont.portal++; if (s === 'recebido') cont.rec++; if (s === 'novo' || s === 'erro') { if (h.pk) cont.pend++; else cont.semP++; } if (s === 'falta') cont.falta++; });
-    var W = V.filter(function (h) { var s = situacao(h, P); return (!FILTRO.q || norm(h.nome).indexOf(norm(FILTRO.q)) !== -1) && (!FILTRO.st || (FILTRO.st === 'pend' ? (s === 'novo' || s === 'erro' || s === 'falta') : FILTRO.st === 'portal' ? s === 'portal' : s === FILTRO.st)); });
+    var cont = { tot: V.length, portal: 0, rec: 0, pend: 0, falta: 0, semP: 0, conf: 0 };
+    V.forEach(function (h) { var s = situacao(h, P); if (s === 'portal' || s === 'recebido') cont.portal++; if (s === 'recebido') cont.rec++; if (s === 'novo' || s === 'erro') { if (h.pk) cont.pend++; else cont.semP++; } if (s === 'falta') cont.falta++; if (s === 'confirmar') cont.semP++; });
+    var W = V.filter(function (h) { var s = situacao(h, P); return (!FILTRO.q || norm(h.nome).indexOf(norm(FILTRO.q)) !== -1) && (!FILTRO.st || (FILTRO.st === 'pend' ? (s === 'novo' || s === 'erro' || s === 'falta' || s === 'confirmar') : FILTRO.st === 'portal' ? s === 'portal' : s === FILTRO.st)); });
     var opP = todasPessoas().map(function (p) { return '<option value="' + esc(p.pk) + '">' + esc(p.nome) + ' (' + esc(p.g) + ')</option>'; }).join('');
     var portal = portalLink();
     box.innerHTML =
@@ -28504,13 +28535,15 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
         '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;"><button class="btn btn-sm" style="background:#1f8a4c;color:#fff;" onclick="rhHolAvisoGeral()">📲 Abrir no WhatsApp (escolher grupo/lista)</button><button class="btn btn-outline btn-sm" onclick="rhHolCopiarGeral()">📋 Copiar mensagem</button><button class="btn btn-outline btn-sm" onclick="window.open(\'' + esc(portal) + '\',\'_blank\')">🌐 Ver o portal</button><button class="btn btn-outline btn-sm" onclick="rhHolCartaz()">🖨️ Cartaz com QR Code</button></div></div>'
         : '<div style="background:#fff8e1;border:1px solid #ffe082;border-radius:10px;padding:10px 14px;margin-bottom:10px;font-size:13px;">⚠️ Configure o endereço do Apps Script em 📲 Assinaturas digitais › ⚙️ Configuração para publicar no portal.</div>') +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;font-size:12.5px;">' +
-      [['Holerites', cont.tot, '#455a64'], ['No portal', cont.portal, '#1565c0'], ['Recebidos', cont.rec, '#2e7d32'], ['Não publicados', cont.pend, '#757575'], ['Falta CPF/nascimento', cont.falta, '#ef6c00'], ['Sem funcionário', cont.semP, '#c62828']].map(function (c) { return '<div style="border:1px solid #e0e0e0;border-radius:8px;padding:6px 12px;"><b style="font-size:17px;color:' + c[2] + ';">' + c[1] + '</b> <span style="color:#666;">' + c[0] + '</span></div>'; }).join('') +
+      [['Holerites', cont.tot, '#455a64'], ['No portal', cont.portal, '#1565c0'], ['Recebidos', cont.rec, '#2e7d32'], ['Não publicados', cont.pend, '#757575'], ['Falta CPF/nascimento', cont.falta, '#ef6c00'], ['A confirmar / sem funcionário', cont.semP, '#c62828']].map(function (c) { return '<div style="border:1px solid #e0e0e0;border-radius:8px;padding:6px 12px;"><b style="font-size:17px;color:' + c[2] + ';">' + c[1] + '</b> <span style="color:#666;">' + c[0] + '</span></div>'; }).join('') +
       (cont.tot ? '<div style="flex:1;min-width:160px;align-self:center;"><div style="height:8px;background:#eee;border-radius:4px;overflow:hidden;"><div style="height:100%;width:' + Math.round(cont.rec / cont.tot * 100) + '%;background:#2e7d32;"></div></div><div style="font-size:11px;color:#666;margin-top:2px;">' + Math.round(cont.rec / cont.tot * 100) + '% recebidos</div></div>' : '') + '</div>' +
       '<div id="hol-prog" style="font-size:12.5px;margin-bottom:6px;"></div>' +
       (W.length ? '<div style="max-height:46vh;overflow:auto;border:1px solid #eee;border-radius:8px;"><table style="width:100%;border-collapse:collapse;font-size:12.5px;"><thead><tr style="background:#f5f5f5;position:sticky;top:0;"><th style="text-align:left;padding:6px;">Funcionário</th><th style="text-align:left;padding:6px;">Empresa</th><th style="text-align:left;padding:6px;">Tipo</th><th style="text-align:right;padding:6px;">Líquido</th><th style="text-align:left;padding:6px;">Situação</th><th style="padding:6px;"></th></tr></thead><tbody>' +
         W.map(function (h) {
           var p = P[h.pk], s = situacao(h, P), sx = STX[s] || STX.novo, tel = p ? p.tel : '';
-          return '<tr style="border-top:1px solid #eee;"><td style="padding:5px 6px;">' + (h.pk ? '<b>' + esc(h.nome) + '</b>' : '<span style="color:#c62828;font-size:11.5px;">Não identificado: ' + esc(h.nomePdf || h.arquivo) + '</span><br><select onchange="rhHolPessoa(\'' + h.id + '\',this.value)" style="max-width:240px;font-size:12px;padding:3px;"><option value="">— escolha o funcionário —</option>' + opP + '</select>') + '</td>' +
+          return '<tr style="border-top:1px solid #eee;"><td style="padding:5px 6px;">' + (h.pk ? '<b>' + esc(h.nome) + '</b>' + (h.nomePdf && norm(h.nomePdf) !== norm(h.nome) ? '<br><span style="font-size:11px;color:#c62828;">no holerite: ' + esc(h.nomePdf) + '</span>' : (h.nomePdf && h.nomePdf !== h.nome ? '<br><span style="font-size:11px;color:#888;">no holerite: ' + esc(h.nomePdf) + '</span>' : '')) +
+              (s === 'confirmar' ? '<br><span style="font-size:11px;color:#c62828;">' + esc(h.motivo || '') + '</span><br><button class="btn btn-sm" style="background:#1f8a4c;color:#fff;padding:2px 8px;margin-top:3px;" onclick="rhHolConfirmar(\'' + h.id + '\')">✔ É esta pessoa</button> <select onchange="rhHolPessoa(\'' + h.id + '\',this.value)" style="max-width:200px;font-size:12px;padding:3px;"><option value="">— ou escolha outra —</option>' + opP + '</select>' : '')
+              : '<span style="color:#c62828;font-size:11.5px;">Não identificado: ' + esc(h.nomePdf || h.arquivo) + (h.motivo ? ' — ' + esc(h.motivo) : '') + '</span><br><select onchange="rhHolPessoa(\'' + h.id + '\',this.value)" style="max-width:240px;font-size:12px;padding:3px;"><option value="">— escolha o funcionário —</option>' + opP + '</select>') + '</td>' +
             '<td style="padding:5px 6px;font-size:11.5px;">' + esc(h.emp || '') + (h.cnpj ? '<br><span style="color:#888;">' + esc(h.cnpj) + '</span>' : '') + '</td><td style="padding:5px 6px;">' + esc(h.tipo || '') + '</td><td style="padding:5px 6px;text-align:right;">' + (h.liq ? 'R$ ' + brl(h.liq) : '—') + '</td>' +
             '<td style="padding:5px 6px;color:' + sx[1] + ';font-weight:600;white-space:nowrap;">' + sx[0] + (s === 'recebido' ? '<br><span style="font-weight:400;color:#888;font-size:11px;">em ' + new Date(h.recebido).toLocaleString('pt-BR').slice(0, 17) + '</span>' : '') + (s === 'falta' ? '<br><span style="font-weight:400;font-size:11px;">complete o cadastro e clique em Publicar pendentes</span>' : '') + (h.erro && s === 'erro' ? '<br><span style="font-weight:400;font-size:11px;">' + esc(h.erro) + '</span>' : '') + '</td>' +
             '<td style="padding:5px 6px;white-space:nowrap;text-align:right;"><button class="btn-icon" title="Ver o holerite" onclick="rhHolVer(\'' + h.id + '\')">👁️</button>' +
@@ -28543,6 +28576,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     return 'Olá, ' + pn.charAt(0) + pn.slice(1).toLowerCase() + '! Aqui é ' + (c.rhNome ? c.rhNome + ', do RH' : 'o RH') + ' da BIN Embalagens. 😊\nSeu holerite de *' + compTxt(h.comp) + '* está no portal do funcionário:\n' + portalLink() + '\n\n🔒 Entre com o seu CPF e a sua data de nascimento e confirme o recebimento. O RH nunca pede senha, código ou pagamento.';
   }
   async function publicar(h, p) {
+    if (h.conf === false) throw new Error('confirme o funcionário antes de publicar');
     if (!chaveOk(p)) throw new Error('falta CPF ou data de nascimento no cadastro');
     var o = { acao: 'holPublicar', chave: await sha(dig(p.cpf) + ':' + p.nasDig), comp: h.comp, func: p.nome, empresa: h.emp || '', token: h.tok || '',
       titulo: 'Holerite ' + compTxt(h.comp) + (h.tipo && !/folha mensal/i.test(h.tipo) ? ' · ' + h.tipo : ''), arquivo: 'Holerite ' + (h.comp || '') + ' ' + (h.tipo || '') + ' - ' + p.nome + '.pdf' };
@@ -28556,7 +28590,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   // publica sozinho tudo o que ainda não está no portal (CPF + nascimento no cadastro)
   async function publicarTodos(auto) {
     if (PUBLICANDO) return; if (!window.rhAdConfigurado || !rhAdConfigurado()) { if (!auto) alert('Falta configurar o endereço do Apps Script (📲 Assinaturas digitais › ⚙️ Configuração).'); return; }
-    var F = lista().filter(function (h) { return h.pk && !h.tok; }).map(function (h) { return { h: h, p: pessoaDe(h.pk) }; }).filter(function (x) { return chaveOk(x.p); });
+    var F = lista().filter(function (h) { return h.pk && !h.tok && h.conf !== false; }).map(function (h) { return { h: h, p: pessoaDe(h.pk) }; }).filter(function (x) { return chaveOk(x.p); });
     if (!F.length) { if (!auto) toast('Nada para publicar'); render(); return; }
     PUBLICANDO = true; var ok = 0, er = 0;
     for (var i = 0; i < F.length; i++) {
@@ -28619,7 +28653,14 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     if (h.arq && h.arq.url) { window.open(h.arq.url, '_blank'); return; }
     alert('O PDF deste holerite não está neste computador. Envie o PDF de novo.');
   };
-  window.rhHolPessoa = function (id, pk) { var L = lista(), h = L.find(function (x) { return x.id === id; }), p = todasPessoas().find(function (x) { return x.pk === pk; }); if (!h || !p) return; h.pk = p.pk; h.nome = p.nome; salvar(L); render(); };
+  window.rhHolPessoa = function (id, pk) { var L = lista(), h = L.find(function (x) { return x.id === id; }), p = todasPessoas().find(function (x) { return x.pk === pk; }); if (!h || !p || h.tok) return;
+    if (h.nomePdf && norm(h.nomePdf) !== norm(p.nome) && !confirm('O nome no holerite é "' + h.nomePdf + '" e você escolheu "' + p.nome + '".\n\nTem certeza de que este holerite é dessa pessoa?')) { render(); return; }
+    h.pk = p.pk; h.nome = p.nome; h.conf = true; h.motivo = ''; salvar(L); render(); if (window.rhAdConfigurado && rhAdConfigurado()) publicarTodos(true); };
+  window.rhHolConfirmar = function (id) {
+    var L = lista(), h = L.find(function (x) { return x.id === id; }); if (!h || !h.pk || h.tok) return;
+    if (!confirm('Confirma que o holerite "' + (h.nomePdf || h.arquivo) + '" é de ' + h.nome + '?\n\nDepois de publicado, só essa pessoa consegue abrir (com o CPF e a data de nascimento dela).')) return;
+    h.conf = true; h.motivo = ''; salvar(L); render(); if (window.rhAdConfigurado && rhAdConfigurado()) publicarTodos(true);
+  };
   window.rhHolExcluir = function (id) { var L = lista(), h = L.find(function (x) { return x.id === id; }); if (!h || h.tok) return; if (!confirm('Excluir o holerite de ' + h.nome + ' (' + compTxt(h.comp) + ') deste controle?')) return; salvar(L.filter(function (x) { return x.id !== id; })); render(); };
   window.rhHolFiltro = function (k, v) { FILTRO[k] = v; if (k === 'q') { clearTimeout(window._holT); window._holT = setTimeout(render, 250); } else render(); };
   window.rhHolRender = render;
