@@ -14939,6 +14939,7 @@ function abrirManual() {
         <li><strong>Conferência de folha:</strong> suba os PDFs do Domínio (Extrato Mensal) de <em>pagamento, adiantamento ou 13º</em>. O sistema confere totais, salário × cadastro, dias, férias, horas extras, faltas, DSR, descontos lançados, adiantamento, INSS, IRRF, FGTS, salário-família, desconto de VT (6% do salário ou o valor do VT por dia do pedido de benefícios, o que for menor; Mobilidade em valor fixo mensal e gerentes não têm desconto) e avos do 13º, e aponta quem está no sistema mas não veio na folha.</li>
         <li><strong>📊 Tabelas de impostos:</strong> atualize INSS, IRRF, salário mínimo, FGTS e salário-família sempre que mudarem (vale a partir da competência informada).</li>
         <li><strong>🗂️ Conferências anteriores:</strong> histórico, impressão do relatório e Excel.</li>
+        <li><strong>Recibo de Pagamento de Salário (CLT):</strong> quando a folha mensal do mês já foi conferida aqui, o recibo (individual e por grupo) e a 📊 Relação de valores usam o <strong>líquido da folha</strong> e os eventos do holerite — o total fica igual ao da folha. Sem a conferência do mês, o recibo usa o cálculo do sistema e avisa.</li>
       </ul>`],
     ['s19', '19. 🗄️ Arquivo Morto, 👕 Estoque de Uniformes e 🏛️ Obrigações', `
       <ul>
@@ -14952,6 +14953,15 @@ function abrirManual() {
         <li>Menu <strong>💾 Backup</strong> (abaixo do Manual): mostra o último backup e o próximo, a lista dos backups feitos, <em>Fazer backup agora</em> e <em>Baixar cópia no computador</em>.</li>
         <li><strong>♻️ Recuperar de um backup:</strong> escolha o arquivo .json; o sistema mostra o que está faltando e traz de volta só isso — não altera nem apaga o que já existe.</li>
         <li>O backup não guarda senhas nem chaves de acesso, e os backups antigos nunca são apagados.</li>
+      </ul>`],
+    ['s21', '21. 🧾 Holerites pelo WhatsApp (link seguro)', `
+      <ul>
+        <li>Menu <strong>🧾 Holerites</strong> (abaixo da Conferência de folha): clique em <em>📤 Enviar PDFs dos holerites</em> e escolha os Recibos de Pagamento do Domínio — um arquivo por funcionário ou um PDF com todos (o sistema separa sozinho).</li>
+        <li>De cada holerite o sistema lê <strong>funcionário, empresa/CNPJ, tipo, competência e líquido</strong> e acha o funcionário pelo nome no cadastro. Se não achar, escolha na lista.</li>
+        <li><strong>Sem Autentique e sem custo:</strong> ao enviar, o PDF vai para a pasta do funcionário no Drive (não fica público) e abre o <strong>seu WhatsApp</strong> com a mensagem e um <strong>link seguro</strong>. O link só abre com o <strong>CPF</strong> do funcionário (ou a data de nascimento, se não houver CPF), vale 30 dias e bloqueia depois de 5 tentativas erradas.</li>
+        <li><strong>📲 Enviar para todos não enviados</strong> monta uma fila: clique em <em>Abrir WhatsApp de…</em>, aperte Enviar na conversa e volte para o próximo.</li>
+        <li>Quando o funcionário abre e confirma, aparece <strong>✅ Recebido</strong> com data e hora (clique em 🔄 Atualizar situação). Link vencido ou bloqueado: clique em 📲 de novo para gerar um link novo. 🔗 copia a mensagem com o link.</li>
+        <li>Precisa do Apps Script atualizado (o mesmo da assinatura digital), com uma nova versão publicada.</li>
       </ul>`]
   ];
   var html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -14975,7 +14985,7 @@ td{padding:8px 14px;border-bottom:1px solid #eee;vertical-align:top;}
 @media print{body{background:#fff;}.btn-print,.indice{display:none;}.sec{box-shadow:none;border:1px solid #eee;page-break-inside:avoid;}
 .topo,th,.sec h2{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
 </style></head><body>
-<div class="topo"><div><h1>📘 Manual do Sistema de RH</h1><p>${emp} · Guia de uso · Versão 4.1 · atualizado em 02/12/2026</p></div>
+<div class="topo"><div><h1>📘 Manual do Sistema de RH</h1><p>${emp} · Guia de uso · Versão 4.2 · atualizado em 04/12/2026</p></div>
 <button class="btn-print" onclick="window.print()">🖨️ Exportar PDF</button></div>
 <div class="container"><div class="indice"><h2>📋 Índice</h2><div class="indice-grid">
 ${secoes.map(function (x) { return '<a href="#' + x[0] + '">' + x[1] + '</a>'; }).join('')}
@@ -18583,10 +18593,10 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   }
   function demonstrativo(D) {
     var m = function (v) { return v ? brl(v) : ''; };
-    var n = Math.max(1, D.itens.length), linhas = '';
+    var PI = D.provItens && D.provItens.length ? D.provItens : null, n = Math.max(1, D.itens.length, PI ? PI.length : 0), linhas = '';
     for (var i = 0; i < n; i++) {
-      var it = D.itens[i];
-      linhas += '<tr><td>' + (i === 0 ? (D.prov || 'SALÁRIO BASE') + (D.refSal ? ' <span class="ref">(' + D.refSal + ')</span>' : '') : '') + '</td><td class="n">' + (i === 0 ? m(D.sal) : '') + '</td>' +
+      var it = D.itens[i], pv = PI ? PI[i] : null;
+      linhas += '<tr><td>' + (PI ? (pv ? esc(pv.d) + (pv.r ? ' <span class="ref">(' + esc(pv.r) + ')</span>' : '') : '') : (i === 0 ? (D.prov || 'SALÁRIO BASE') + (D.refSal ? ' <span class="ref">(' + D.refSal + ')</span>' : '') : '')) + '</td><td class="n">' + (PI ? (pv ? m(pv.v) : '') : (i === 0 ? m(D.sal) : '')) + '</td>' +
         '<td class="dl">' + (it ? esc(it.d) + (it.r ? ' <span class="ref">(' + esc(it.r) + ')</span>' : '') : '') + '</td><td class="n">' + (it ? m(it.v) : '') + '</td></tr>';
     }
     return '<table class="demo"><colgroup><col style="width:31%"><col style="width:15%"><col style="width:39%"><col style="width:15%"></colgroup>' +
@@ -18725,6 +18735,26 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     g.push(['Sem registro', ext.filter(function (c) { return c.tipo === 'semreg'; }).map(function (c) { return { k: 'x:' + c.id, n: c.n, f: c }; })]);
     return g;
   }
+  // ── líquido da folha (Domínio) lido na Conferência de folha — o recibo de pagamento CLT usa este valor quando existe ──
+  function nrmF(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z ]/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function folhaLiq(pk, mesIdx, ano) {
+    if (!pk || String(pk)[0] !== 'f' || mesIdx === '' || mesIdx == null || !ano) return null;
+    var f = acharPessoa(pk); if (!f) return null;
+    var comp = String(ano) + '-' + String(+mesIdx + 1).padStart(2, '0'), cpf = String(f.cpf || '').replace(/\D/g, ''), nm = nrmF(f.n), achou = null;
+    (DB.g('conf-folha') || []).filter(function (h) { return h.tipo === 'mensal' && h.comp === comp; }).sort(function (a, b) { return String(b.em || '').localeCompare(String(a.em || '')); }).some(function (h) {
+      var x = (h.pessoas || []).find(function (q) { return q.fid === f.id; }) || (cpf.length === 11 && (h.pessoas || []).find(function (q) { return String(q.cpf || '').replace(/\D/g, '') === cpf; })) || (h.pessoas || []).find(function (q) { return nrmF(q.nome) === nm; });
+      if (x) { achou = { liq: +x.liq || 0, prov: +x.prov || 0, desc: +x.desc || 0, ev: x.ev || [], arquivo: h.arquivo || '', empresa: h.empresa || '', comp: comp }; return true; }
+      return false;
+    });
+    return achou;
+  }
+  function demoFolha(F) {
+    var r = function (e) { return e.ref ? String(e.ref).replace('.', ',') : ''; };
+    var P = F.ev.filter(function (e) { return e.t === 'P'; }).map(function (e) { return { d: e.desc, r: r(e), v: e.val }; });
+    var D = F.ev.filter(function (e) { return e.t === 'D'; }).map(function (e) { return { d: e.desc, r: r(e), v: e.val }; });
+    return { prov: 'PROVENTOS', provItens: P, sal: F.prov, itens: D, total: F.desc, liq: F.liq, folha: true };
+  }
+  window.rhFolhaLiq = folhaLiq;
   function acharPessoa(k) {
     if (!k) return null;
     var id = k.slice(2);
@@ -18923,7 +18953,10 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     if (_tipo !== 'rec_sal') return;
     var v = function (c) { return numero(tr.querySelector(c).value) || 0; };
     var liq = Math.round((v('.g-sal') - v('.g-adi') - v('.g-farm') - v('.g-vc') - v('.g-out')) * 100) / 100;
-    var td = tr.querySelector('.g-liq'); td.textContent = v('.g-sal') > 0 ? brl(liq) : ''; td.style.color = liq < 0 ? 'var(--red)' : '';
+    var td = tr.querySelector('.g-liq'), F = folhaLiq(tr.getAttribute('data-pk'), el('rc-mes').value, el('rc-ano').value.trim());
+    if (F) { tr.dataset.folha = '1'; td.innerHTML = brl(F.liq) + '<div style="font-size:10px;font-weight:400;color:#1565c0;white-space:nowrap;">📄 líquido da folha</div>'; td.title = 'Líquido do PDF da folha (Conferência de folha): proventos R$ ' + brl(F.prov) + ' − descontos R$ ' + brl(F.desc) + (Math.abs(F.liq - liq) > 0.009 ? ' · cálculo do sistema seria R$ ' + brl(liq) : ''); td.style.color = ''; return; }
+    delete tr.dataset.folha; td.title = '';
+    td.textContent = v('.g-sal') > 0 ? brl(liq) : ''; td.style.color = liq < 0 ? 'var(--red)' : '';
   }
   window.recGrupoLinha = function (inp) {
     if (inp.classList.contains('g-sal')) inp.dataset.manual = 1;
@@ -18935,14 +18968,17 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   };
   function valorLinha(tr) {
     if (_tipo === 'rec_adi') { var ta = tr.querySelector('.g-liq'); return ta ? (numero(ta.textContent) || 0) : 0; }
-    if (_tipo === 'rec_sal') { var t = tr.querySelector('.g-liq').textContent; return numero(t) || 0; }
+    if (_tipo === 'rec_sal') { var Fv = folhaLiq(tr.getAttribute('data-pk'), el('rc-mes').value, el('rc-ano').value.trim()); if (Fv) return Fv.liq; var t = tr.querySelector('.g-liq').textContent; return numero(t) || 0; }
     return numero(tr.querySelector('.g-val').value) || 0;
   }
   window.recGrupoTotal = function () {
     var linhas = Array.prototype.filter.call(document.querySelectorAll('#rc-gtab tbody tr'), function (tr) { var c = tr.querySelector('input.ck'); return c && c.checked; });
     var tot = linhas.reduce(function (s, tr) { return s + valorLinha(tr); }, 0), semValor = linhas.filter(function (tr) { return !(valorLinha(tr) > 0); }).length;
+    var nFolha = _tipo === 'rec_sal' ? linhas.filter(function (tr) { return tr.dataset.folha; }).length : 0, nClt = _tipo === 'rec_sal' ? linhas.filter(function (tr) { return String(tr.getAttribute('data-pk'))[0] === 'f'; }).length : 0;
     el('rc-gtot').innerHTML = '<strong>' + linhas.length + '</strong> recibo(s) selecionado(s) · total <strong>R$ ' + brl(tot) + '</strong>' +
-      (semValor ? ' · <span style="color:#e65100;">' + semValor + ' sem valor (sai com a linha em branco)</span>' : '');
+      (semValor ? ' · <span style="color:#e65100;">' + semValor + ' sem valor (sai com a linha em branco)</span>' : '') +
+      (_tipo === 'rec_sal' && nClt ? '<div style="font-size:12px;margin-top:4px;color:' + (nFolha === nClt ? '#1565c0' : '#b26a00') + ';">' + (nFolha ? '📄 ' + nFolha + ' de ' + nClt + ' CLT com o <b>líquido da folha</b> (Conferência de folha deste mês) — igual ao holerite.' : '') +
+        (nFolha < nClt ? ' ⚠️ ' + (nClt - nFolha) + ' CLT sem a folha deste mês na Conferência de folha: valor calculado pelo sistema (sem INSS, IRRF, VT, horas extras…). Confira o PDF da folha mensal na Conferência de folha para igualar.' : '') + '</div>' : '');
   };
   function recGerarGrupo() {
     var R = REC[_tipo];
@@ -18955,7 +18991,9 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     var dados = linhas.map(function (tr) {
       var pk = tr.getAttribute('data-pk'), p = acharPessoa(pk) || {};
       var e = empresaDados(p.emp || padraoEmp), v = valorLinha(tr), demo = null;
-      if (_tipo === 'rec_sal') {
+      var Fg = _tipo === 'rec_sal' ? folhaLiq(pk, mesIdx, ano) : null;
+      if (Fg) demo = demoFolha(Fg);
+      else if (_tipo === 'rec_sal') {
         var nv = function (c) { return numero(tr.querySelector(c).value) || 0; }, itens = [];
         var a = tr.querySelector('.g-adi');
         if (nv('.g-adi') > 0) itens.push({ d: 'ADIANTAMENTO SALARIAL', r: a.style.background ? '' : (pctRow(tr) || '') + '%', v: nv('.g-adi') });
@@ -19560,9 +19598,16 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
         else { a.value = ''; el('rc-adi-info').textContent = ''; }
         delete a.dataset.manual;
       }
-      var D = calcDemo();
-      el('rc-liq').innerHTML = 'Salário R$ ' + brl(D.sal) + ' − descontos R$ ' + brl(D.total) + ' = <strong style="font-size:16px;color:' + (D.liq < 0 ? 'var(--red)' : 'var(--green-dark)') + ';">Líquido a pagar R$ ' + brl(D.liq) + '</strong>';
-      if (D.sal > 0) { el('rc-valor').value = D.liq > 0 ? brl(D.liq) : ''; recValorMudou(); }
+      var D = calcDemo(), Fi = folhaLiq(el('rc-func').value, el('rc-mes').value, el('rc-ano').value.trim());
+      if (Fi) {
+        el('rc-liq').innerHTML = '📄 <b>Líquido da folha</b> (Conferência de folha ' + esc(Fi.comp.slice(5) + '/' + Fi.comp.slice(0, 4)) + '): proventos R$ ' + brl(Fi.prov) + ' − descontos R$ ' + brl(Fi.desc) + ' = <strong style="font-size:16px;color:var(--green-dark);">R$ ' + brl(Fi.liq) + '</strong>' +
+          '<div style="font-size:11.5px;color:var(--gray-600);margin-top:3px;">O recibo sai com os eventos da folha (igual ao holerite). Os campos acima ficam só como referência' + (Math.abs(D.liq - Fi.liq) > 0.009 && D.sal > 0 ? ' — o cálculo do sistema daria R$ ' + brl(D.liq) : '') + '.</div>';
+        el('rc-valor').value = Fi.liq > 0 ? brl(Fi.liq) : ''; recValorMudou();
+      } else {
+        el('rc-liq').innerHTML = 'Salário R$ ' + brl(D.sal) + ' − descontos R$ ' + brl(D.total) + ' = <strong style="font-size:16px;color:' + (D.liq < 0 ? 'var(--red)' : 'var(--green-dark)') + ';">Líquido a pagar R$ ' + brl(D.liq) + '</strong>' +
+          (String(el('rc-func').value)[0] === 'f' && el('rc-mes').value !== '' ? '<div style="font-size:11.5px;color:#b26a00;margin-top:3px;">⚠️ Sem a folha deste mês na Conferência de folha: valor calculado pelo sistema (sem INSS, IRRF, VT, horas extras…).</div>' : '');
+        if (D.sal > 0) { el('rc-valor').value = D.liq > 0 ? brl(D.liq) : ''; recValorMudou(); }
+      }
     }
   };
   window.recEmpMudou = function () { var e = empresaDados(el('rc-emp').value); el('rc-razao').value = e.razao || ''; el('rc-cnpj').value = e.cnpj || ''; };
@@ -19589,7 +19634,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
         mes: u(mesIdx !== '' ? MESES[+mesIdx] : '', 14), ano: u(ano, 8), periodo: u(periodo, 22)
       }
     };
-    if (_tipo === 'rec_sal') { var D = calcDemo(); if (D.sal > 0) d.demo = D; }
+    if (_tipo === 'rec_sal') { var Fd = folhaLiq(el('rc-func').value, mesIdx, ano), D = Fd ? demoFolha(Fd) : calcDemo(); if (D.sal > 0) d.demo = D; }
     var adiDsc = _tipo === 'rec_adi' ? (numero(el('rc-adi-desc').value) || 0) : 0;
     if (adiDsc > 0 && valorOk) {
       var adiBr = Math.round((n + adiDsc) * 100) / 100;
@@ -28308,6 +28353,293 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', menu); else menu();
   window.rhBackupVerificar = verificar;
+})();
+</script>
+<script>
+/* ═══════ 🧾 HOLERITES — upload dos recibos de pagamento (PDF Domínio) e envio pelo WhatsApp (link seguro) ═══════
+   • Envia 1 ou vários PDFs (um por funcionário ou um PDF com todos): cada página é lida (nome, empresa/CNPJ, tipo,
+     competência e líquido) e o funcionário é identificado pelo nome no cadastro. PDFs com vários funcionários são
+     separados automaticamente (pdf-lib).
+   • Envio SEM Autentique: o PDF vai para a pasta do funcionário no Drive (privado) e o Apps Script gera um LINK SEGURO
+     (código aleatório, vale 30 dias). O funcionário abre pelo WhatsApp, digita o CPF (ou a data de nascimento) e confirma
+     o recebimento; 5 tentativas erradas bloqueiam. O sistema mostra quem já recebeu.
+   • Os PDFs ficam guardados neste computador (IndexedDB) até o envio; ao enviar, vão para a pasta do funcionário no Drive.
+   • Lista em 'holerites' (sincronizada). Nada do sistema é apagado.                                                    */
+(function () {
+  var K = 'holerites', DBN = 'rh-holerites', ST = 'pdf';
+  if (window.RT && RT.LIST && RT.LIST.indexOf(K) === -1) { RT.LIST.push(K); if (RT.ALL && RT.ALL.indexOf(K) === -1) RT.ALL.push(K); }
+  var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  function el(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function norm(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z ]/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function dig(s) { return String(s || '').replace(/\D/g, ''); }
+  function brl(v) { return (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function num(s) { s = String(s || '').replace(/[^\d,.-]/g, ''); if (s.indexOf(',') !== -1) s = s.replace(/\./g, '').replace(',', '.'); return parseFloat(s) || 0; }
+  function compTxt(c) { if (!c) return '—'; var m = +c.slice(5, 7) - 1; return MESES[m].charAt(0).toUpperCase() + MESES[m].slice(1) + '/' + c.slice(0, 4); }
+  function lista() { return DB.g(K) || []; }
+  function salvar(L) { DB.s(K, L); }
+  function uid() { return 'hol' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function script(src) { return new Promise(function (ok, er) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = function () { er(new Error('Não carregou ' + src)); }; document.head.appendChild(s); }); }
+  async function pdfjs() {
+    if (!window.pdfjsLib) await script('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
+    if (!window.pdfjsLib.GlobalWorkerOptions.workerSrc) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    return window.pdfjsLib;
+  }
+  async function pdflib() { if (!window.PDFLib) await script('https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js'); return window.PDFLib; }
+
+  // ── guarda dos PDFs neste computador (IndexedDB) ──
+  function idb() { return new Promise(function (ok, er) { var r = indexedDB.open(DBN, 1); r.onupgradeneeded = function () { r.result.createObjectStore(ST); }; r.onsuccess = function () { ok(r.result); }; r.onerror = function () { er(r.error); }; }); }
+  async function pdfPut(id, bytes) { try { var d = await idb(); await new Promise(function (ok, er) { var t = d.transaction(ST, 'readwrite'); t.objectStore(ST).put(bytes, id); t.oncomplete = ok; t.onerror = function () { er(t.error); }; }); } catch (e) { console.warn(e); } MEM[id] = bytes; }
+  async function pdfGet(id) { if (MEM[id]) return MEM[id]; try { var d = await idb(); return await new Promise(function (ok) { var t = d.transaction(ST, 'readonly'), g = t.objectStore(ST).get(id); g.onsuccess = function () { ok(g.result || null); }; g.onerror = function () { ok(null); }; }); } catch (e) { return null; } }
+  var MEM = {};
+  function b64(bytes) { var s = '', u = new Uint8Array(bytes), i, C = 0x8000; for (i = 0; i < u.length; i += C) s += String.fromCharCode.apply(null, u.subarray(i, i + C)); return btoa(s); }
+
+  // ── pessoas (mesma lista da assinatura digital: pk = id do CLT ou x:id) ──
+  function pessoas() { return typeof window.rhAdPessoas === 'function' ? window.rhAdPessoas() : (DB.g('funcionarios') || []).filter(function (f) { return f.n; }).map(function (f) { return { pk: f.id, nome: f.n, cpf: f.cpf || '', tel: f.tel || '', g: 'CLT' }; }); }
+  function todasPessoas() {   // inclui desligados (holerite de rescisão / último mês)
+    var P = pessoas(), tem = {}; P.forEach(function (p) { tem[p.pk] = 1; });
+    (DB.g('funcionarios') || []).forEach(function (f) { if (f.n && !tem[f.id]) P.push({ pk: f.id, nome: f.n, cpf: f.cpf || '', tel: f.tel || '', g: 'CLT (desligado)' }); });
+    return P;
+  }
+  function acharPessoa(nome, arquivo) {
+    var P = todasPessoas(), n = norm(nome);
+    if (n) { var e = P.find(function (p) { return norm(p.nome) === n; }); if (e) return e; }
+    var a = norm(arquivo).replace(/ /g, '');
+    var melhor = null; P.forEach(function (p) { var pn = norm(p.nome), ps = pn.replace(/ /g, '');
+      if ((n && n.length > 6 && (pn.indexOf(n) === 0 || n.indexOf(pn) === 0)) || (ps.length > 8 && a.indexOf(ps) !== -1)) { if (!melhor || pn.length > norm(melhor.nome).length) melhor = p; } });
+    return melhor;
+  }
+
+  // ── leitura de uma página (layout do Recibo de Pagamento do Domínio) ──
+  function lerPagina(items, H) {
+    var T = items.map(function (it) { return { s: String(it.str || '').trim(), x: it.transform[4], y: H - it.transform[5] }; }).filter(function (t) { return t.s; });
+    var top = T.filter(function (t) { return t.y < H * 0.52; }); if (!top.length) top = T;
+    // texto de uma faixa da linha (itens com a mesma altura, da esquerda para a direita)
+    function linha(y, x0, x1, tol) { return top.filter(function (t) { return Math.abs(t.y - y) <= (tol || 2.5) && t.x >= x0 && t.x < x1; }).sort(function (a, b) { return a.x - b.x; }).map(function (t) { return t.s; }).join(' ').replace(/\s+/g, ' ').trim(); }
+    var txt = top.slice().sort(function (a, b) { return a.y - b.y || a.x - b.x; }).map(function (t) { return t.s; }).join(' ');
+    var o = { nome: '', cnpj: '', emp: '', tipo: '', comp: '', liq: 0 };
+    var lb = top.find(function (t) { return /^Nome do Funcion/i.test(t.s); });
+    if (lb) {
+      var lim = top.filter(function (t) { return Math.abs(t.y - lb.y) < 2.5 && t.x > lb.x + 20; }).sort(function (a, b) { return a.x - b.x; })[0], x1 = lim ? lim.x - 15 : lb.x + 300;
+      var cand = top.filter(function (t) { return t.y - lb.y > 3 && t.y - lb.y < 18 && t.x >= lb.x - 6 && t.x < x1 && /[A-Za-zÀ-ú]{2}/.test(t.s); }).sort(function (a, b) { return a.y - b.y; })[0];
+      if (cand) o.nome = linha(cand.y, lb.x - 6, x1);
+    }
+    if (!o.nome) { var m0 = txt.match(/Nome do Funcion[áa]rio\s+(?:CBO\s+)?(?:Departamento\s+)?(?:Filial\s+)?\d*\s*([A-ZÀ-Ú][A-ZÀ-Ú' ]{5,}?)\s+\d/); if (m0) o.nome = m0[1].trim(); }
+    var lc = top.find(function (t) { return /^CNPJ/i.test(t.s); });
+    if (lc) { var mc = (lc.s + ' ' + linha(lc.y, lc.x + 1, lc.x + 160)).match(/(\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2})/); if (mc) o.cnpj = mc[1]; var e0 = top.filter(function (t) { return t.y < lc.y - 3; }).sort(function (a, b) { return b.y - a.y; })[0]; if (e0) o.emp = linha(e0.y, 0, 240); }
+    if (!o.cnpj) { var mc2 = txt.match(/CNPJ:?\s*([\d.\/-]{14,18})/); if (mc2) o.cnpj = mc2[1]; }
+    var mm = txt.match(/(Janeiro|Fevereiro|Março|Marco|Abril|Maio|Junho|Julho|Agosto|Setembro|Outubro|Novembro|Dezembro)\s+de\s+(\d{4})/i);
+    if (mm) { var mi = MESES.indexOf(mm[1].toLowerCase().replace('marco', 'março')); o.comp = mm[2] + '-' + String(mi + 1).padStart(2, '0'); }
+    var cab = top.filter(function (t) { return lb ? t.y < lb.y - 2 : t.y < 40; }).map(function (t) { return t.s; }).join(' ');
+    var mt = cab.match(/(Folha Mensal|Folha Complementar|Adiantamento(?: Salarial| Quinzenal)?|13[ºo°]?\s*Sal[áa]rio(?:\s*-?\s*(?:1ª|2ª|Adiantamento|Integral)[^0-9]{0,12})?|F[ée]rias|Rescis[ãa]o)/i) || txt.match(/(Folha Mensal|Adiantamento|13[ºo°]?\s*Sal[áa]rio|F[ée]rias|Rescis[ãa]o)/i);
+    if (mt) o.tipo = mt[1].trim();
+    var lq = top.find(function (t) { return /^Valor L[íi]quido/i.test(t.s); });
+    if (lq) { var v = top.filter(function (t) { return /^-?[\d.]+,\d{2}$/.test(t.s) && Math.abs(t.y - lq.y) < 7 && t.x > lq.x; }).sort(function (a, b) { return a.x - b.x; })[0]; if (v) o.liq = num(v.s); }
+    return o;
+  }
+
+  async function processar(files) {
+    var lib = await pdfjs(), novos = [], avisos = [];
+    for (var fi = 0; fi < files.length; fi++) {
+      var f = files[fi], buf = new Uint8Array(await f.arrayBuffer()), doc = await lib.getDocument({ data: buf.slice() }).promise, pags = [];
+      for (var i = 1; i <= doc.numPages; i++) { var pg = await doc.getPage(i), vp = pg.getViewport({ scale: 1 }), tc = await pg.getTextContent(); var r = lerPagina(tc.items, vp.height); r.pag = i - 1; pags.push(r); }
+      // agrupa páginas seguidas do mesmo funcionário
+      var G = []; pags.forEach(function (r) { var u = G[G.length - 1]; if (u && (norm(u.nome) === norm(r.nome) || !r.nome)) u.pags.push(r.pag); else G.push(Object.assign({}, r, { pags: [r.pag] })); });
+      for (var g = 0; g < G.length; g++) {
+        var x = G[g], bytes = buf;
+        if (G.length > 1) { var PL = await pdflib(), src = await PL.PDFDocument.load(buf), out = await PL.PDFDocument.create(), cp = await out.copyPages(src, x.pags); cp.forEach(function (p) { out.addPage(p); }); bytes = await out.save(); }
+        var p = acharPessoa(x.nome, G.length > 1 ? '' : f.name);
+        novos.push({ id: uid(), comp: x.comp, tipo: x.tipo || 'Folha', nomePdf: x.nome, pk: p ? p.pk : '', nome: p ? p.nome : x.nome, cnpj: x.cnpj, emp: x.emp, liq: x.liq, arquivo: f.name + (G.length > 1 ? ' (pág. ' + x.pags.map(function (n) { return n + 1; }).join(',') + ')' : ''), em: new Date().toISOString(), st: 'novo', _bytes: bytes });
+      }
+    }
+    // grava: mesmo funcionário + competência + tipo substitui o anterior ainda não enviado
+    var L = lista(), sub = 0, mant = 0;
+    for (var k = 0; k < novos.length; k++) {
+      var h = novos[k], ant = L.find(function (y) { return y.pk && y.pk === h.pk && y.comp === h.comp && norm(y.tipo) === norm(h.tipo); });
+      if (ant && (ant.adId || ant.tok)) { mant++; avisos.push(h.nome + ' (' + compTxt(h.comp) + ') já foi enviado — mantive o envio anterior'); continue; }
+      if (ant) { h.id = ant.id; L.splice(L.indexOf(ant), 1); sub++; }
+      await pdfPut(h.id, h._bytes);
+      delete h._bytes; L.push(h);
+    }
+    salvar(L);
+    var semP = novos.filter(function (h) { return !h.pk; }).length;
+    if (novos.length) { FILTRO.comp = novos[0].comp || FILTRO.comp; }
+    toast('🧾 ' + (novos.length - mant) + ' holerite(s) lançado(s)' + (sub ? ' · ' + sub + ' substituído(s)' : '') + (semP ? ' · ' + semP + ' sem funcionário identificado' : ''));
+    if (avisos.length) alert(avisos.join('\n'));
+    render();
+  }
+
+  // ── situação do envio (lista da assinatura digital) ──
+  var STX = { novo: ['⚪ Não enviado', '#757575'], enviado: ['📨 Link enviado', '#1565c0'], recebido: ['✅ Recebido', '#2e7d32'], expirado: ['⌛ Link vencido', '#ef6c00'], bloqueado: ['🔒 Bloqueado (CPF errado)', '#c62828'], erro: ['⚠️ Erro', '#c62828'] };
+  function situacao(h) {
+    if (h.recebido) return 'recebido';
+    if (!h.tok) return h.st === 'erro' ? 'erro' : 'novo';
+    if (h.bloq) return 'bloqueado';
+    if (h.exp && new Date(h.exp).getTime() < Date.now()) return 'expirado';
+    return h.envEm ? 'enviado' : 'novo';
+  }
+  var FILTRO = { comp: '', q: '', st: '' }, PARAR = false, ENVIANDO = false;
+  function render() {
+    var box = el('hol-corpo'); if (!box) return;
+    var L = lista(), comps = Array.from(new Set(L.map(function (h) { return h.comp || ''; }))).sort().reverse();
+    if (!FILTRO.comp || comps.indexOf(FILTRO.comp) === -1) FILTRO.comp = comps[0] || '';
+    var P = {}; todasPessoas().forEach(function (p) { P[p.pk] = p; });
+    var V = L.filter(function (h) { return (h.comp || '') === FILTRO.comp; }).sort(function (a, b) { return (a.nome || '').localeCompare(b.nome || '', 'pt-BR'); });
+    var cont = { tot: V.length, env: 0, ass: 0, pend: 0, semTel: 0, semP: 0, pronto: 0 };
+    V.forEach(function (h) { var s = situacao(h); if (s !== 'novo' && s !== 'erro') cont.env++; if (s === 'recebido') cont.ass++; if (s === 'novo' || s === 'erro') { cont.pend++; if (h.pk && dig((P[h.pk] || {}).tel)) cont.pronto++; } if (!h.pk) cont.semP++; else if (!dig((P[h.pk] || {}).tel)) cont.semTel++; });
+    var W = V.filter(function (h) { var s = situacao(h); return (!FILTRO.q || norm(h.nome).indexOf(norm(FILTRO.q)) !== -1) && (!FILTRO.st || (FILTRO.st === 'pend' ? (s === 'novo' || s === 'erro') : FILTRO.st === 'env' ? (s !== 'novo' && s !== 'erro' && s !== 'recebido') : s === FILTRO.st)); });
+    var opP = todasPessoas().map(function (p) { return '<option value="' + esc(p.pk) + '">' + esc(p.nome) + ' (' + esc(p.g) + ')</option>'; }).join('');
+    box.innerHTML =
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">' +
+      '<label class="btn btn-primary btn-sm" style="cursor:pointer;margin:0;">📤 Enviar PDFs dos holerites<input type="file" accept="application/pdf,.pdf" multiple style="display:none;" onchange="rhHolUpload(this)"></label>' +
+      '<select onchange="rhHolFiltro(\'comp\',this.value)" style="padding:6px;border:1px solid #ccc;border-radius:6px;">' + (comps.length ? comps.map(function (c) { return '<option value="' + c + '"' + (c === FILTRO.comp ? ' selected' : '') + '>' + (c ? compTxt(c) : 'Sem competência') + ' (' + L.filter(function (h) { return (h.comp || '') === c; }).length + ')</option>'; }).join('') : '<option>—</option>') + '</select>' +
+      '<select onchange="rhHolFiltro(\'st\',this.value)" style="padding:6px;border:1px solid #ccc;border-radius:6px;"><option value="">Todas as situações</option><option value="pend"' + (FILTRO.st === 'pend' ? ' selected' : '') + '>⚪ Não enviados</option><option value="env"' + (FILTRO.st === 'env' ? ' selected' : '') + '>📨 Enviados (aguardando)</option><option value="recebido"' + (FILTRO.st === 'recebido' ? ' selected' : '') + '>✅ Recebidos</option></select>' +
+      '<input placeholder="Buscar funcionário" value="' + esc(FILTRO.q) + '" oninput="rhHolFiltro(\'q\',this.value)" style="padding:6px;border:1px solid #ccc;border-radius:6px;width:180px;">' +
+      '<span style="flex:1"></span>' +
+      '<button class="btn btn-outline btn-sm" onclick="rhHolAtualizar()">🔄 Atualizar situação</button>' +
+      '<button class="btn btn-sm" style="background:#1f8a4c;color:#fff;" onclick="rhHolEnviarTodos()"' + (cont.pronto ? '' : ' disabled') + '>📲 Enviar para todos não enviados (' + cont.pronto + ')</button></div>' +
+      (FILA ? filaHtml(P) : '') +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;font-size:12.5px;">' +
+      [['Holerites', cont.tot, '#455a64'], ['Enviados', cont.env, '#1565c0'], ['Recebidos', cont.ass, '#2e7d32'], ['Não enviados', cont.pend, '#757575'], ['Sem WhatsApp', cont.semTel, '#ef6c00'], ['Sem funcionário', cont.semP, '#c62828']].map(function (c) { return '<div style="border:1px solid #e0e0e0;border-radius:8px;padding:6px 12px;"><b style="font-size:17px;color:' + c[2] + ';">' + c[1] + '</b> <span style="color:#666;">' + c[0] + '</span></div>'; }).join('') +
+      (cont.tot ? '<div style="flex:1;min-width:160px;align-self:center;"><div style="height:8px;background:#eee;border-radius:4px;overflow:hidden;"><div style="height:100%;width:' + Math.round(cont.ass / cont.tot * 100) + '%;background:#2e7d32;"></div></div><div style="font-size:11px;color:#666;margin-top:2px;">' + Math.round(cont.ass / cont.tot * 100) + '% recebidos</div></div>' : '') + '</div>' +
+      '<div id="hol-prog" style="font-size:12.5px;margin-bottom:6px;"></div>' +
+      (W.length ? '<div style="max-height:52vh;overflow:auto;border:1px solid #eee;border-radius:8px;"><table style="width:100%;border-collapse:collapse;font-size:12.5px;"><thead><tr style="background:#f5f5f5;position:sticky;top:0;"><th style="text-align:left;padding:6px;">Funcionário</th><th style="text-align:left;padding:6px;">Empresa</th><th style="text-align:left;padding:6px;">Tipo</th><th style="text-align:right;padding:6px;">Líquido</th><th style="text-align:left;padding:6px;">WhatsApp</th><th style="text-align:left;padding:6px;">Situação</th><th style="padding:6px;"></th></tr></thead><tbody>' +
+        W.map(function (h) {
+          var p = P[h.pk], s = situacao(h), sx = STX[s] || STX.enviado, tel = p ? p.tel : '';
+          return '<tr style="border-top:1px solid #eee;"><td style="padding:5px 6px;">' + (h.pk ? '<b>' + esc(h.nome) + '</b>' : '<span style="color:#c62828;font-size:11.5px;">Não identificado: ' + esc(h.nomePdf || h.arquivo) + '</span><br><select onchange="rhHolPessoa(\'' + h.id + '\',this.value)" style="max-width:240px;font-size:12px;padding:3px;"><option value="">— escolha o funcionário —</option>' + opP + '</select>') + '</td>' +
+            '<td style="padding:5px 6px;font-size:11.5px;">' + esc(h.emp || '') + (h.cnpj ? '<br><span style="color:#888;">' + esc(h.cnpj) + '</span>' : '') + '</td><td style="padding:5px 6px;">' + esc(h.tipo || '') + '</td><td style="padding:5px 6px;text-align:right;">' + (h.liq ? 'R$ ' + brl(h.liq) : '—') + '</td>' +
+            '<td style="padding:5px 6px;">' + (dig(tel) ? esc(window.rhAdTelFmt ? rhAdTelFmt(tel) : tel) : (h.pk ? '<span style="color:#ef6c00;">sem WhatsApp no cadastro</span>' : '')) + '</td>' +
+            '<td style="padding:5px 6px;color:' + sx[1] + ';font-weight:600;white-space:nowrap;">' + sx[0] + (s === 'recebido' ? '<br><span style="font-weight:400;color:#888;font-size:11px;">em ' + new Date(h.recebido).toLocaleString('pt-BR').slice(0, 17) + '</span>' : h.envEm ? '<br><span style="font-weight:400;color:#888;font-size:11px;">' + new Date(h.envEm).toLocaleDateString('pt-BR') + (h.exp ? ' · vale até ' + new Date(h.exp).toLocaleDateString('pt-BR') : '') + '</span>' : '') + (h.erro ? '<br><span style="font-weight:400;font-size:11px;">' + esc(h.erro) + '</span>' : '') + '</td>' +
+            '<td style="padding:5px 6px;white-space:nowrap;text-align:right;"><button class="btn-icon" title="Ver o holerite" onclick="rhHolVer(\'' + h.id + '\')">👁️</button>' +
+            (h.pk && s !== 'recebido' ? '<button class="btn-icon" title="' + (s === 'novo' || s === 'erro' ? 'Enviar o link pelo WhatsApp' : 'Enviar de novo pelo WhatsApp' + (s === 'expirado' || s === 'bloqueado' ? ' (novo link)' : '')) + '" onclick="rhHolEnviar(\'' + h.id + '\')">📲</button>' : '') +
+            (h.pk && h.tok && s !== 'recebido' ? '<button class="btn-icon" title="Copiar a mensagem com o link" onclick="rhHolCopiar(\'' + h.id + '\')">🔗</button>' : '') +
+            (!h.tok ? '<button class="btn-icon" title="Excluir este lançamento" onclick="rhHolExcluir(\'' + h.id + '\')">🗑</button>' : '') + '</td></tr>';
+        }).join('') + '</tbody></table></div>' : '<div style="padding:24px;text-align:center;color:#888;font-size:13px;">' + (L.length ? 'Nada com este filtro.' : 'Envie os PDFs dos holerites (Recibo de Pagamento do Domínio) — um por funcionário ou um PDF com todos.') + '</div>') +
+      '<div style="font-size:11.5px;color:#777;margin-top:10px;line-height:1.5;">🔒 <b>Sem Autentique e sem custo:</b> ao enviar, o PDF vai para a pasta do funcionário no Drive (não fica público) e o funcionário recebe pelo seu WhatsApp um <b>link seguro</b> que só abre com o <b>CPF dele</b> (ou a data de nascimento, se não houver CPF no cadastro), vale ' + DIAS + ' dias e bloqueia depois de 5 tentativas erradas. Ao abrir, ele confirma o recebimento e aparece aqui como <b>✅ Recebido</b> (clique em 🔄 Atualizar situação). Os PDFs ficam guardados neste computador até o envio.</div>';
+  }
+
+  var DIAS = 30, FILA = null;
+  function pessoaDe(pk) {
+    var p = todasPessoas().find(function (x) { return x.pk === pk; }); if (!p) return null;
+    var nas = '';
+    if (String(pk).indexOf('x:') === 0) { var c = (DB.g('colab-ext') || []).find(function (x) { return 'x:' + x.id === pk; }); nas = c && (c.nas || ''); }
+    else { var f = (DB.g('funcionarios') || []).find(function (x) { return x.id === pk; }); nas = f && (f.nas || f.nasc || ''); }
+    var m = String(nas || '').match(/^(\d{4})-(\d{2})-(\d{2})/) || String(nas || '').match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+    p.nasDig = m ? (m[1].length === 4 ? m[3] + m[2] + m[1] : m[1] + m[2] + m[3]) : '';
+    return p;
+  }
+  async function sha(t) { var b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return Array.from(new Uint8Array(b)).map(function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
+  function linkDe(h) { var u = (DB.go('assdig-cfg') || {}).url || ''; return u ? u.replace(/\?.*$/, '') + '?h=' + h.tok : ''; }
+  function mensagem(h, p) {
+    var c = DB.go('assdig-cfg') || {}, quem = c.rhNome ? c.rhNome + ', do RH' : 'o RH';
+    return 'Olá, ' + String(p.nome).split(' ')[0].charAt(0) + String(p.nome).split(' ')[0].slice(1).toLowerCase() + '! Aqui é ' + quem + ' da BIN Embalagens. 😊\n\n' +
+      'Seu holerite de *' + compTxt(h.comp) + '*' + (h.tipo && !/folha mensal/i.test(h.tipo) ? ' (' + h.tipo + ')' : '') + ' está disponível neste link seguro:\n' + linkDe(h) + '\n\n' +
+      '🔒 Para abrir, digite ' + (h.dica === 'nasc' ? 'a sua data de nascimento' : 'o seu CPF') + ' e confirme o recebimento. O link vale até ' + new Date(h.exp).toLocaleDateString('pt-BR') + '.\n' +
+      'Não compartilhe este link. O RH nunca pede senha, código ou pagamento.' + (c.rhTel ? '\nDúvidas: ' + c.rhTel : '');
+  }
+  // publica no Drive pelo Apps Script e cria o link (ou um link novo para o mesmo arquivo, se venceu/bloqueou)
+  async function publicar(h, p) {
+    var val = dig(p.cpf).length === 11 ? dig(p.cpf) : p.nasDig, dica = dig(p.cpf).length === 11 ? 'cpf' : 'nasc';
+    if (!val) throw new Error('sem CPF e sem data de nascimento no cadastro');
+    var salt = Array.from(crypto.getRandomValues(new Uint8Array(12))).map(function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+    var o = { acao: 'holPublicar', salt: salt, hash: await sha(salt + ':' + val), dica: dica, comp: h.comp, dias: DIAS, func: p.nome, empresa: h.emp || '',
+      titulo: 'Holerite ' + compTxt(h.comp) + (h.tipo && !/folha mensal/i.test(h.tipo) ? ' · ' + h.tipo : ''), arquivo: 'Holerite ' + (h.comp || '') + ' ' + (h.tipo || '') + ' - ' + p.nome + '.pdf' };
+    if (h.fileId) o.fileId = h.fileId;
+    else { var bytes = await pdfGet(h.id); if (!bytes) throw new Error('o PDF não está neste computador — envie o PDF de novo'); o.pdf = b64(bytes); }
+    var j = await window.rhAdCall(o);
+    var L = lista(), x = L.find(function (y) { return y.id === h.id; });
+    if (x) { x.tok = j.token; x.fileId = j.fileId; x.exp = j.exp; x.dica = dica; x.bloq = false; delete x.erro; x.st = 'link'; salvar(L); return x; }
+    return Object.assign(h, { tok: j.token, fileId: j.fileId, exp: j.exp, dica: dica });
+  }
+  function marcarErro(id, e) { var L = lista(), x = L.find(function (y) { return y.id === id; }); if (x) { x.st = 'erro'; x.erro = String(e && e.message || e).slice(0, 160); salvar(L); } }
+  function configOk() { if (window.rhAdConfigurado && rhAdConfigurado()) return true; alert('Falta configurar o endereço do Apps Script (o mesmo da assinatura digital).\nAbra 📲 Assinaturas digitais › ⚙️ Configuração.'); return false; }
+  // abre o WhatsApp do funcionário com a mensagem e o link (a janela é aberta antes, para o navegador não bloquear)
+  async function enviarUm(id, w) {
+    var h = lista().find(function (x) { return x.id === id; }); if (!h) throw new Error('holerite não encontrado');
+    var p = pessoaDe(h.pk); if (!p) throw new Error('funcionário não identificado');
+    var s = situacao(h);
+    if (!h.tok || s === 'expirado' || s === 'bloqueado') h = await publicar(h, p);
+    var t = dig(p.tel); if (t && t.length <= 11) t = '55' + t;
+    var url = 'https://wa.me/' + (t || '') + '?text=' + encodeURIComponent(mensagem(h, p));
+    if (w) w.location.href = url; else window.open(url, '_blank');
+    var L = lista(), x = L.find(function (y) { return y.id === id; }); if (x) { x.envEm = new Date().toISOString(); x.st = 'enviado'; salvar(L); }
+  }
+  window.rhHolEnviar = async function (id) {
+    if (!configOk()) return;
+    var w = window.open('about:blank', '_blank'); if (w) w.document.write('<p style="font-family:Arial;padding:20px">Preparando o link seguro…</p>');
+    try { await enviarUm(id, w); toast('📲 WhatsApp aberto com o link do holerite'); }
+    catch (e) { if (w) w.close(); marcarErro(id, e); alert('Não foi possível preparar o link: ' + (e.message || e)); }
+    render();
+  };
+  window.rhHolCopiar = function (id) {
+    var h = lista().find(function (x) { return x.id === id; }), p = h && pessoaDe(h.pk); if (!h || !p || !h.tok) return;
+    var t = mensagem(h, p); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('🔗 Mensagem com o link copiada'); }, function () { prompt('Copie a mensagem:', t); });
+  };
+  // fila: um clique por funcionário (o WhatsApp exige que você aperte "enviar" em cada conversa)
+  function pendentes() {
+    return lista().filter(function (h) { var s = situacao(h); if ((h.comp || '') !== FILTRO.comp || !h.pk || (s !== 'novo' && s !== 'erro')) return false; var p = todasPessoas().find(function (x) { return x.pk === h.pk; }); return p && dig(p.tel); })
+      .sort(function (a, b) { return (a.nome || '').localeCompare(b.nome || '', 'pt-BR'); });
+  }
+  function filaHtml() {
+    var F = FILA, h = F.ids[F.i] ? lista().find(function (x) { return x.id === F.ids[F.i]; }) : null;
+    return '<div style="background:#e8f5e9;border:1px solid #a5d6a7;border-radius:10px;padding:10px 14px;margin-bottom:10px;font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">' +
+      (h ? '<span>📲 Envio em fila — <b>' + (F.i + 1) + ' de ' + F.ids.length + '</b>: <b>' + esc(h.nome) + '</b></span><button class="btn btn-sm" style="background:#1f8a4c;color:#fff;" onclick="rhHolFilaProx()">Abrir WhatsApp de ' + esc(String(h.nome).split(' ')[0]) + '</button><button class="btn btn-outline btn-sm" onclick="rhHolFilaPular()">Pular</button>'
+        : '<span>✅ Fila concluída: ' + F.ok + ' WhatsApp(s) aberto(s).</span>') +
+      '<button class="btn btn-outline btn-sm" onclick="rhHolFilaFechar()">Fechar fila</button><span style="flex-basis:100%;font-size:11.5px;color:#555;">Em cada conversa que abrir, aperte <b>Enviar</b> no WhatsApp e volte aqui para o próximo.</span></div>';
+  }
+  window.rhHolEnviarTodos = function () {
+    if (!configOk()) return;
+    var P = pendentes(); if (!P.length) { alert('Nenhum holerite pronto para enviar (veja quem está sem WhatsApp ou sem funcionário).'); return; }
+    FILA = { ids: P.map(function (h) { return h.id; }), i: 0, ok: 0 }; render();
+  };
+  window.rhHolFilaProx = async function () {
+    if (!FILA) return; var id = FILA.ids[FILA.i]; if (!id) return;
+    var w = window.open('about:blank', '_blank'); if (w) w.document.write('<p style="font-family:Arial;padding:20px">Preparando o link seguro…</p>');
+    try { await enviarUm(id, w); FILA.ok++; } catch (e) { if (w) w.close(); marcarErro(id, e); toast('⚠️ ' + (e.message || e)); }
+    FILA.i++; render();
+  };
+  window.rhHolFilaPular = function () { if (FILA) { FILA.i++; render(); } };
+  window.rhHolFilaFechar = function () { FILA = null; render(); };
+  // situação: pergunta ao Apps Script quem já abriu / confirmou
+  window.rhHolAtualizar = async function (silencioso) {
+    var L = lista(), T = L.filter(function (h) { return h.tok && !h.recebido; }).map(function (h) { return h.tok; }); if (!T.length) { if (!silencioso) toast('Nada para atualizar'); return; }
+    try {
+      var n = 0; for (var i = 0; i < T.length; i += 150) {
+        var j = await window.rhAdCall({ acao: 'holStatus', tokens: T.slice(i, i + 150) }), S = j.status || {};
+        L = lista(); L.forEach(function (h) { var x = S[h.tok]; if (!x) return; if (x.recebido && !h.recebido) { h.recebido = x.recebido; n++; } h.aberto = x.aberto || h.aberto; h.bloq = !!x.bloqueado; if (x.exp) h.exp = x.exp; }); salvar(L);
+      }
+      if (!silencioso) toast('🔄 Situação atualizada' + (n ? ' · ' + n + ' novo(s) recebido(s)' : ''));
+    } catch (e) { if (!silencioso) alert('Não consegui consultar: ' + (e.message || e) + '\n\nConfira se o Apps Script foi atualizado com a parte dos holerites.'); }
+    render();
+  };
+  window.rhHolVer = async function (id) {
+    var h = lista().find(function (x) { return x.id === id; }); if (!h) return;
+    var b = await pdfGet(id);
+    if (b) { window.open(URL.createObjectURL(new Blob([b], { type: 'application/pdf' })), '_blank'); return; }
+    if (h.arq && h.arq.url) { window.open(h.arq.url, '_blank'); return; }
+    alert('O PDF deste holerite não está neste computador. Envie o PDF de novo.');
+  };
+  window.rhHolPessoa = function (id, pk) { var L = lista(), h = L.find(function (x) { return x.id === id; }), p = todasPessoas().find(function (x) { return x.pk === pk; }); if (!h || !p) return; h.pk = p.pk; h.nome = p.nome; salvar(L); render(); };
+  window.rhHolExcluir = function (id) { var L = lista(), h = L.find(function (x) { return x.id === id; }); if (!h || h.tok) return; if (!confirm('Excluir o holerite de ' + h.nome + ' (' + compTxt(h.comp) + ') deste controle?')) return; salvar(L.filter(function (x) { return x.id !== id; })); render(); };
+  window.rhHolFiltro = function (k, v) { FILTRO[k] = v; if (k === 'q') { clearTimeout(window._holT); window._holT = setTimeout(render, 250); } else render(); };
+  window.rhHolRender = render;
+  window.rhHolUpload = async function (inp) {
+    var fs = Array.from(inp.files || []); inp.value = ''; if (!fs.length) return;
+    var pr = el('hol-prog'); if (pr) pr.innerHTML = '⏳ Lendo ' + fs.length + ' arquivo(s)…';
+    try { await processar(fs); } catch (e) { console.error(e); alert('Não consegui ler o PDF: ' + (e.message || e)); render(); }
+  };
+  window.rhHolAbrir = function () {
+    if (!el('modal-hol')) document.body.insertAdjacentHTML('beforeend', '<div class="modal-bg" id="modal-hol"><div class="modal" style="max-width:1100px;width:96%;"><div class="modal-header"><span class="modal-title">🧾 Holerites — enviar pelo WhatsApp (link seguro)</span><button class="modal-close" onclick="closeModal(\'modal-hol\')">×</button></div><div id="hol-corpo"></div></div></div>');
+    render(); el('modal-hol').classList.add('open');
+    if (window.rhAdConfigurado && rhAdConfigurado() && lista().some(function (h) { return h.tok && !h.recebido; })) rhHolAtualizar(true);
+  };
+  function menu() {
+    if (document.querySelector('[data-holerite]')) return;
+    var ref = document.querySelector('.nav-item[data-conffolha]') || document.querySelector('.nav-item[data-docadm]'); if (!ref) return;
+    ref.insertAdjacentHTML('afterend', '<div class="nav-item" data-holerite onclick="rhHolAbrir()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"></rect><path d="M8 7h8M8 11h8M8 15h5"></path></svg><span>Holerites</span></div>');
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(menu, 300); }); else setTimeout(menu, 300);
+  setTimeout(menu, 2000);
 })();
 </script>
 </body>
