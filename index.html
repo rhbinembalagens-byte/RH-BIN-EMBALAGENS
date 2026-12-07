@@ -18872,6 +18872,13 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     var a = tr.querySelector(_tipo === 'rec_sal' ? '.g-adi' : '.g-val'); if (a && !a.style.background) delete a.dataset.manual;
     recGrupoPct();
   };
+  // 13º — 1ª parcela já paga (recibo da 1ª parcela gerado no sistema para o mesmo ano)
+  function p1Hist(pk, ano) {
+    if (!pk || !ano) return null;
+    return DB.g('recibos-hist').filter(function (h) { return h.tipo === 'rec_13a' && String(h.ref) === String(ano) && h.pk === pk && h.vN > 0; })
+      .sort(function (a, b) { return (b.em || '').localeCompare(a.em || ''); })[0] || null;
+  }
+  window.recP1Hist = p1Hist;
   function pctPadrao() { return _tipo === 'rec_adi' ? (parseFloat(ls('rh_rec_pct')) || 40) : _tipo === 'rec_13a' ? 50 : _tipo === 'rec_sal' ? (parseFloat(ls('rh_rec_pct')) || 40) : 0; }
   window.recGrupoLista = function () {
     var g = el('rc-grupo').value, emp = el('rc-gemp').value, G = pessoas();
@@ -18882,7 +18889,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     el('rcg-gpct').style.display = mostraPct ? '' : 'none';
     el('rc-gpct-lbl').textContent = t === 'rec_sal' ? '% adiantamento' : t === 'rec_13a' ? '% do salário' : '% do salário';
     if (!el('rc-gpct').value) el('rc-gpct').value = pctPadrao();
-    var cab = t === 'rec_sal' ? ['Salário', '% adiant.', '(−) Adiant.', '(−) Farmácia', '(−) Vale compra', '(−) Outros', 'Descrição outros', 'Líquido'] : t === 'rec_adi' ? ['Salário', '% (fixo)', 'Adiantamento', '(−) Desconto', 'Descrição do desconto', 'Líquido'] : ['Salário', 'Valor do recibo'];
+    var cab = t === 'rec_sal' ? ['Salário', '% adiant.', '(−) Adiant.', '(−) Farmácia', '(−) Vale compra', '(−) Outros', 'Descrição outros', 'Líquido'] : t === 'rec_adi' ? ['Salário', '% (fixo)', 'Adiantamento', '(−) Desconto', 'Descrição do desconto', 'Líquido'] : t === 'rec_13b' ? ['13º integral', '(−) 1ª parcela', 'Valor do recibo'] : ['Salário', 'Valor do recibo'];
     var celPct = function (pk) { var f = pctFunc(pk); return '<td><input type="number" class="g-pct" min="0" max="100" step="1" style="width:62px;' + (f ? 'background:#fff7e6;' : '') + '" value="' + (f || '') + '" placeholder="geral" title="' + (f ? '% fixo salvo para este funcionário (vale todo mês). Apague para voltar ao % geral.' : 'Usa o % geral. Digite um % para fixar só para este funcionário.') + '" onchange="recGrupoPctFunc(this)"></td>'; };
     var tab = el('rc-gtab');
     if (!lista.length) { tab.innerHTML = '<tr><td style="padding:20px;color:var(--gray-400);text-align:center;">Nenhum colaborador ativo neste grupo' + (emp ? ' / empresa' : '') + '.</td></tr>'; recGrupoTotal(); return; }
@@ -18894,7 +18901,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
         return '<tr data-pk="' + esc(p.k) + '"><td><input type="checkbox" class="ck" checked style="width:auto;" onchange="recGrupoTotal()"></td>' +
           '<td class="nm"><strong>' + esc(p.n) + '</strong><div style="font-size:11px;color:var(--gray-400);">' + esc([p.f.car, p.grp].filter(Boolean).join(' · ')) + '</div></td>' +
           cel('g-sal', sal) + (t === 'rec_sal' || t === 'rec_adi' ? celPct(p.k) : '') + (t === 'rec_sal' ? cel('g-adi', '') + cel('g-farm', '') + cel('g-vc', '') + cel('g-out', '') +
-          '<td><input type="text" class="g-outd" placeholder="ex.: UNIFORME" style="text-transform:uppercase;"></td><td class="g-liq" style="font-weight:700;text-align:right;"></td>' : cel('g-val', '') + (t === 'rec_adi' ? cel('g-dsc', '') +
+          '<td><input type="text" class="g-outd" placeholder="ex.: UNIFORME" style="text-transform:uppercase;"></td><td class="g-liq" style="font-weight:700;text-align:right;"></td>' : (t === 'rec_13b' ? cel('g-p1', '') : '') + cel('g-val', '') + (t === 'rec_adi' ? cel('g-dsc', '') +
           '<td><input type="text" class="g-dscd" placeholder="ex.: FARMÁCIA" style="text-transform:uppercase;"></td><td class="g-liq" style="font-weight:700;text-align:right;"></td>' : '')) + '</tr>';
       }).join('') + '</tbody>';
     recGrupoPct(true);
@@ -18932,6 +18939,14 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
           a.title = L1 ? 'Puxado do recibo de adiantamento gerado em ' + fd(L1.em.slice(0, 10)) : sa ? 'Sem adiantamento: admissão a partir do dia ' + DIA_CORTE_ADI : pr + '% do salário';
           a.style.background = L1 ? '#e8f5e9' : ''; delete a.dataset.manual;
         }
+      } else if (t === 'rec_13b') {
+        var p1 = tr.querySelector('.g-p1'), v13 = tr.querySelector('.g-val');
+        if (refazer === true || !p1.dataset.manual) {
+          var H1 = p1Hist(tr.getAttribute('data-pk'), el('rc-ano').value.trim());
+          p1.value = H1 ? brl(H1.vN) : ''; p1.style.background = H1 ? '#e8f5e9' : ''; delete p1.dataset.manual;
+          p1.title = H1 ? 'Puxado do recibo da 1ª parcela gerado em ' + fd(H1.em.slice(0, 10)) : 'Nenhum recibo da 1ª parcela deste ano encontrado no sistema. Digite o valor pago, se houver.';
+        }
+        if (!v13.dataset.manual) { var l13 = Math.round((sal - (numero(p1.value) || 0)) * 100) / 100; v13.value = sal > 0 ? (l13 > 0 ? brl(l13) : '') : ''; }
       } else if (t !== 'rec_bon' && t !== 'rec_13b') {
         var vEl = tr.querySelector('.g-val');
         var semA = t === 'rec_adi' && semAdi(pp, el('rc-mes').value, el('rc-ano').value.trim());
@@ -18963,6 +18978,11 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     if (inp.classList.contains('g-sal')) inp.dataset.manual = 1;
     if (inp.classList.contains('g-adi') || inp.classList.contains('g-val')) inp.dataset.manual = 1;
     var tr = inp.closest('tr');
+    if (_tipo === 'rec_13b' && (inp.classList.contains('g-sal') || inp.classList.contains('g-p1'))) {
+      if (inp.classList.contains('g-p1')) { inp.dataset.manual = 1; inp.style.background = ''; }
+      var v13 = tr.querySelector('.g-val'), s13 = numero(tr.querySelector('.g-sal').value) || 0, q13 = numero(tr.querySelector('.g-p1').value) || 0, l13 = Math.round((s13 - q13) * 100) / 100;
+      if (!(window.rhRecRestaurando && window.rhRecRestaurando())) { delete v13.dataset.manual; v13.value = s13 > 0 && l13 > 0 ? brl(l13) : ''; }
+    }
     if (inp.classList.contains('g-sal') && _tipo !== 'rec_sal' && _tipo !== 'rec_bon' && _tipo !== 'rec_13b') { var vEl = tr.querySelector('.g-val'); delete vEl.dataset.manual; var pct = _tipo === 'rec_adi' ? pctRow(tr) : (parseFloat(el('rc-gpct').value) || 0), sal = numero(inp.value) || 0; vEl.value = sal > 0 && pct > 0 ? brl(Math.round(sal * pct) / 100) : ''; }
     if (inp.classList.contains('g-sal') && _tipo === 'rec_sal') { var a = tr.querySelector('.g-adi'); if (!a.dataset.manual && !a.style.background) { var p2 = pctRow(tr), s2 = numero(inp.value) || 0; a.value = s2 > 0 && p2 > 0 ? brl(Math.round(s2 * p2) / 100) : ''; } }
     calcLinha(tr); recGrupoTotal();
@@ -19006,6 +19026,10 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
         else if (nv('.g-out') > 0) itens.push({ d: (tr.querySelector('.g-outd').value || '').trim().toLocaleUpperCase('pt-BR') || 'OUTROS DESCONTOS', r: '', v: nv('.g-out') });
         var total = Math.round(itens.reduce(function (s, i) { return s + i.v; }, 0) * 100) / 100;
         demo = { sal: nv('.g-sal'), itens: itens, total: total, liq: Math.round((nv('.g-sal') - total) * 100) / 100, refSal: (tr.dataset.dias || '30') + ' dias' };
+      }
+      if (_tipo === 'rec_13b') {
+        var gp1 = numero((tr.querySelector('.g-p1') || {}).value) || 0;
+        if (gp1 > 0 && v > 0) demo = { prov: '13º SALÁRIO', refSal: '', sal: Math.round((v + gp1) * 100) / 100, itens: [{ d: '1ª PARCELA DO 13º SALÁRIO (JÁ PAGA)', r: '', v: gp1 }], total: gp1, liq: v };
       }
       if (_tipo === 'rec_adi') {
         var gb = numero(tr.querySelector('.g-val').value) || 0, gd = numero(tr.querySelector('.g-dsc').value) || 0;
@@ -19562,6 +19586,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   };
   window.recCalc = function (refazerAdiant) {
     if (!el('modal-recibo')) return;
+    var i13 = el('rc-13b-info'); if (i13 && _tipo !== 'rec_13b') { i13.style.display = 'none'; el('rc-valor').dataset.p1 = ''; }
     if (modoGrupo()) { if (refazerAdiant === true) recGrupoPct(true); return; }
     if (refazerAdiant === true) aplicarProp(); else if (el('rc-prop-info') && el('rc-prop-info').style.display !== 'none' && (_tipo !== 'rec_adi' && _tipo !== 'rec_sal')) el('rc-prop-info').style.display = 'none';
     if (_tipo === 'rec_adi') {
@@ -19579,6 +19604,15 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
         el('rc-valor').value = lq > 0 ? brl(lq) : ''; recValorMudou();
         el('rc-calc-info').innerHTML = pct + '% de R$ ' + brl(sal) + ' = <strong>R$ ' + brl(v) + '</strong>' + (dsc > 0 ? ' − desconto R$ ' + brl(dsc) + ' = <strong style="color:' + (lq < 0 ? 'var(--red)' : 'var(--green-dark)') + ';">líquido R$ ' + brl(lq) + '</strong>' : '') + ' (o valor pode ser ajustado no campo Valor).';
       } else el('rc-calc-info').textContent = 'Informe o salário para calcular o adiantamento.';
+    }
+    if (_tipo === 'rec_13b' && refazerAdiant === true) {
+      var inf13 = el('rc-13b-info'); if (!inf13) { el('rc-valor').closest('.form-group').insertAdjacentHTML('beforeend', '<div id="rc-13b-info" style="margin-top:6px;font-size:12.5px;background:#e3f2fd;border-left:3px solid #1565c0;border-radius:6px;padding:7px 10px;"></div>'); inf13 = el('rc-13b-info'); }
+      var s13i = numero(el('rc-sal').value) || 0, H13 = p1Hist(el('rc-func').value, el('rc-ano').value.trim()), q13i = H13 ? H13.vN : 0, l13i = Math.round((s13i - q13i) * 100) / 100;
+      el('rc-valor').dataset.p1 = q13i || '';
+      if (s13i > 0) { el('rc-valor').value = l13i > 0 ? brl(l13i) : ''; recValorMudou(); }
+      inf13.style.display = el('rc-func').value ? '' : 'none';
+      inf13.innerHTML = !el('rc-func').value ? '' : H13 ? '13º integral R$ ' + brl(s13i) + ' − <b>1ª parcela R$ ' + brl(q13i) + '</b> (recibo gerado em ' + fd(H13.em.slice(0, 10)) + ') = <strong>R$ ' + brl(l13i) + '</strong>. O recibo sai com o demonstrativo mostrando a 1ª parcela abatida.' :
+        '⚠️ Nenhum recibo da 1ª parcela de ' + esc(el('rc-ano').value.trim()) + ' encontrado para esta pessoa — o valor está sem abatimento. Se ela recebeu a 1ª parcela, ajuste o valor.';
     }
     if (_tipo === 'rec_sal') {
       var a = el('rc-adi');
@@ -19636,6 +19670,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       }
     };
     if (_tipo === 'rec_sal') { var Fd = folhaLiq(el('rc-func').value, mesIdx, ano), D = Fd ? demoFolha(Fd) : calcDemo(); if (D.sal > 0) d.demo = D; }
+    if (_tipo === 'rec_13b' && valorOk) { var q13g = parseFloat(el('rc-valor').dataset.p1) || 0; if (q13g > 0) d.demo = { prov: '13º SALÁRIO', refSal: '', sal: Math.round((n + q13g) * 100) / 100, itens: [{ d: '1ª PARCELA DO 13º SALÁRIO (JÁ PAGA)', r: '', v: q13g }], total: q13g, liq: n }; }
     var adiDsc = _tipo === 'rec_adi' ? (numero(el('rc-adi-desc').value) || 0) : 0;
     if (adiDsc > 0 && valorOk) {
       var adiBr = Math.round((n + adiDsc) * 100) / 100;
@@ -20982,9 +21017,10 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   function grupo() { var r = document.querySelector('input[name="rc-modo"]:checked'); return !!(r && r.value === 'grp'); }
   function ref() { var m = el('rc-mes'), a = el('rc-ano'), p = el('rc-periodo'); return [m ? m.value : '', a ? a.value.trim() : '', p ? p.value.trim().toUpperCase() : ''].join('|'); }
   function chave(pk, modo) { return [tipo(), ref(), modo, pk].join('#'); }
-  var CAMPOS_G = ['g-sal', 'g-adi', 'g-farm', 'g-vc', 'g-out', 'g-outd', 'g-val', 'g-dsc', 'g-dscd'];
+  var CAMPOS_G = ['g-sal', 'g-p1', 'g-adi', 'g-farm', 'g-vc', 'g-out', 'g-outd', 'g-val', 'g-dsc', 'g-dscd'];
   var CAMPOS_I = ['rc-sal-a', 'rc-pct', 'rc-adi-desc', 'rc-adi-descd', 'rc-sal', 'rc-adi', 'rc-farm', 'rc-vc', 'rc-valor', 'rc-ext'];
   var restaurando = false, pend = {}, timer = null;
+  window.rhRecRestaurando = function () { return restaurando; };
   function gravar(k, v) { pend[k] = v; clearTimeout(timer); timer = setTimeout(flush, 500); }
   function flush() {
     var L = DB.g(KEY), em = new Date().toISOString();
@@ -21002,7 +21038,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       document.querySelectorAll('#rc-gtab tbody tr[data-pk]').forEach(function (tr) {
         var s = salvo(chave(tr.getAttribute('data-pk'), 'g')); if (!s) return;
         var v = s.v, ult = null;
-        CAMPOS_G.forEach(function (c) { var i = tr.querySelector('.' + c); if (i && c in v) { i.value = v[c]; if (c === 'g-sal' || c === 'g-adi' || c === 'g-val') i.dataset.manual = 1; ult = i; } });
+        CAMPOS_G.forEach(function (c) { var i = tr.querySelector('.' + c); if (i && c in v) { i.value = v[c]; if (c === 'g-sal' || c === 'g-adi' || c === 'g-val' || c === 'g-p1') i.dataset.manual = 1; ult = i; } });
         var ck = tr.querySelector('input.ck'); if (ck && 'ck' in v) ck.checked = v.ck;
         tr.classList.add('rc-rasc'); tr.style.background = '#fffbea'; tr.title = 'Alterado manualmente — salvo no histórico do mês';
         if (ult && window.recGrupoLinha) window.recGrupoLinha(ult);
@@ -23358,10 +23394,25 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   function nrm(s) { return String(s || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
   function iso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function todas() { return DB.g('escalas'); }
-  function acharEsc(valor) { if (!valor) return null; return todas().find(function (x) { return !x.oculto && (x.valor === valor || x.nome === valor); }) || null; }
+  // acha a escala cadastrada pelo valor ou nome — sem diferenciar maiúsculas, acentos e espaços ("5X2 - SABADO" = "5x2 - sábado")
+  function chv(s) { return nrm(s).replace(/[^a-z0-9]/g, ''); }
+  function acharEsc(valor) {
+    if (!valor) return null; var L = todas().filter(function (x) { return !x.oculto; });
+    return L.find(function (x) { return x.valor === valor || x.nome === valor; }) || L.find(function (x) { return chv(x.valor) === chv(valor) || chv(x.nome) === chv(valor); }) || null;
+  }
+  // escala digitada à mão e não cadastrada: lê as folgas do texto ("SAB/DOM", "DOM/QUI", "FOLGA QUINTA", "5X2 - SABADO")
+  var DIAS_TXT = [[0, /\bdom/], [1, /\bseg/], [2, /\bter/], [3, /\bqua(?!tro)/], [4, /\bqui/], [5, /\bsex(?!o)/], [6, /\bsab/]];
+  function folgasTexto(valor) {
+    var t = nrm(valor).replace(/feira/g, ''); if (/12x36|6x1|seg a sab|segunda a sabado/.test(t)) return null;
+    var F = DIAS_TXT.filter(function (d) { return d[1].test(t); }).map(function (d) { return d[0]; });
+    if (!F.length) return null;
+    if (F.length === 1 && F[0] !== 0 && /5x2|folga/.test(t)) F.unshift(0);   // 5x2: domingo (DSR) + o dia de folga
+    return F.length <= 2 ? F : null;
+  }
   // regra da escala: folgas (dias da semana), 12x36, trabalha em feriados
   function regra(valor) {
     var e = acharEsc(valor), b;
+    if (!e) { var ft = folgasTexto(valor); if (ft) return { folgas: ft, x1236: false, feriado: false }; }
     if (e && Array.isArray(e.folgas)) return { folgas: e.folgas, x1236: false, feriado: !!e.trabFeriado };
     if (e && e.x1236) return { folgas: [], x1236: true, feriado: true };
     b = (e && e.base) || (typeof escBase === 'function' ? escBase(valor || '55') : '55');
