@@ -29105,6 +29105,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     el('ct-txt').value = c.texto || textoPadrao(t); el('ct-obj').value = c.obj != null ? c.obj : ''; el('ct-obj').placeholder = t.desc || ''; el('ct-prog').value = c.prog || '';
     MARC = {}; (t.certPart || []).forEach(function (k) { MARC[k] = 1; });
     if (!(t.certPart || []).length) (t.parts || []).forEach(function (id) { MARC['f:' + id] = 1; });
+    if (!(t.certPart || []).length) Object.keys(t.conv || {}).forEach(function (k) { if (t.conv[k].resp === 'sim') MARC[k] = 1; });   // quem confirmou o convite
   }
   function carregarModelo() { var C = cfg(); el('ct-logo').src = C.logo || LOGO_PADRAO; el('ct-cid').value = C.cidade; el('ct-rcg').value = C.respCargo; el('ct-anm').value = C.assNome; el('ct-acg').value = C.assCargo; }
   function dadosTela() {
@@ -29340,6 +29341,228 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   var _rdMt = window.rdMt, _rdMtLista = window.rdMtLista;
   if (_rdMt) window.rdMt = function (kind) { var r = _rdMt.apply(this, arguments); if (kind === 'treinamentos') { try { botao(); } catch (e) {} setTimeout(function () { try { botao(); } catch (e) {} }, 300); } return r; };
   if (_rdMtLista) window.rdMtLista = function (kind) { var r = _rdMtLista.apply(this, arguments); if (kind === 'treinamentos') try { botao(); } catch (e) {} return r; };
+})();
+</script>
+<script>
+/* ═══════ CONVITE DE TREINAMENTO — WhatsApp + confirmação de participação + lista de presença ═══════
+   • Convites ficam no próprio treinamento: t.conv = { pk: { tok, em, env, resp:'sim'|'nao'|'', respEm, mot, manual } }.
+   • Com o Apps Script configurado (o mesmo da assinatura digital / holerites), cada pessoa recebe um link
+     individual (…/exec?tc=CÓDIGO) e confirma sozinha; o sistema lê as respostas. Sem ele, o RH marca à mão.
+   • A lista de presença sai com quem confirmou (e, se quiser, quem ainda não respondeu). Nada é apagado. */
+(function () {
+  var KT = 'treinamentos';
+  function el(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function nrm(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim(); }
+  function dig(s) { return String(s || '').replace(/\D/g, ''); }
+  function fdt(s) { var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; }
+  function fdh(s) { if (!s) return ''; var d = new Date(s); return isNaN(d) ? '' : d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }
+  function url() { var u = (DB.go('assdig-cfg') || {}).url || ''; return u ? u.replace(/\?.*$/, '') : ''; }
+  function online() { return !!(url() && window.rhAdCall); }
+  function tok() { var a = new Uint8Array(16); (window.crypto || window.msCrypto).getRandomValues(a); return Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
+  function pessoas(comDesl) {
+    var L = [];
+    DB.g('funcionarios').forEach(function (f) { if (f._ext || (!comDesl && f.st === 'Desligado')) return; L.push({ k: 'f:' + f.id, n: f.n || '', g: 'CLT', car: f.car || f.cargo || '', dep: window.rhDeptoDe ? rhDeptoDe(f) : '', tel: dig(f.tel || f.cel), cpf: f.cpf || '' }); });
+    DB.g('colab-ext').forEach(function (c) { if (!comDesl && (c.st || 'Ativo') !== 'Ativo') return; L.push({ k: 'x:' + c.id, n: c.n || '', g: c.tipo === 'agencia' ? 'Agência' : 'Sem registro', car: c.car || '', dep: window.rhDeptoDe ? rhDeptoDe(c) : '', tel: dig(c.tel || c.cel), cpf: c.cpf || '' }); });
+    return L.sort(function (a, b) { return a.n.localeCompare(b.n, 'pt-BR'); });
+  }
+  function nomeCurto(n) { var p = String(n || '').trim().split(/\s+/)[0] || ''; return p.charAt(0).toUpperCase() + p.slice(1).toLowerCase(); }
+  var TID = '', MARC = {};
+  function T() { return DB.g(KT).find(function (x) { return x.id === TID; }) || null; }
+  async function salvarConv(conv) {
+    var L = DB.g(KT), i = L.findIndex(function (x) { return x.id === TID; }); if (i === -1) return;
+    L[i] = Object.assign({}, L[i], { conv: conv });
+    if (typeof _mtSalvarLista === 'function') await _mtSalvarLista('treinamentos', L); else DB.s(KT, L);
+  }
+  function mensagem(t, p, c) {
+    var q = [];
+    q.push('Olá, ' + nomeCurto(p.n) + '! 👋');
+    q.push('Você está convidado(a) para o treinamento *' + (t.titulo || '') + '*.');
+    var info = [];
+    if (t.data) info.push('📅 ' + fdt(t.data) + (t.hora ? ' às ' + t.hora : ''));
+    if (t.local) info.push('📍 ' + t.local);
+    if (t.inst) info.push('👤 ' + t.inst);
+    if (t.ch) info.push('⏱ ' + t.ch + 'h');
+    if (info.length) q.push(info.join('\n'));
+    if (c && c.tok && url()) q.push('Confirme sua participação neste link:\n' + url() + '?tc=' + c.tok);
+    else q.push('Por favor, responda *SIM* para confirmar sua participação ou *NÃO* se não puder participar.');
+    q.push('RH · BIN Embalagens');
+    return q.join('\n\n');
+  }
+  function injetar() {
+    if (el('modal-conv')) return;
+    document.body.insertAdjacentHTML('beforeend',
+      '<div class="modal-bg" id="modal-conv"><div class="modal" style="max-width:1080px;">' +
+      '<div class="modal-header"><span class="modal-title" id="cv-tit">📨 Convite do treinamento</span><button class="modal-close" onclick="closeModal(\'modal-conv\')">×</button></div>' +
+      '<div id="cv-info" style="font-size:12.5px;background:var(--gray-50);border-radius:var(--radius-sm);padding:8px 12px;margin-bottom:8px;"></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;align-items:center;"><input id="cv-q" type="search" placeholder="🔍 Buscar colaborador" oninput="rhConvLista()" style="flex:1;min-width:160px;">' +
+        '<select id="cv-g" onchange="rhConvLista()"><option value="">Todos os vínculos</option><option>CLT</option><option>Agência</option><option>Sem registro</option></select>' +
+        '<select id="cv-d" onchange="rhConvLista()"></select>' +
+        '<select id="cv-f" onchange="rhConvLista()"><option value="">Todos</option><option value="conv">Só convidados</option><option value="sim">✅ Confirmados</option><option value="nao">❌ Não vão</option><option value="pend">⏳ Sem resposta</option></select>' +
+        '<button type="button" class="btn btn-outline btn-sm" onclick="rhConvTodos(true)">☑ Marcar da lista</button><button type="button" class="btn btn-outline btn-sm" onclick="rhConvTodos(false)">☐ Desmarcar</button></div>' +
+      '<div style="max-height:44vh;overflow:auto;border:1.5px solid var(--gray-200);border-radius:var(--radius-sm);"><table id="cv-tab" style="font-size:12.5px;"></table></div>' +
+      '<div id="cv-n" style="margin-top:6px;font-size:13px;"></div>' +
+      '<div class="modal-footer" style="flex-wrap:wrap;gap:8px;">' +
+        '<button class="btn btn-outline" style="margin-right:auto;" onclick="rhConvAtualizar()">🔄 Atualizar respostas</button>' +
+        '<button class="btn btn-outline" onclick="rhConvLista2()">📋 Lista de presença</button>' +
+        '<button class="btn btn-primary" onclick="rhConvConvidar()">📨 Convidar marcados</button></div>' +
+      '</div></div>');
+  }
+  window.rhConvAbrir = async function (tid) {
+    injetar(); TID = tid; var t = T(); if (!t) return;
+    el('cv-tit').textContent = '📨 Convite · ' + t.titulo;
+    MARC = {};
+    var deps = {}; pessoas(false).forEach(function (p) { if (p.dep) deps[p.dep] = 1; });
+    el('cv-d').innerHTML = '<option value="">Todos os departamentos</option>' + Object.keys(deps).sort().map(function (d) { return '<option>' + esc(d) + '</option>'; }).join('');
+    el('cv-q').value = ''; el('cv-f').value = Object.keys(t.conv || {}).length ? 'conv' : '';
+    info(); rhConvLista(); el('modal-conv').classList.add('open');
+    if (online() && Object.keys(t.conv || {}).length) rhConvAtualizar(true);
+  };
+  function info() {
+    var t = T() || {};
+    el('cv-info').innerHTML = '<b>' + esc(t.titulo) + '</b>' + (t.data ? ' · 📅 ' + fdt(t.data) : ' · <span style="color:#c0392b;">sem data — preencha em ✏️ antes de convidar</span>') + (t.hora ? ' às ' + esc(t.hora) : '') + (t.local ? ' · 📍 ' + esc(t.local) : '') + (t.inst ? ' · 👤 ' + esc(t.inst) : '') +
+      '<div style="margin-top:4px;color:var(--gray-600);">' + (online() ? '✅ Cada pessoa recebe pelo WhatsApp um <b>link individual</b> para confirmar ou avisar que não poderá ir. Use <b>🔄 Atualizar respostas</b> para ver quem respondeu.' :
+        'ℹ️ O Apps Script (assinatura digital) não está configurado neste computador: a mensagem pede para responder <b>SIM</b> ou <b>NÃO</b> no WhatsApp e você marca a resposta aqui (✅ / ❌).') + '</div>';
+  }
+  function stTxt(c) {
+    if (!c) return '<span style="color:var(--gray-400);">—</span>';
+    if (c.resp === 'sim') return '<span style="color:#2e7d32;font-weight:700;">✅ Confirmou</span><div style="font-size:10.5px;color:var(--gray-400);">' + fdh(c.respEm) + (c.manual ? ' · marcado pelo RH' : '') + '</div>';
+    if (c.resp === 'nao') return '<span style="color:#c62828;font-weight:700;">❌ Não vai</span><div style="font-size:10.5px;color:var(--gray-400);">' + esc(c.mot || '') + (c.mot ? ' · ' : '') + fdh(c.respEm) + '</div>';
+    return '<span style="color:#b26a00;font-weight:600;">⏳ ' + (c.env ? 'Aguardando resposta' : 'Convite criado — enviar') + '</span><div style="font-size:10.5px;color:var(--gray-400);">' + (c.env ? 'enviado ' + fdh(c.env) : '') + '</div>';
+  }
+  window.rhConvLista = function () {
+    var t = T() || {}, C = t.conv || {}, q = nrm(el('cv-q').value), g = el('cv-g').value, d = el('cv-d').value, f = el('cv-f').value;
+    var L = pessoas(true).filter(function (p) {
+      var c = C[p.k];
+      if (!c && !MARC[p.k] && p.desl) return false;
+      if (f === 'conv' && !c) return false; if (f === 'sim' && !(c && c.resp === 'sim')) return false; if (f === 'nao' && !(c && c.resp === 'nao')) return false; if (f === 'pend' && !(c && !c.resp)) return false;
+      return (!g || p.g === g) && (!d || p.dep === d) && (!q || nrm(p.n).indexOf(q) !== -1);
+    });
+    var ativos = {}; pessoas(false).forEach(function (p) { ativos[p.k] = 1; }); L = L.filter(function (p) { return ativos[p.k] || C[p.k]; });
+    el('cv-tab').innerHTML = '<thead><tr><th style="width:30px;"></th><th>Colaborador</th><th>Departamento</th><th>WhatsApp</th><th>Situação</th><th style="width:210px;"></th></tr></thead><tbody>' +
+      (L.length ? L.map(function (p) {
+        var c = C[p.k], k = esc(p.k);
+        return '<tr><td><input type="checkbox" style="width:auto;" class="cv-ck" data-k="' + k + '"' + (MARC[p.k] ? ' checked' : '') + ' onchange="rhConvMarca(this)"></td>' +
+          '<td><strong>' + esc(p.n) + '</strong><div style="font-size:11px;color:var(--gray-400);">' + esc([p.car, p.g].filter(Boolean).join(' · ')) + '</div></td><td>' + esc(p.dep) + '</td>' +
+          '<td>' + (p.tel.length >= 10 ? esc(p.tel) : '<span style="color:#c0392b;font-size:11.5px;">sem celular no cadastro</span>') + '</td><td>' + stTxt(c) + '</td>' +
+          '<td style="white-space:nowrap;">' + (c ? '<button class="btn btn-outline btn-sm" title="Abrir o WhatsApp com a mensagem" onclick="rhConvWhats(\'' + k + '\')">💬</button> ' +
+            '<button class="btn btn-outline btn-sm" title="Copiar a mensagem" onclick="rhConvCopiar(\'' + k + '\')">📋</button> ' +
+            '<button class="btn btn-outline btn-sm" title="Marcar que confirmou" onclick="rhConvResp(\'' + k + '\',\'sim\')">✅</button> ' +
+            '<button class="btn btn-outline btn-sm" title="Marcar que não vai" onclick="rhConvResp(\'' + k + '\',\'nao\')">❌</button> ' +
+            '<button class="btn-icon danger" title="Cancelar convite" onclick="rhConvTirar(\'' + k + '\')">✕</button>' : '') + '</td></tr>';
+      }).join('') : '<tr><td colspan="6" style="padding:16px;text-align:center;color:var(--gray-400);">Ninguém nesta lista.</td></tr>') + '</tbody>';
+    var V = Object.keys(C).map(function (k) { return C[k]; });
+    el('cv-n').innerHTML = '<strong>' + Object.keys(MARC).length + '</strong> marcado(s) · Convidados: <strong>' + V.length + '</strong> · ✅ <strong>' + V.filter(function (c) { return c.resp === 'sim'; }).length + '</strong> confirmaram · ❌ ' +
+      V.filter(function (c) { return c.resp === 'nao'; }).length + ' não vão · ⏳ ' + V.filter(function (c) { return !c.resp; }).length + ' sem resposta';
+  };
+  window.rhConvMarca = function (c) { if (c.checked) MARC[c.dataset.k] = 1; else delete MARC[c.dataset.k]; rhConvLista(); };
+  window.rhConvTodos = function (v) { document.querySelectorAll('#cv-tab .cv-ck').forEach(function (c) { if (v) MARC[c.dataset.k] = 1; else delete MARC[c.dataset.k]; }); rhConvLista(); };
+  window.rhConvConvidar = async function () {
+    var t = T(); if (!t) return; var ks = Object.keys(MARC); if (!ks.length) { alert('Marque quem será convidado.'); return; }
+    if (!t.data && !confirm('Este treinamento está sem data. Convidar mesmo assim?')) return;
+    var C = Object.assign({}, t.conv || {}), P = {}, novos = [];
+    pessoas(true).forEach(function (p) { P[p.k] = p; });
+    ks.forEach(function (k) { if (!C[k]) { C[k] = { tok: tok(), em: new Date().toISOString(), env: '', resp: '', respEm: '' }; novos.push(k); } });
+    if (online()) {
+      try {
+        await rhAdCall({ acao: 'treinConvite', itens: ks.map(function (k) { return { token: C[k].tok, tid: t.id, titulo: t.titulo, data: t.data || '', hora: t.hora || '', local: t.local || '', inst: t.inst || '', nome: P[k] ? P[k].n : '' }; }) });
+      } catch (e) { alert('Não foi possível registrar os links no Apps Script (' + e.message + ').\nOs convites foram criados; a mensagem vai pedir resposta SIM/NÃO pelo WhatsApp.\n\nSe o Apps Script foi atualizado agora, publique uma nova versão da implantação.'); ks.forEach(function (k) { C[k].semLink = true; }); }
+    } else ks.forEach(function (k) { C[k].semLink = true; });
+    await salvarConv(C); MARC = {}; el('cv-f').value = 'conv'; rhConvLista();
+    toast(novos.length + ' convite(s) criado(s). Agora clique em 💬 em cada pessoa para enviar pelo WhatsApp.');
+  };
+  function conv(k) { var t = T(); return t && t.conv ? t.conv[k] : null; }
+  function pessoa(k) { return pessoas(true).find(function (p) { return p.k === k; }); }
+  function msg(k) { var t = T(), c = conv(k); return mensagem(t, pessoa(k) || { n: '' }, c && !c.semLink ? c : null); }
+  async function marcaEnvio(k) { var t = T(), C = Object.assign({}, t.conv || {}); if (C[k] && !C[k].env) { C[k] = Object.assign({}, C[k], { env: new Date().toISOString() }); await salvarConv(C); rhConvLista(); } }
+  window.rhConvWhats = function (k) {
+    var p = pessoa(k) || {}, tel = p.tel || '';
+    if (tel && tel.length <= 11) tel = '55' + tel;
+    window.open('https://wa.me/' + (tel.length >= 12 ? tel : '') + '?text=' + encodeURIComponent(msg(k)), '_blank');
+    marcaEnvio(k);
+  };
+  window.rhConvCopiar = function (k) {
+    var m = msg(k);
+    (navigator.clipboard ? navigator.clipboard.writeText(m) : Promise.reject()).then(function () { toast('Mensagem copiada 📋'); }, function () { prompt('Copie a mensagem:', m); });
+    marcaEnvio(k);
+  };
+  window.rhConvResp = async function (k, r) {
+    var t = T(), C = Object.assign({}, t.conv || {}); if (!C[k]) return;
+    var mot = ''; if (r === 'nao') { mot = prompt('Motivo (opcional):', C[k].mot || ''); if (mot === null) return; }
+    C[k] = Object.assign({}, C[k], { resp: r, respEm: new Date().toISOString(), mot: mot || '', manual: true });
+    await salvarConv(C); rhConvLista();
+  };
+  window.rhConvTirar = async function (k) {
+    var t = T(), C = Object.assign({}, t.conv || {}); if (!C[k]) return;
+    if (!confirm('Cancelar o convite de ' + ((pessoa(k) || {}).n || 'esta pessoa') + '?')) return;
+    delete C[k]; await salvarConv(C); rhConvLista();
+  };
+  window.rhConvAtualizar = async function (silencioso) {
+    var t = T(); if (!t) return;
+    if (!online()) { if (!silencioso) alert('O Apps Script não está configurado neste computador. Marque as respostas com ✅ / ❌.'); return; }
+    var C = Object.assign({}, t.conv || {}), toks = {}; Object.keys(C).forEach(function (k) { if (C[k].tok && !C[k].semLink) toks[C[k].tok] = k; });
+    var T0 = Object.keys(toks); if (!T0.length) { if (!silencioso) toast('Nenhum convite com link para consultar.'); return; }
+    try {
+      var j = await rhAdCall({ acao: 'treinStatus', tokens: T0 }), S = j.status || {}, mud = 0;
+      T0.forEach(function (tk) {
+        var s = S[tk], k = toks[tk]; if (!s || s.apagado || !s.resp) return;
+        if (C[k].resp !== s.resp || C[k].respEm !== s.em) { C[k] = Object.assign({}, C[k], { resp: s.resp, respEm: s.em, mot: s.mot || '', manual: false }); mud++; }
+      });
+      if (mud) await salvarConv(C);
+      rhConvLista(); if (!silencioso || mud) toast(mud ? mud + ' resposta(s) nova(s) ✅' : 'Nenhuma resposta nova.');
+    } catch (e) { if (!silencioso) alert('Não foi possível consultar as respostas: ' + e.message); }
+  };
+  // ── lista de presença com quem confirmou ──
+  window.rhConvLista2 = function () {
+    var t = T(); if (!t) return; var C = t.conv || {}, P = {}; pessoas(true).forEach(function (p) { P[p.k] = p; });
+    var sim = Object.keys(C).filter(function (k) { return C[k].resp === 'sim' && P[k]; }), pend = Object.keys(C).filter(function (k) { return !C[k].resp && P[k]; });
+    if (!sim.length && !pend.length) { alert('Ninguém convidado ainda.'); return; }
+    var inclPend = pend.length ? confirm(sim.length + ' confirmado(s) e ' + pend.length + ' sem resposta.\n\nOK = incluir também quem ainda não respondeu\nCancelar = só quem confirmou') : false;
+    var ks = sim.concat(inclPend ? pend : []).sort(function (a, b) { return P[a].n.localeCompare(P[b].n, 'pt-BR'); });
+    if (!ks.length) { alert('Ninguém confirmou ainda.'); return; }
+    var linhas = '', n = Math.max(ks.length + 3, 15);
+    for (var i = 0; i < n; i++) {
+      var k = ks[i], p = k ? P[k] : null, c = k ? C[k] : null;
+      linhas += '<tr style="height:34px;background:' + (i % 2 ? '#fff' : '#f9f9f9') + ';"><td class="c">' + (i + 1) + '</td><td><b>' + (p ? esc(p.n) : '') + '</b>' + (p && (p.car || p.dep) ? '<div class="s">' + esc([p.car, p.dep].filter(Boolean).join(' · ')) + '</div>' : '') + '</td>' +
+        '<td>' + (p ? esc(p.cpf) : '') + '</td><td class="c">' + (c ? (c.resp === 'sim' ? '✅ ' + fdt(c.respEm) : '⏳') : '') + '</td><td></td></tr>';
+    }
+    var emps = DB.g('empresas'), emp = emps.length ? (emps[0].razao || emps[0].nome || 'BIN EMBALAGENS') : 'BIN EMBALAGENS';
+    var logo = typeof LOGO_EMP_B64 !== 'undefined' && LOGO_EMP_B64 ? '<img src="' + LOGO_EMP_B64 + '" style="max-height:55px;max-width:180px;object-fit:contain;">' : '<div style="font-size:14pt;font-weight:700;color:#7a1215;">BIN EMBALAGENS</div>';
+    var doc = '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Lista de Presença - ' + esc(t.titulo) + '</title><style>' +
+      '*{box-sizing:border-box;margin:0;padding:0}body{font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#222;padding:24px 28px}' +
+      '.hdr{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;padding-bottom:12px;border-bottom:3px solid #7a1215}' +
+      '.ig{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px 20px;margin-bottom:14px;background:#f4faf7;padding:12px 16px;border-radius:6px;border:1px solid #c3e6d4}' +
+      '.il{font-size:8.5pt;color:#555;text-transform:uppercase;letter-spacing:.4px}.iv{font-size:10.5pt;font-weight:700;color:#7a1215;margin-top:1px}' +
+      'table{width:100%;border-collapse:collapse}th{background:#7a1215;color:#fff;padding:8px;font-size:9.5pt;border:1px solid #7a1215;text-align:left}td{padding:5px 8px;border:1px solid #ddd;font-size:10pt}.c{text-align:center}.s{font-size:8pt;color:#777}' +
+      '.ft{margin-top:34px;display:flex;justify-content:space-between;gap:40px}.sg{flex:1;border-top:1.5px solid #333;padding-top:6px;text-align:center;font-size:10pt}' +
+      '@page{margin:1.2cm;size:A4}</style></head><body>' +
+      '<div class="hdr"><div><div style="font-size:17pt;font-weight:700;color:#7a1215;">LISTA DE PRESENÇA</div><div style="font-size:12pt;color:#555;">' + esc(t.titulo) + '</div></div><div style="text-align:right;">' + logo + '<div style="font-size:8.5pt;color:#777;margin-top:4px;">' + esc(emp) + '</div></div></div>' +
+      '<div class="ig"><div><div class="il">Data</div><div class="iv">' + (t.data ? fdt(t.data) : '___/___/______') + '</div></div><div><div class="il">Horário</div><div class="iv">' + esc(t.hora || '___:___') + '</div></div>' +
+        '<div><div class="il">Carga horária</div><div class="iv">' + (t.ch ? esc(t.ch) + ' hora(s)' : '—') + '</div></div><div><div class="il">Local / plataforma</div><div class="iv">' + esc(t.local || '—') + '</div></div>' +
+        '<div><div class="il">Instrutor(a)</div><div class="iv">' + esc(t.inst || '—') + '</div></div><div><div class="il">Confirmados</div><div class="iv">' + sim.length + (inclPend && pend.length ? ' (+' + pend.length + ' sem resposta)' : '') + '</div></div></div>' +
+      '<table><thead><tr><th style="width:5%;" class="c">#</th><th style="width:40%;">Nome</th><th style="width:16%;">CPF</th><th style="width:13%;" class="c">Confirmação</th><th style="width:26%;">Assinatura</th></tr></thead><tbody>' + linhas + '</tbody></table>' +
+      '<div class="ft"><div class="sg"><div style="height:36px;"></div><b>' + esc(t.inst || 'Instrutor(a)') + '</b><div class="s">Instrutor(a) / Responsável</div></div><div class="sg"><div style="height:36px;"></div><b>RH · BIN Embalagens</b><div class="s">Recursos Humanos</div></div></div>' +
+      '<div style="margin-top:16px;text-align:center;font-size:8pt;color:#aaa;">✅ = confirmou pelo convite · Sistema de RH · ' + new Date().toLocaleDateString('pt-BR') + '</div></body></html>';
+    if (window.rhCertImpr) rhCertImpr(doc); else { var w = window.open('', '_blank'); if (w) { w.document.write(doc); w.document.close(); setTimeout(function () { w.print(); }, 700); } }
+  };
+  // ── botão 📨 Convidar nos cartões dos treinamentos ──
+  function botoes() {
+    var root = el('mt-root-treinamentos'); if (!root) return;
+    root.querySelectorAll('.mt-card').forEach(function (c) {
+      if (c.querySelector('.cv-btn')) return;
+      var ed = c.querySelector('button[onclick^="mtEditar(\'treinamentos\'"]'); if (!ed) return;
+      var m = ed.getAttribute('onclick').match(/mtEditar\('treinamentos','([^']+)'\)/); if (!m) return;
+      var t = DB.g(KT).find(function (x) { return x.id === m[1]; }); if (!t) return;
+      var V = Object.keys(t.conv || {}).map(function (k) { return t.conv[k]; }), s = V.filter(function (x) { return x.resp === 'sim'; }).length;
+      var alvo = c.querySelector('.ct-btn-c') || ed;
+      alvo.insertAdjacentHTML('beforebegin', '<button class="btn btn-outline btn-sm cv-btn" title="Convidar pelo WhatsApp, ver confirmações e gerar a lista de presença" onclick="rhConvAbrir(\'' + m[1] + '\')">📨 Convite' + (V.length ? ' (' + s + '/' + V.length + ' ✅)' : '') + '</button>');
+    });
+  }
+  var _rdMt = window.rdMt, _rdMtLista = window.rdMtLista;
+  if (_rdMt) window.rdMt = function (kind) { var r = _rdMt.apply(this, arguments); if (kind === 'treinamentos') { try { botoes(); } catch (e) {} setTimeout(function () { try { botoes(); } catch (e) {} }, 400); } return r; };
+  if (_rdMtLista) window.rdMtLista = function (kind) { var r = _rdMtLista.apply(this, arguments); if (kind === 'treinamentos') try { botoes(); } catch (e) {} return r; };
+  var _fecha = window.closeModal;
+  if (_fecha) window.closeModal = function (id) { var r = _fecha.apply(this, arguments); if (id === 'modal-conv' && el('mt-root-treinamentos') && typeof rdMtLista === 'function') try { rdMtLista('treinamentos'); } catch (e) {} return r; };
 })();
 </script>
 </body>
