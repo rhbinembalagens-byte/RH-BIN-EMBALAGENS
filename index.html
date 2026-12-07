@@ -29050,7 +29050,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,600&family=Montserrat:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap">' +
       '<style>' + CSS + '</style></head><body>' + pg + '</body></html>';
   }
-  window.rhCertDocumento = documento;
+  window.rhCertDocumento = documento; window.rhCertNome = nomeCert; window.rhCertImpr = abrirImpressao; window.rhCertPeriodo = periodo;
   function abrirImpressao(html) {
     var w = window.open('', '_blank'); if (!w) { alert('O navegador bloqueou a janela de impressão. Libere os pop-ups do sistema e tente de novo.'); return; }
     w.document.write(html); w.document.close();
@@ -29168,7 +29168,8 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     var P = pessoas(true), sel = P.filter(function (p) { return MARC[p.k]; });
     if (!sel.length) { alert('Marque pelo menos um colaborador.'); return; }
     if (modo() === 'fv' && !progGrupos(t.cert.prog).length && !confirm('Este treinamento não tem conteúdo programático preenchido. O verso sai com a descrição do treinamento. Continuar?')) return;
-    await salvarTrein(TID, { cert: t.cert, certPart: sel.map(function (p) { return p.k; }) });
+    var cem = Object.assign({}, (T() || {}).certEm || {}), hoje = new Date().toISOString().slice(0, 10); sel.forEach(function (p) { if (!cem[p.k]) cem[p.k] = hoje; });
+    await salvarTrein(TID, { cert: t.cert, certPart: sel.map(function (p) { return p.k; }), certEm: cem });
     abrirImpressao(documento(t, sel.map(function (p) { return nomeCert(p.n); }), modo()));
     if (typeof rdMt === 'function' && el('mt-root-treinamentos')) try { rdMt('treinamentos'); } catch (e) {}
   };
@@ -29201,6 +29202,144 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     return r;
   };
   if (_rdMtLista) window.rdMtLista = function (kind) { var r = _rdMtLista.apply(this, arguments); if (kind === 'treinamentos') try { botoes(); } catch (e) {} return r; };
+})();
+</script>
+<script>
+/* ═══════ EVOLUÇÃO DOS COLABORADORES — certificados recebidos, horas de treinamento e anotações de evolução ═══════
+   • Certificados = colaboradores selecionados em 🏅 Certificados (treinamento.certPart / certEm).
+   • Anotações de evolução em 'trein-evol' (sincronizado): [{id:'pk|tid', pk, tid, nivel, nota, em}]. Nada é apagado. */
+(function () {
+  var KE = 'trein-evol', KT = 'treinamentos';
+  if (window.RT && RT.LIST && RT.LIST.indexOf(KE) === -1) { RT.LIST.push(KE); if (RT.ALL && RT.ALL.indexOf(KE) === -1) RT.ALL.push(KE); }
+  var NIVEIS = ['', 'Iniciando', 'Em desenvolvimento', 'Aplicando na prática', 'Referência para a equipe'];
+  var NCOR = ['#999', '#e65100', '#b26a00', '#2e7d32', '#1565c0'];
+  function el(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function nrm(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim(); }
+  function fdt(s) { var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; }
+  function horas(t) { var h = parseFloat(String(t.ch || '').replace(',', '.')); return h > 0 ? h : 0; }
+  function hTxt(h) { return (Math.round(h * 10) / 10).toString().replace('.', ',') + 'h'; }
+  function pessoas() {
+    var L = {};
+    DB.g('funcionarios').forEach(function (f) { if (f._ext) return; L['f:' + f.id] = { k: 'f:' + f.id, n: f.n || '', g: 'CLT', car: f.car || f.cargo || '', dep: window.rhDeptoDe ? rhDeptoDe(f) : '', desl: f.st === 'Desligado' }; });
+    DB.g('colab-ext').forEach(function (c) { L['x:' + c.id] = { k: 'x:' + c.id, n: c.n || '', g: c.tipo === 'agencia' ? 'Agência' : 'Sem registro', car: c.car || '', dep: window.rhDeptoDe ? rhDeptoDe(c) : '', desl: (c.st || 'Ativo') !== 'Ativo' }; });
+    return L;
+  }
+  function dataCert(t, pk) { var c = t.cert || {}; return c.emissao || c.fim || t.data || (t.certEm || {})[pk] || ''; }
+  // certificados por pessoa
+  function mapa() {
+    var P = pessoas(), M = {};
+    DB.g(KT).forEach(function (t) {
+      (t.certPart || []).forEach(function (pk) {
+        var p = P[pk]; if (!p) return;
+        var r = M[pk] = M[pk] || Object.assign({ certs: [], h: 0 }, p);
+        r.certs.push({ t: t, d: dataCert(t, pk) }); r.h += horas(t);
+      });
+    });
+    Object.keys(M).forEach(function (k) { M[k].certs.sort(function (a, b) { return (a.d || '').localeCompare(b.d || ''); }); M[k].ult = M[k].certs.length ? M[k].certs[M[k].certs.length - 1].d : ''; });
+    return M;
+  }
+  function evol(pk, tid) { return DB.g(KE).find(function (x) { return x.id === pk + '|' + tid; }) || {}; }
+  function salvarEvol(pk, tid, campos) {
+    var L = DB.g(KE), id = pk + '|' + tid, i = L.findIndex(function (x) { return x.id === id; });
+    var r = Object.assign({ id: id, pk: pk, tid: tid }, i >= 0 ? L[i] : {}, campos, { em: new Date().toISOString() });
+    if (i >= 0) L[i] = r; else L.push(r);
+    DB.s(KE, L);
+  }
+
+  function injetar() {
+    if (el('modal-evol')) return;
+    document.body.insertAdjacentHTML('beforeend',
+      '<div class="modal-bg" id="modal-evol"><div class="modal" style="max-width:1100px;">' +
+      '<div class="modal-header"><span class="modal-title">📈 Evolução dos colaboradores nos treinamentos</span><button class="modal-close" onclick="closeModal(\'modal-evol\')">×</button></div>' +
+      '<div style="font-size:12.5px;color:var(--gray-600);margin-bottom:8px;">Mostra quem recebeu certificado (seleção feita em 🏅 Certificados), as horas acumuladas e a evolução anotada em cada treinamento.</div>' +
+      '<div style="display:grid;grid-template-columns:minmax(300px,380px) 1fr;gap:12px;">' +
+        '<div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;"><input id="ev-q" type="search" placeholder="🔍 Buscar" oninput="rhEvolLista()" style="flex:1;min-width:120px;">' +
+          '<select id="ev-dp" onchange="rhEvolLista()"></select></div>' +
+          '<div id="ev-res" style="font-size:12px;color:var(--gray-600);margin-bottom:6px;"></div>' +
+          '<div id="ev-lista" style="max-height:60vh;overflow:auto;border:1.5px solid var(--gray-200);border-radius:var(--radius-sm);"></div></div>' +
+        '<div id="ev-det" style="max-height:66vh;overflow:auto;"></div>' +
+      '</div></div></div>');
+  }
+  var SEL = '';
+  window.rhEvolAbrir = function (pk) {
+    injetar();
+    var M = mapa(), deps = {}; Object.keys(M).forEach(function (k) { if (M[k].dep) deps[M[k].dep] = 1; });
+    el('ev-dp').innerHTML = '<option value="">Todos os departamentos</option>' + Object.keys(deps).sort().map(function (d) { return '<option>' + esc(d) + '</option>'; }).join('');
+    SEL = pk || SEL; rhEvolLista();
+    el('modal-evol').classList.add('open');
+  };
+  window.rhEvolLista = function () {
+    var M = mapa(), q = nrm(el('ev-q').value), d = el('ev-dp').value;
+    var L = Object.keys(M).map(function (k) { return M[k]; }).filter(function (p) { return (!q || nrm(p.n).indexOf(q) !== -1) && (!d || p.dep === d); })
+      .sort(function (a, b) { return b.h - a.h || b.certs.length - a.certs.length || a.n.localeCompare(b.n, 'pt-BR'); });
+    var tot = L.reduce(function (s, p) { return s + p.h; }, 0);
+    el('ev-res').innerHTML = '<strong>' + L.length + '</strong> colaborador(es) com certificado · <strong>' + hTxt(tot) + '</strong> de treinamento no total';
+    if (!L.length) { el('ev-lista').innerHTML = '<div style="padding:18px;text-align:center;color:var(--gray-400);font-size:13px;">Ninguém com certificado ainda.<br>Selecione os colaboradores em 🏅 Certificados e imprima.</div>'; el('ev-det').innerHTML = ''; return; }
+    if (!SEL || !M[SEL]) SEL = L[0].k;
+    el('ev-lista').innerHTML = L.map(function (p) {
+      var on = p.k === SEL;
+      return '<div onclick="rhEvolVer(\'' + esc(p.k) + '\')" style="padding:8px 10px;border-bottom:1px solid var(--gray-100);cursor:pointer;' + (on ? 'background:#fff7e6;border-left:3px solid #a8822f;' : '') + '">' +
+        '<div style="display:flex;justify-content:space-between;gap:6px;"><strong style="font-size:13px;">' + esc(p.n) + '</strong><span style="font-weight:700;color:#a8822f;white-space:nowrap;">' + hTxt(p.h) + '</span></div>' +
+        '<div style="font-size:11.5px;color:var(--gray-600);">' + esc([p.car, p.dep, p.g].filter(Boolean).join(' · ')) + (p.desl ? ' · <span style="color:#c0392b;">desligado</span>' : '') + '</div>' +
+        '<div style="font-size:11.5px;margin-top:2px;">🏅 ' + p.certs.length + ' certificado(s)' + (p.ult ? ' · último ' + fdt(p.ult) : '') + '</div></div>';
+    }).join('');
+    detalhe(M[SEL]);
+  };
+  window.rhEvolVer = function (pk) { SEL = pk; rhEvolLista(); };
+  function detalhe(p) {
+    if (!p) { el('ev-det').innerHTML = ''; return; }
+    var niv = p.certs.map(function (c) { return +(evol(p.k, c.t.id).nivel || 0); }), ultN = 0; niv.forEach(function (n) { if (n) ultN = n; });
+    var card = function (v, l) { return '<div style="flex:1;min-width:110px;background:var(--gray-50);border-radius:8px;padding:8px 10px;"><div style="font-size:18px;font-weight:700;color:#4a0e10;">' + v + '</div><div style="font-size:11.5px;color:var(--gray-600);">' + l + '</div></div>'; };
+    el('ev-det').innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;"><div><div style="font-size:16px;font-weight:700;color:#4a0e10;">' + esc(p.n) + '</div><div style="font-size:12px;color:var(--gray-600);">' + esc([p.car, p.dep, p.g].filter(Boolean).join(' · ')) + '</div></div>' +
+        '<button class="btn btn-outline btn-sm" onclick="rhEvolImprimir(\'' + esc(p.k) + '\')">🖨️ Imprimir evolução</button></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;">' + card(p.certs.length, 'certificado(s)') + card(hTxt(p.h), 'horas de treinamento') + card(p.ult ? fdt(p.ult) : '—', 'último certificado') +
+        card('<span style="color:' + NCOR[ultN] + ';font-size:14px;">' + (NIVEIS[ultN] || 'Sem avaliação') + '</span>', 'evolução mais recente') + '</div>' +
+      '<div style="border-left:2px solid #e6dcc3;margin-left:8px;padding-left:14px;">' + p.certs.slice().reverse().map(function (c) {
+        var t = c.t, e = evol(p.k, t.id), per = window.rhCertPeriodo ? rhCertPeriodo(t) : fdt(t.data);
+        return '<div style="position:relative;background:#fff;border:1.5px solid var(--gray-200);border-radius:10px;padding:10px 12px;margin-bottom:10px;">' +
+          '<span style="position:absolute;left:-21px;top:14px;width:12px;height:12px;border-radius:50%;background:#a8822f;border:2px solid #fff;"></span>' +
+          '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;"><div><strong style="font-size:13.5px;">' + esc(t.titulo) + '</strong>' +
+            '<div style="font-size:11.5px;color:var(--gray-600);">' + esc(per) + (t.ch ? ' · ' + hTxt(horas(t)) : '') + (t.inst ? ' · ' + esc(t.inst) : '') + (c.d ? ' · certificado ' + fdt(c.d) : '') + '</div></div>' +
+            '<div style="display:flex;gap:4px;align-items:flex-start;"><button class="btn btn-outline btn-sm" title="Reimprimir o certificado (frente e verso)" onclick="rhEvolCert(\'' + esc(p.k) + '\',\'' + esc(t.id) + '\')">🏅 Certificado</button></div></div>' +
+          '<div style="display:grid;grid-template-columns:200px 1fr;gap:8px;margin-top:8px;">' +
+            '<div class="form-group" style="margin:0;"><label>Evolução</label><select onchange="rhEvolSalvar(\'' + esc(p.k) + '\',\'' + esc(t.id) + '\',\'nivel\',this.value)">' +
+              NIVEIS.map(function (n, i) { return '<option value="' + i + '"' + (+(e.nivel || 0) === i ? ' selected' : '') + '>' + (n || '— sem avaliação —') + '</option>'; }).join('') + '</select></div>' +
+            '<div class="form-group" style="margin:0;"><label>Observações (o que mudou no dia a dia, pontos a desenvolver)</label><textarea rows="2" onchange="rhEvolSalvar(\'' + esc(p.k) + '\',\'' + esc(t.id) + '\',\'nota\',this.value)">' + esc(e.nota || '') + '</textarea></div>' +
+          '</div>' + (e.em ? '<div style="font-size:10.5px;color:var(--gray-400);margin-top:4px;">anotado em ' + fdt(e.em) + '</div>' : '') + '</div>';
+      }).join('') + '</div>';
+  }
+  window.rhEvolSalvar = function (pk, tid, campo, v) { var o = {}; o[campo] = campo === 'nivel' ? +v : String(v || '').trim(); salvarEvol(pk, tid, o); toast('Evolução salva ✅'); rhEvolLista(); };
+  window.rhEvolCert = function (pk, tid) {
+    var t = DB.g(KT).find(function (x) { return x.id === tid; }), p = pessoas()[pk]; if (!t || !p || !window.rhCertDocumento) return;
+    var fv = !!(t.cert && t.cert.prog);
+    rhCertImpr(rhCertDocumento(t, [rhCertNome(p.n)], fv ? 'fv' : 'frente'));
+  };
+  window.rhEvolImprimir = function (pk) {
+    var p = mapa()[pk]; if (!p) return;
+    var lin = p.certs.map(function (c) {
+      var e = evol(pk, c.t.id), n = +(e.nivel || 0);
+      return '<tr><td>' + fdt(c.d) + '</td><td><b>' + esc(c.t.titulo) + '</b><div class="s">' + esc(window.rhCertPeriodo ? rhCertPeriodo(c.t) : '') + (c.t.inst ? ' · ' + esc(c.t.inst) : '') + '</div></td><td class="c">' + (c.t.ch ? hTxt(horas(c.t)) : '') + '</td><td style="color:' + NCOR[n] + ';font-weight:600;">' + esc(NIVEIS[n] || '—') + '</td><td>' + esc(e.nota || '') + '</td></tr>';
+    }).join('');
+    var html = '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Evolução – ' + esc(p.n) + '</title><style>@page{size:A4 portrait;margin:14mm}body{font-family:Arial,Helvetica,sans-serif;font-size:10.5pt;color:#222}' +
+      'h1{font-size:16pt;color:#a8822f;margin:0}h2{font-size:12pt;margin:4px 0 2px}.m{color:#666;font-size:9.5pt}.k{display:flex;gap:10px;margin:12px 0}.k div{flex:1;border:1px solid #e6dcc3;border-radius:6px;padding:8px}.k b{display:block;font-size:14pt;color:#4a0e10}' +
+      'table{width:100%;border-collapse:collapse}th{background:#f6f0e2;text-align:left;font-size:9pt;padding:6px;border-bottom:1.5px solid #a8822f}td{padding:6px;border-bottom:1px solid #eee;vertical-align:top;font-size:9.5pt}.c{text-align:center}.s{font-size:8.5pt;color:#777}' +
+      '.ass{margin-top:40px;display:flex;justify-content:space-between}.ass div{width:45%;border-top:1px solid #333;text-align:center;padding-top:4px;font-size:9pt}</style></head><body>' +
+      '<h1>Evolução em Treinamentos</h1><h2>' + esc(p.n) + '</h2><div class="m">' + esc([p.car, p.dep, p.g].filter(Boolean).join(' · ')) + ' · emitido em ' + fdt(new Date().toISOString()) + '</div>' +
+      '<div class="k"><div><b>' + p.certs.length + '</b>certificado(s)</div><div><b>' + hTxt(p.h) + '</b>horas de treinamento</div><div><b>' + (p.ult ? fdt(p.ult) : '—') + '</b>último certificado</div></div>' +
+      '<table><tr><th style="width:70px;">Data</th><th>Treinamento</th><th style="width:50px;" class="c">Horas</th><th style="width:120px;">Evolução</th><th>Observações</th></tr>' + lin + '</table>' +
+      '<div class="ass"><div>' + esc(p.n) + '</div><div>Recursos Humanos</div></div></body></html>';
+    if (window.rhCertImpr) rhCertImpr(html); else if (typeof _abrirDocSimples === 'function') _abrirDocSimples(html, 'Evolucao');
+  };
+  // botão no topo do menu Treinamentos (ao lado de 🏅 Certificados)
+  function botao() {
+    var root = el('mt-root-treinamentos'); if (!root) return;
+    var b = root.querySelector('.card-header button.btn-primary'); if (b && !root.querySelector('.ev-btn')) b.insertAdjacentHTML('beforebegin', '<button class="btn btn-outline ev-btn" style="margin-right:6px;" onclick="rhEvolAbrir()">📈 Evolução</button>');
+  }
+  var _rdMt = window.rdMt, _rdMtLista = window.rdMtLista;
+  if (_rdMt) window.rdMt = function (kind) { var r = _rdMt.apply(this, arguments); if (kind === 'treinamentos') { try { botao(); } catch (e) {} setTimeout(function () { try { botao(); } catch (e) {} }, 300); } return r; };
+  if (_rdMtLista) window.rdMtLista = function (kind) { var r = _rdMtLista.apply(this, arguments); if (kind === 'treinamentos') try { botao(); } catch (e) {} return r; };
 })();
 </script>
 </body>
