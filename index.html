@@ -28817,6 +28817,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     var s = new Set(); doAno(ano).forEach(function (f) { if (f.on && (f.a === 'todos' || nrm(f.a) === cidade)) s.add(f.d); }); return s;
   };
   window.rhCidadePessoa = cidadePessoa;
+  window.rhFeriadosLista = function (ano, cidade) { cidade = nrm(cidade || 'SÃO PAULO'); return doAno(ano).filter(function (f) { return f.on && (f.a === 'todos' || nrm(f.a) === cidade); }).map(function (f) { return { d: f.d, n: f.n }; }); };
   // o sistema inteiro passa a usar esta lista (padrão: cidade de São Paulo, como antes)
   window.getFeriadosSPGlobal = function (ano) { return window.rhFeriados(ano, 'SÃO PAULO'); };
   // dias do período: quando recebe a pessoa, usa os feriados da cidade da loja dela
@@ -29563,6 +29564,367 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   if (_rdMtLista) window.rdMtLista = function (kind) { var r = _rdMtLista.apply(this, arguments); if (kind === 'treinamentos') try { botoes(); } catch (e) {} return r; };
   var _fecha = window.closeModal;
   if (_fecha) window.closeModal = function (id) { var r = _fecha.apply(this, arguments); if (id === 'modal-conv' && el('mt-root-treinamentos') && typeof rdMtLista === 'function') try { rdMtLista('treinamentos'); } catch (e) {} return r; };
+})();
+</script>
+<script>
+/* ═══════ ESCALA DO MURAL — escala mensal por loja, com rodízio de folga, ajustes do mês e impressão A4 paisagem ═══════
+   Registro em 'escalas-mural' (sincronizado):
+   { id, nome, loja, horario, minimo, fechado:[0], ferFecha:bool, obs,
+     rod:{ ativo, dia:6, inicio:'AAAA-MM-DD', ordem:[mid,…] },
+     membros:[{ id, nome, pk, base:{1:'',2:'S2',…,6:'F'} }],
+     exc:{ 'AAAA-MM-DD': { mid: código } }, pub:{ 'AAAA-MM': ISO } }
+   Códigos: '' normal · F folga · S2 sai 2h antes · E2 entra 2h depois · OU outra unidade · FE férias · AT afastado/atestado · TR trabalha (força)
+   Nada é apagado: só adiciona dados novos. */
+(function () {
+  var K = 'escalas-mural', KC = 'escalas-mural-cfg';
+  if (window.RT) {
+    if (RT.LIST && RT.LIST.indexOf(K) === -1) RT.LIST.push(K);
+    if (RT.OBJ && RT.OBJ.indexOf(KC) === -1) RT.OBJ.push(KC);
+    [K, KC].forEach(function (k) { if (RT.ALL && RT.ALL.indexOf(k) === -1) RT.ALL.push(k); });
+  }
+  var COD = {
+    '': { t: 'Normal', c: '', bg: '#fff', fg: '#333' },
+    F: { t: 'Folga', c: 'F', bg: '#c8e6c9', fg: '#1b5e20' },
+    S2: { t: 'Sai 2h antes', c: '−2h', bg: '#fff3e0', fg: '#e65100' },
+    E2: { t: 'Entra 2h depois', c: '+2h', bg: '#e3f2fd', fg: '#0d47a1' },
+    OU: { t: 'Outra unidade', c: 'OU', bg: '#ede7f6', fg: '#4527a0' },
+    FE: { t: 'Férias', c: 'FÉR', bg: '#fff9c4', fg: '#795548' },
+    AT: { t: 'Afastado / atestado', c: 'AF', bg: '#ffcdd2', fg: '#b71c1c' },
+    TR: { t: 'Trabalha (troca)', c: 'T', bg: '#fff', fg: '#333' },
+    X: { t: 'Loja fechada', c: '', bg: '#e0e0e0', fg: '#999' },
+    FER: { t: 'Feriado (loja fechada)', c: 'FER', bg: '#f8bbd0', fg: '#880e4f' }
+  };
+  var EDIT = ['', 'F', 'S2', 'E2', 'OU', 'FE', 'AT', 'TR'];
+  var DS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'], DSL = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+  var MES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+  function el(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function iso(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function pd(s) { var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
+  function addD(d, n) { var x = new Date(d); x.setDate(x.getDate() + n); return x; }
+  function seg(d) { var x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
+  function fdt(s) { var d = pd(s); return d ? pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear() : ''; }
+  function uidL() { return typeof uid === 'function' ? uid() : Math.random().toString(36).slice(2, 12); }
+  function lista() { return DB.g(K) || []; }
+  function salvar(L) { DB.s(K, L); }
+  function E() { return lista().find(function (x) { return x.id === SEL; }) || null; }
+  function grava(e) { var L = lista(), i = L.findIndex(function (x) { return x.id === e.id; }); if (i >= 0) L[i] = e; else L.push(e); salvar(L); }
+  function pessoas() {
+    var L = [];
+    DB.g('funcionarios').forEach(function (f) { if (f._ext || f.st === 'Desligado') return; L.push({ k: 'f:' + f.id, n: f.n || '', dep: window.rhDeptoDe ? rhDeptoDe(f) : '', car: f.car || '' }); });
+    DB.g('colab-ext').forEach(function (c) { if ((c.st || 'Ativo') !== 'Ativo') return; L.push({ k: 'x:' + c.id, n: c.n || '', dep: window.rhDeptoDe ? rhDeptoDe(c) : '', car: c.car || '' }); });
+    return L.sort(function (a, b) { return a.n.localeCompare(b.n, 'pt-BR'); });
+  }
+  function apelido(n) { var p = String(n || '').trim().split(/\s+/)[0] || ''; return p.charAt(0) + p.slice(1).toLowerCase(); }
+
+  // ── 1ª escala: Loja 3 (planilha Escala_Maisa) — criada uma vez ──
+  function semear() {
+    var c = DB.go(KC) || {}; if (c.semeado || lista().length) return;
+    var M = [['Lu', 'f:mv9os77kjsry', { 1: 'F', 2: 'S2' }], ['Gil', 'f:mv9os77kpsse', { 1: 'S2', 2: 'F' }], ['Vitor', 'f:mv8jjdzfhkdn', { 2: 'S2', 3: 'F' }],
+      ['Jennifer', 'f:mv8jjdzdzsw1', { 3: 'S2', 4: 'F' }], ['Mika', 'x:mv9y751epxtg', { 1: 'E2', 3: 'OU', 4: 'F' }], ['Carol', 'f:mx4mw4fgeda7', { 1: 'OU', 4: 'E2', 5: 'F' }],
+      ['Marcos', 'f:mv9os77kq0tm', { 4: 'S2', 5: 'F' }], ['Chefinha', 'f:mv8jjdzeqk6t', { 5: 'S2', 6: 'F' }]];
+    var ex = {}; DB.g('funcionarios').forEach(function (f) { ex['f:' + f.id] = 1; }); DB.g('colab-ext').forEach(function (f) { ex['x:' + f.id] = 1; });
+    var mem = M.map(function (m) { var b = { 1: '', 2: '', 3: '', 4: '', 5: '', 6: '' }; Object.keys(m[2]).forEach(function (k) { b[k] = m[2][k]; }); return { id: uidL(), nome: m[0], pk: ex[m[1]] ? m[1] : '', base: b }; });
+    var e = { id: uidL(), nome: 'Loja 3 — Atendimento', loja: 'L3', horario: '', minimo: 5, fechado: [0], ferFecha: false, criado: new Date().toISOString(),
+      obs: 'Domingo: loja fechada — todos folgam (escala 5x2).\nRodízio: a cada semana uma pessoa folga no sábado no lugar da folga fixa.\nCarol cobre folgas em outra unidade às segundas e Mika às quartas.\nNinguém sai mais cedo no sábado.',
+      rod: { ativo: true, dia: 6, inicio: '2026-12-16', ordem: mem.slice(0, 7).map(function (m) { return m.id; }) }, membros: mem, exc: {}, pub: {} };
+    salvar(lista().concat([e])); DB.so(KC, Object.assign({}, c, { semeado: new Date().toISOString() }));
+  }
+
+  // ── motor da escala ──
+  function feriadosMes(e, ano, mes) {
+    var F = {}, cid = window.rhCidadePessoa ? rhCidadePessoa({ dep: e.loja }) : 'SÃO PAULO';
+    try { if (window.rhFeriadosLista) rhFeriadosLista(ano, cid).forEach(function (f) { F[f.d] = f.n || 'Feriado'; }); else if (window.rhFeriados) rhFeriados(ano, cid).forEach(function (d) { F[d] = 'Feriado'; }); } catch (x) {}
+    return F;
+  }
+  function feriasDe(pk) {
+    if (!pk || pk.indexOf('f:') !== 0) return [];
+    var id = pk.slice(2);
+    return DB.g('ferias').filter(function (r) { return r.fid === id && r.ini; }).map(function (r) {
+      var i = pd(r.ini), f = r.fim ? pd(r.fim) : (r.ret ? addD(pd(r.ret), -1) : addD(i, (+r.dias || 30) - 1)); return [iso(i), iso(f)];
+    });
+  }
+  function semanaIdx(e, d) { var i = pd(e.rod && e.rod.inicio); if (!i || d < i) return -1; return Math.floor((seg(d) - seg(i)) / (7 * 864e5) + 0.01); }
+  function quemRodizio(e, d) { var r = e.rod || {}; if (!r.ativo || !(r.ordem || []).length) return null; var w = semanaIdx(e, d); if (w < 0) return null; return r.ordem[w % r.ordem.length]; }
+  function codigo(e, m, d, ctx) {
+    var ds = iso(d), w = d.getDay(), x = (e.exc || {})[ds];
+    if (x && x[m.id] != null) return { c: x[m.id], exc: true };
+    if ((e.fechado || []).indexOf(w) !== -1) return { c: 'X' };
+    if (ctx.fer[ds] && e.ferFecha) return { c: 'FER' };
+    if ((ctx.ferias[m.id] || []).some(function (p) { return ds >= p[0] && ds <= p[1]; })) return { c: 'FE', auto: true };
+    var b = (m.base || {})[w] || '', r = e.rod || {};
+    if (r.ativo && (r.ordem || []).indexOf(m.id) !== -1) {
+      var q = quemRodizio(e, d);
+      if (q === m.id) { if (w === +r.dia) return { c: 'F', rod: true }; if (b === 'F') return { c: '' }; }
+    }
+    return { c: b };
+  }
+  function ctxDe(e, ano, mes) { var c = { fer: feriadosMes(e, ano, mes), ferias: {} }; if (mes === 0) Object.assign(c.fer, feriadosMes(e, ano - 1, 11)); (e.membros || []).forEach(function (m) { c.ferias[m.id] = feriasDe(m.pk); }); return c; }
+  function presente(c) { return ['F', 'OU', 'FE', 'AT', 'X', 'FER'].indexOf(c) === -1; }
+  function calcMes(e, ano, mes) {
+    var ctx = ctxDe(e, ano, mes), n = new Date(ano, mes + 1, 0).getDate(), dias = [], G = {};
+    for (var i = 1; i <= n; i++) dias.push(new Date(ano, mes, i));
+    (e.membros || []).forEach(function (m) { G[m.id] = dias.map(function (d) { return codigo(e, m, d, ctx); }); });
+    var cob = dias.map(function (d, j) {
+      if ((e.fechado || []).indexOf(d.getDay()) !== -1) return null;
+      var na = 0, s = 0, en = 0; (e.membros || []).forEach(function (m) { var c = G[m.id][j].c; if (presente(c)) { na++; if (c === 'S2') s++; if (c === 'E2') en++; } });
+      return { na: na, min: na - Math.max(s, en) };
+    });
+    // alertas
+    var A = [], mn = +e.minimo || 0;
+    cob.forEach(function (c, j) { if (c && mn && c.min < mn && !(ctx.fer[iso(dias[j])] && e.ferFecha)) A.push({ t: 'cob', d: iso(dias[j]), m: 'Dia ' + fdt(iso(dias[j])) + ' (' + DS[dias[j].getDay()] + '): mínimo de ' + c.min + ' pessoa(s) ao mesmo tempo — abaixo de ' + mn + '.' }); });
+    (e.membros || []).forEach(function (m) {
+      var seq = 0, ini = addD(dias[0], -13), cx = ctxDe(e, ini.getFullYear(), ini.getMonth()), avisado = false;
+      for (var d = ini; d <= dias[n - 1]; d = addD(d, 1)) {
+        var c = codigo(e, m, d, d.getMonth() === mes ? ctx : cx).c;
+        seq = presente(c) || c === 'OU' ? seq + 1 : 0;
+        if (seq > 6 && d.getMonth() === mes && !avisado) { A.push({ t: 'seq', m: m.nome + ': ' + seq + ' dias seguidos sem folga até ' + fdt(iso(d)) + ' (a CLT exige 1 folga a cada 7 dias).' }); avisado = true; }
+      }
+      // semanas do mês sem folga além do domingo
+      var w0 = seg(dias[0]);
+      for (var s = w0; s <= dias[n - 1]; s = addD(s, 7)) {
+        var fol = 0, trab = 0, fe = 0;
+        for (var k = 0; k < 7; k++) { var dd = addD(s, k); if ((e.fechado || []).indexOf(dd.getDay()) !== -1) continue; var cc = codigo(e, m, dd, dd.getMonth() === mes ? ctx : ctxDe(e, dd.getFullYear(), dd.getMonth())).c; if (cc === 'F' || cc === 'FER') fol++; else if (cc === 'FE' || cc === 'AT') fe++; else trab++; }
+        if (!fe && fol === 0) A.push({ t: 'fol', m: m.nome + ': semana de ' + fdt(iso(s)) + ' sem folga (além do domingo).' });
+        if (!fe && fol > 1) A.push({ t: 'fol2', m: m.nome + ': semana de ' + fdt(iso(s)) + ' com ' + fol + ' folgas — confira se é isso mesmo.' });
+      }
+    });
+    return { dias: dias, G: G, cob: cob, A: A, fer: ctx.fer };
+  }
+  window.rhEscMuralCalc = calcMes;
+
+  // ── tela principal ──
+  var SEL = '', ANO, MESI, POP = null;
+  function injetar() {
+    if (el('modal-escm')) return;
+    var st = document.createElement('style');
+    st.textContent = '#escm-grid td.c{cursor:pointer;text-align:center;font-size:11px;font-weight:700;padding:5px 1px;border:1px solid #eee;min-width:28px}#escm-grid td.c:hover{outline:2px solid #a8822f}' +
+      '#escm-grid th{font-size:10.5px;padding:4px 1px;text-align:center;border:1px solid #eee;background:#faf7f0}#escm-grid td.n{white-space:nowrap;padding:4px 8px;border:1px solid #eee;font-weight:600;font-size:12.5px;position:sticky;left:0;background:#fff;z-index:1}' +
+      '#escm-grid td.c.ex{box-shadow:inset 0 0 0 2px #e65100}#escm-grid td.c.rd{box-shadow:inset 0 -3px 0 #2e7d32}#escm-grid .fer{background:#fce4ec!important;color:#880e4f}#escm-grid .dom{background:#eee!important;color:#999}' +
+      '#escm-pop{position:fixed;z-index:9999;background:#fff;border:1.5px solid #ccc;border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.2);padding:6px;display:none;min-width:190px}#escm-pop button{display:flex;gap:8px;align-items:center;width:100%;border:0;background:none;padding:6px 8px;border-radius:5px;cursor:pointer;font-size:12.5px;text-align:left}#escm-pop button:hover{background:#f5f5f5}#escm-pop i{display:inline-block;width:30px;text-align:center;font-style:normal;font-weight:700;font-size:11px;border-radius:4px;padding:2px 0}';
+    document.head.appendChild(st);
+    document.body.insertAdjacentHTML('beforeend',
+      '<div class="modal-bg" id="modal-escm"><div class="modal" style="max-width:1400px;width:97vw;">' +
+      '<div class="modal-header"><span class="modal-title">🗓️ Escala do mural</span><button class="modal-close" onclick="closeModal(\'modal-escm\')">×</button></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">' +
+        '<select id="escm-sel" onchange="rhEscmSel(this.value)" style="min-width:220px;"></select>' +
+        '<button class="btn btn-outline btn-sm" onclick="rhEscmNova()">➕ Nova escala</button><button class="btn btn-outline btn-sm" onclick="rhEscmCfg()">⚙️ Configurar equipe e regras</button>' +
+        '<span style="margin-left:auto;display:flex;gap:6px;align-items:center;"><button class="btn btn-outline btn-sm" onclick="rhEscmMes(-1)">◀</button><strong id="escm-mes" style="min-width:140px;text-align:center;"></strong><button class="btn btn-outline btn-sm" onclick="rhEscmMes(1)">▶</button></span>' +
+        '<button class="btn btn-primary" onclick="rhEscmImprimir()">🖨️ Imprimir mural</button></div>' +
+      '<div style="font-size:12px;color:var(--gray-600);margin-bottom:6px;">Clique em um dia de uma pessoa para alterar só aquele dia (troca de folga, falta, atestado, outra unidade…). Contorno laranja = alteração do mês · traço verde = folga do rodízio · FÉR = férias lançadas no sistema.</div>' +
+      '<div style="overflow:auto;max-height:52vh;border:1.5px solid var(--gray-200);border-radius:var(--radius-sm);"><table id="escm-grid" style="border-collapse:collapse;width:100%;"></table></div>' +
+      '<div id="escm-al" style="margin-top:10px;"></div>' +
+      '</div></div><div id="escm-pop"></div>');
+    document.addEventListener('click', function (ev) { var p = el('escm-pop'); if (p && p.style.display === 'block' && !p.contains(ev.target) && !(ev.target.closest && ev.target.closest('#escm-grid td.c'))) p.style.display = 'none'; });
+  }
+  window.rhEscmAbrir = function () {
+    try { semear(); } catch (x) { console.error(x); }
+    injetar();
+    if (ANO == null) { var h = new Date(); ANO = h.getFullYear(); MESI = h.getMonth(); }
+    var L = lista(); if (!SEL || !L.some(function (x) { return x.id === SEL; })) SEL = L.length ? L[0].id : '';
+    render(); el('modal-escm').classList.add('open');
+  };
+  window.rhEscmSel = function (id) { SEL = id; render(); };
+  window.rhEscmMes = function (n) { MESI += n; if (MESI < 0) { MESI = 11; ANO--; } if (MESI > 11) { MESI = 0; ANO++; } render(); };
+  function render() {
+    var L = lista();
+    el('escm-sel').innerHTML = L.length ? L.map(function (e) { return '<option value="' + esc(e.id) + '"' + (e.id === SEL ? ' selected' : '') + '>' + esc(e.nome) + '</option>'; }).join('') : '<option value="">— nenhuma escala —</option>';
+    el('escm-mes').textContent = MES[MESI] + ' / ' + ANO;
+    var e = E(); if (!e) { el('escm-grid').innerHTML = '<tr><td style="padding:30px;text-align:center;color:var(--gray-400);">Crie uma escala em ➕ Nova escala.</td></tr>'; el('escm-al').innerHTML = ''; return; }
+    var R = calcMes(e, ANO, MESI);
+    var h = '<thead><tr><th style="text-align:left;padding-left:8px;position:sticky;left:0;z-index:2;">Colaborador</th>' + R.dias.map(function (d) {
+      var f = R.fer[iso(d)], cl = (e.fechado || []).indexOf(d.getDay()) !== -1 ? 'dom' : (f ? 'fer' : '');
+      return '<th class="' + cl + '"' + (f ? ' title="' + esc(f) + '"' : '') + '>' + DS[d.getDay()].charAt(0) + '<br>' + d.getDate() + '</th>';
+    }).join('') + '</tr></thead><tbody>';
+    (e.membros || []).forEach(function (m) {
+      h += '<tr><td class="n">' + esc(m.nome) + '</td>' + R.G[m.id].map(function (x, j) {
+        var c = COD[x.c] || COD[''], ds = iso(R.dias[j]);
+        return '<td class="c' + (x.exc ? ' ex' : '') + (x.rod ? ' rd' : '') + '" style="background:' + c.bg + ';color:' + c.fg + ';" title="' + esc(m.nome + ' · ' + fdt(ds) + ' · ' + c.t + (x.exc ? ' (alterado)' : '') + (x.rod ? ' (rodízio)' : '')) + '" onclick="rhEscmPop(event,\'' + esc(m.id) + '\',\'' + ds + '\')">' + esc(c.c) + '</td>';
+      }).join('') + '</tr>';
+    });
+    h += '<tr><td class="n" style="font-size:11px;color:var(--gray-600);">Mín. na loja ao mesmo tempo</td>' + R.cob.map(function (c) {
+      return '<td style="text-align:center;font-size:11px;border:1px solid #eee;' + (c && e.minimo && c.min < e.minimo ? 'background:#ffebee;color:#c62828;font-weight:700;' : 'color:#555;') + '">' + (c ? c.min : '') + '</td>';
+    }).join('') + '</tr></tbody>';
+    el('escm-grid').innerHTML = h;
+    var nEx = 0; Object.keys(e.exc || {}).forEach(function (d) { if (d.slice(0, 7) === ANO + '-' + pad(MESI + 1)) nEx += Object.keys(e.exc[d]).length; });
+    var pub = (e.pub || {})[ANO + '-' + pad(MESI + 1)];
+    el('escm-al').innerHTML = '<div style="display:flex;gap:10px;flex-wrap:wrap;font-size:12.5px;align-items:center;">' +
+      '<span>🔁 Rodízio: ' + (e.rod && e.rod.ativo ? 'folga no <b>' + DSL[e.rod.dia] + '</b> · ' + (e.rod.ordem || []).length + ' pessoa(s) · desde ' + fdt(e.rod.inicio) : 'desligado') + '</span>' +
+      '<span>✏️ ' + nEx + ' alteração(ões) neste mês' + (nEx ? ' <button class="btn btn-outline btn-sm" onclick="rhEscmLimparMes()">↺ desfazer alterações do mês</button>' : '') + '</span>' +
+      (pub ? '<span style="color:#2e7d32;">🖨️ impressa em ' + new Date(pub).toLocaleDateString('pt-BR') + '</span>' : '') + '</div>' +
+      (R.A.length ? '<div style="margin-top:8px;background:#fff8e1;border-left:3px solid #f9a825;border-radius:6px;padding:8px 12px;font-size:12.5px;"><b>⚠️ Pontos de atenção</b><ul style="margin:4px 0 0 18px;">' + R.A.map(function (a) { return '<li>' + esc(a.m) + '</li>'; }).join('') + '</ul></div>' :
+        '<div style="margin-top:8px;background:#e8f5e9;border-left:3px solid #2e7d32;border-radius:6px;padding:8px 12px;font-size:12.5px;">✅ Tudo certo: todos têm folga na semana, ninguém passa de 6 dias seguidos e a cobertura mínima está garantida.</div>');
+  }
+  window.rhEscmPop = function (ev, mid, ds) {
+    ev.stopPropagation(); var p = el('escm-pop'), e = E(); if (!e) return;
+    var m = e.membros.find(function (x) { return x.id === mid; }), tem = e.exc && e.exc[ds] && e.exc[ds][mid] != null;
+    p.innerHTML = '<div style="font-size:12px;font-weight:700;padding:4px 8px;">' + esc(m.nome) + ' · ' + DS[pd(ds).getDay()] + ' ' + fdt(ds) + '</div>' +
+      EDIT.map(function (c) { var k = COD[c]; return '<button onclick="rhEscmSet(\'' + mid + '\',\'' + ds + '\',\'' + c + '\')"><i style="background:' + k.bg + ';color:' + k.fg + ';border:1px solid #ddd;">' + (k.c || '·') + '</i>' + k.t + '</button>'; }).join('') +
+      (tem ? '<button onclick="rhEscmSet(\'' + mid + '\',\'' + ds + '\',null)" style="border-top:1px solid #eee;margin-top:4px;"><i>↺</i>Voltar ao padrão da escala</button>' : '') +
+      '<button onclick="rhEscmTroca(\'' + mid + '\',\'' + ds + '\')" style="border-top:1px solid #eee;margin-top:4px;"><i>⇄</i>Trocar a folga desta semana para este dia</button>';
+    p.style.display = 'block';
+    var r = ev.target.getBoundingClientRect(), W = 210, H = p.offsetHeight;
+    p.style.left = Math.max(8, Math.min(window.innerWidth - W - 8, r.left)) + 'px';
+    p.style.top = (r.bottom + H + 8 > window.innerHeight ? Math.max(8, r.top - H - 4) : r.bottom + 4) + 'px';
+  };
+  window.rhEscmSet = function (mid, ds, c) {
+    var e = E(); if (!e) return; e.exc = e.exc || {};
+    if (c === null) { if (e.exc[ds]) { delete e.exc[ds][mid]; if (!Object.keys(e.exc[ds]).length) delete e.exc[ds]; } }
+    else { e.exc[ds] = e.exc[ds] || {}; e.exc[ds][mid] = c; }
+    grava(e); el('escm-pop').style.display = 'none'; render();
+  };
+  // troca inteligente: o dia clicado vira folga e a folga que a pessoa teria nessa semana vira dia normal
+  window.rhEscmTroca = function (mid, ds) {
+    var e = E(); if (!e) return; var d = pd(ds), s = seg(d), m = e.membros.find(function (x) { return x.id === mid; });
+    var ctx = ctxDe(e, d.getFullYear(), d.getMonth()), ant = [];
+    for (var k = 0; k < 7; k++) { var dd = addD(s, k); if (iso(dd) === ds || (e.fechado || []).indexOf(dd.getDay()) !== -1) continue; var c = codigo(e, m, dd, ctx).c; if (c === 'F') ant.push(iso(dd)); }
+    e.exc = e.exc || {};
+    ant.forEach(function (x) { e.exc[x] = e.exc[x] || {}; e.exc[x][mid] = 'TR'; });
+    e.exc[ds] = e.exc[ds] || {}; e.exc[ds][mid] = 'F';
+    grava(e); el('escm-pop').style.display = 'none'; render();
+    toast(ant.length ? 'Folga de ' + m.nome + ' trocada de ' + ant.map(function (x) { return DS[pd(x).getDay()] + ' ' + fdt(x).slice(0, 5); }).join(', ') + ' para ' + DS[d.getDay()] + ' ' + fdt(ds).slice(0, 5) + ' ✅' : 'Folga marcada em ' + fdt(ds) + '.');
+  };
+  window.rhEscmLimparMes = function () {
+    var e = E(); if (!e) return; var p = ANO + '-' + pad(MESI + 1);
+    if (!confirm('Desfazer todas as alterações de ' + MES[MESI] + '/' + ANO + ' e voltar à escala padrão?')) return;
+    Object.keys(e.exc || {}).forEach(function (d) { if (d.slice(0, 7) === p) delete e.exc[d]; });
+    grava(e); render();
+  };
+
+  // ── nova escala / configuração ──
+  window.rhEscmNova = function () {
+    var n = prompt('Nome da escala (ex.: Loja 5 — Atendimento):'); if (!n || !n.trim()) return;
+    var e = { id: uidL(), nome: n.trim(), loja: '', horario: '', minimo: 0, fechado: [0], ferFecha: false, obs: '', rod: { ativo: false, dia: 6, inicio: iso(seg(new Date())), ordem: [] }, membros: [], exc: {}, pub: {}, criado: new Date().toISOString() };
+    salvar(lista().concat([e])); SEL = e.id; render(); rhEscmCfg();
+  };
+  var CF = null;
+  function injetarCfg() {
+    if (el('modal-escm-cfg')) return;
+    document.body.insertAdjacentHTML('beforeend', '<div class="modal-bg" id="modal-escm-cfg"><div class="modal" style="max-width:1100px;">' +
+      '<div class="modal-header"><span class="modal-title">⚙️ Configurar escala</span><button class="modal-close" onclick="closeModal(\'modal-escm-cfg\')">×</button></div><div id="escm-cfg-b"></div>' +
+      '<div class="modal-footer"><button class="btn btn-outline" style="margin-right:auto;color:#c0392b;" onclick="rhEscmExcluir()">🗑 Excluir escala</button><button class="btn btn-outline" onclick="closeModal(\'modal-escm-cfg\')">Cancelar</button><button class="btn btn-primary" onclick="rhEscmCfgSalvar()">💾 Salvar</button></div></div></div>');
+  }
+  window.rhEscmCfg = function () { var e = E(); if (!e) return; injetarCfg(); CF = JSON.parse(JSON.stringify(e)); cfgRender(); el('modal-escm-cfg').classList.add('open'); };
+  function lerCfg() {
+    if (!CF || !el('ec-nome')) return;
+    CF.nome = el('ec-nome').value.trim() || CF.nome; CF.loja = el('ec-loja').value; CF.horario = el('ec-hor').value.trim(); CF.minimo = +el('ec-min').value || 0;
+    CF.ferFecha = el('ec-ff').checked; CF.obs = el('ec-obs').value; CF.fechado = [0, 1, 2, 3, 4, 5, 6].filter(function (d) { return el('ec-fc' + d).checked; });
+    CF.rod = CF.rod || {}; CF.rod.ativo = el('ec-ra').checked; CF.rod.dia = +el('ec-rd').value; CF.rod.inicio = el('ec-ri').value || CF.rod.inicio;
+    CF.membros.forEach(function (m) {
+      m.nome = (el('ec-n-' + m.id) || {}).value || m.nome; m.pk = (el('ec-p-' + m.id) || {}).value || '';
+      for (var d = 1; d <= 6; d++) { var s = el('ec-b-' + m.id + '-' + d); if (s) m.base[d] = s.value; } var z = el('ec-b-' + m.id + '-0'); if (z) m.base[0] = z.value;
+      var r = el('ec-r-' + m.id); if (r) { var i = CF.rod.ordem.indexOf(m.id); if (r.checked && i === -1) CF.rod.ordem.push(m.id); if (!r.checked && i !== -1) CF.rod.ordem.splice(i, 1); }
+    });
+  }
+  function cfgRender() {
+    var deps = DB.g('departamentos').map(function (d) { return d.nome; }), P = pessoas(), r = CF.rod || {};
+    var opP = function (sel) { return '<option value="">— não vinculado —</option>' + P.map(function (p) { return '<option value="' + p.k + '"' + (p.k === sel ? ' selected' : '') + '>' + esc(p.n) + (p.dep ? ' (' + esc(p.dep) + ')' : '') + '</option>'; }).join(''); };
+    var opC = function (v) { return EDIT.filter(function (c) { return c !== 'FE' && c !== 'AT' && c !== 'TR'; }).map(function (c) { return '<option value="' + c + '"' + ((v || '') === c ? ' selected' : '') + '>' + (c ? COD[c].t : 'Normal') + '</option>'; }).join(''); };
+    var dias = [1, 2, 3, 4, 5, 6, 0].filter(function (d) { return (CF.fechado || []).indexOf(d) === -1; });
+    var ordem = (r.ordem || []).slice(); CF.membros.forEach(function (m) { if (ordem.indexOf(m.id) === -1) ordem.push(m.id); });
+    var mem = ordem.map(function (id) { return CF.membros.find(function (m) { return m.id === id; }); }).filter(Boolean);
+    el('escm-cfg-b').innerHTML =
+      '<div class="form-grid"><div class="form-group"><label>Nome da escala</label><input id="ec-nome" value="' + esc(CF.nome) + '"></div>' +
+      '<div class="form-group"><label>Loja / departamento</label><select id="ec-loja"><option value="">—</option>' + deps.map(function (d) { return '<option' + (d === CF.loja ? ' selected' : '') + '>' + esc(d) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="form-group"><label>Horário da loja (sai impresso)</label><input id="ec-hor" value="' + esc(CF.horario || '') + '" placeholder="Ex.: Seg a Sex 8h às 18h · Sáb 8h às 14h"></div>' +
+      '<div class="form-group"><label>Mínimo de pessoas ao mesmo tempo (alerta)</label><input type="number" id="ec-min" min="0" value="' + (CF.minimo || 0) + '"></div>' +
+      '<div class="form-group form-full"><label>Dias em que a loja fecha</label><div style="display:flex;gap:12px;flex-wrap:wrap;">' + [1, 2, 3, 4, 5, 6, 0].map(function (d) { return '<label style="display:flex;gap:4px;align-items:center;text-transform:none;margin:0;"><input type="checkbox" style="width:auto;" id="ec-fc' + d + '"' + ((CF.fechado || []).indexOf(d) !== -1 ? ' checked' : '') + ' onchange="rhEscmCfgRe()"> ' + DSL[d] + '</label>'; }).join('') +
+        '<label style="display:flex;gap:4px;align-items:center;text-transform:none;margin:0 0 0 16px;"><input type="checkbox" style="width:auto;" id="ec-ff"' + (CF.ferFecha ? ' checked' : '') + '> A loja fecha nos feriados</label></div></div>' +
+      '<div class="form-group form-full" style="background:#f1f8e9;border-radius:8px;padding:8px 12px;"><label style="display:flex;gap:6px;align-items:center;text-transform:none;font-size:13.5px;"><input type="checkbox" style="width:auto;" id="ec-ra"' + (r.ativo ? ' checked' : '') + '> 🔁 <b>Rodízio de folga</b>: a cada semana uma pessoa folga no</label>' +
+        '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:4px;font-size:13px;"><select id="ec-rd" style="width:auto;">' + [1, 2, 3, 4, 5, 6, 0].map(function (d) { return '<option value="' + d + '"' + (+r.dia === d ? ' selected' : '') + '>' + DSL[d] + '</option>'; }).join('') + '</select> no lugar da folga fixa, começando na semana de <input type="date" id="ec-ri" value="' + esc(r.inicio || '') + '" style="width:auto;"> (semana 1 = 1ª pessoa da ordem). Marque quem participa na coluna 🔁 e ajuste a ordem com ▲▼.</div></div></div>' +
+      '<div style="overflow:auto;margin-top:6px;"><table style="font-size:12px;"><thead><tr><th>Ordem</th><th>🔁</th><th>Nome no mural</th><th>Cadastro (para puxar férias)</th>' + dias.map(function (d) { return '<th>' + DS[d] + '</th>'; }).join('') + '<th></th></tr></thead><tbody>' +
+      mem.map(function (m, i) {
+        var no = (r.ordem || []).indexOf(m.id);
+        return '<tr><td style="white-space:nowrap;"><button class="btn-icon" onclick="rhEscmOrd(\'' + m.id + '\',-1)">▲</button><button class="btn-icon" onclick="rhEscmOrd(\'' + m.id + '\',1)">▼</button>' + (no >= 0 ? ' <b>' + (no + 1) + 'ª</b>' : '') + '</td>' +
+          '<td><input type="checkbox" style="width:auto;" id="ec-r-' + m.id + '"' + (no >= 0 ? ' checked' : '') + ' onchange="rhEscmCfgRe()"></td>' +
+          '<td><input id="ec-n-' + m.id + '" value="' + esc(m.nome) + '" style="width:90px;"></td><td><select id="ec-p-' + m.id + '" style="width:170px;">' + opP(m.pk) + '</select></td>' +
+          dias.map(function (d) { return '<td><select id="ec-b-' + m.id + '-' + d + '" style="width:98px;font-size:11px;padding:4px 2px;">' + opC(m.base[d]) + '</select></td>'; }).join('') +
+          '<td><button class="btn-icon danger" title="Tirar da escala" onclick="rhEscmTirar(\'' + m.id + '\')">✕</button></td></tr>';
+      }).join('') + '</tbody></table></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center;"><select id="ec-add" style="max-width:320px;"><option value="">➕ Adicionar colaborador do cadastro…</option>' +
+        P.filter(function (p) { return !CF.membros.some(function (m) { return m.pk === p.k; }); }).sort(function (a, b) { return (b.dep === CF.loja) - (a.dep === CF.loja) || a.n.localeCompare(b.n, 'pt-BR'); }).map(function (p) { return '<option value="' + p.k + '">' + esc(p.n) + (p.dep ? ' (' + esc(p.dep) + ')' : '') + '</option>'; }).join('') + '</select>' +
+        '<button class="btn btn-outline btn-sm" onclick="rhEscmAdd()">Adicionar</button><button class="btn btn-outline btn-sm" onclick="rhEscmAddLivre()">➕ Nome livre</button></div>' +
+      '<div class="form-group" style="margin-top:10px;"><label>Observações (saem impressas no mural)</label><textarea id="ec-obs" rows="4">' + esc(CF.obs || '') + '</textarea></div>';
+  }
+  window.rhEscmCfgRe = function () { lerCfg(); cfgRender(); };
+  window.rhEscmOrd = function (id, dir) {
+    lerCfg(); var o = CF.rod.ordem, i = o.indexOf(id);
+    if (i === -1) { var M = CF.membros, j = M.findIndex(function (m) { return m.id === id; }), k = j + dir; if (k >= 0 && k < M.length) { var t = M[j]; M[j] = M[k]; M[k] = t; } }
+    else { var n = i + dir; if (n >= 0 && n < o.length) { o[i] = o[n]; o[n] = id; } }
+    cfgRender();
+  };
+  window.rhEscmTirar = function (id) { lerCfg(); var m = CF.membros.find(function (x) { return x.id === id; }); if (!confirm('Tirar ' + m.nome + ' desta escala?')) return; CF.membros = CF.membros.filter(function (x) { return x.id !== id; }); CF.rod.ordem = CF.rod.ordem.filter(function (x) { return x !== id; }); cfgRender(); };
+  function novoMembro(nome, pk) { return { id: uidL(), nome: nome, pk: pk || '', base: { 0: '', 1: '', 2: '', 3: '', 4: '', 5: '', 6: '' } }; }
+  window.rhEscmAdd = function () { lerCfg(); var k = el('ec-add').value; if (!k) return; var p = pessoas().find(function (x) { return x.k === k; }); CF.membros.push(novoMembro(apelido(p.n), k)); cfgRender(); };
+  window.rhEscmAddLivre = function () { lerCfg(); var n = prompt('Nome que aparece no mural:'); if (!n || !n.trim()) return; CF.membros.push(novoMembro(n.trim(), '')); cfgRender(); };
+  window.rhEscmCfgSalvar = function () {
+    lerCfg();
+    var semFolga = CF.membros.filter(function (m) { return ![0, 1, 2, 3, 4, 5, 6].some(function (d) { return (CF.fechado || []).indexOf(d) === -1 && m.base[d] === 'F'; }); });
+    if (semFolga.length && !confirm('Sem folga fixa marcada: ' + semFolga.map(function (m) { return m.nome; }).join(', ') + '.\n(Se a loja fecha no domingo, a folga da semana precisa estar em outro dia.)\n\nSalvar mesmo assim?')) return;
+    grava(CF); closeModal('modal-escm-cfg'); render(); toast('Escala salva ✅');
+  };
+  window.rhEscmExcluir = function () {
+    var e = E(); if (!e) return; if (!confirm('Excluir a escala "' + e.nome + '"? As outras escalas não são afetadas.')) return;
+    salvar(lista().filter(function (x) { return x.id !== e.id; })); SEL = ''; closeModal('modal-escm-cfg'); rhEscmAbrir();
+  };
+
+  // ── impressão do mural ──
+  window.rhEscmImprimir = function () {
+    var e = E(); if (!e) return; var R = calcMes(e, ANO, MESI), n = R.dias.length;
+    var logo = typeof LOGO_EMP_B64 !== 'undefined' && LOGO_EMP_B64 ? '<img src="' + LOGO_EMP_B64 + '" style="max-height:15mm;max-width:45mm;object-fit:contain;">' : '<b style="color:#7a1215;font-size:14pt;">BIN EMBALAGENS</b>';
+    var cab = '<tr><th class="nm">Colaborador</th>' + R.dias.map(function (d) { var f = R.fer[iso(d)], fc = (e.fechado || []).indexOf(d.getDay()) !== -1; return '<th class="' + (fc ? 'fc' : f ? 'fr' : '') + '">' + DS[d.getDay()].slice(0, 3) + '<br><b>' + d.getDate() + '</b></th>'; }).join('') + '</tr>';
+    var lin = (e.membros || []).map(function (m) {
+      return '<tr><td class="nm">' + esc(m.nome) + '</td>' + R.G[m.id].map(function (x) { var c = COD[x.c] || COD['']; return '<td style="background:' + c.bg + ';color:' + c.fg + ';">' + esc(x.c === 'TR' ? '' : c.c) + '</td>'; }).join('') + '</tr>';
+    }).join('');
+    // folgas do rodízio no mês
+    var rod = '';
+    if (e.rod && e.rod.ativo) {
+      var vis = {};
+      R.dias.forEach(function (d, j) {
+        if (d.getDay() !== +e.rod.dia) return;
+        var qs = (e.membros || []).filter(function (m) { return R.G[m.id][j].c === 'F'; }).map(function (m) { return m.nome; });
+        if (!vis[iso(d)]) { vis[iso(d)] = 1; rod += '<div class="rk"><b>' + pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '</b> ' + (qs.length ? esc(qs.join(' + ')) : '—') + '</div>'; }
+      });
+    }
+    // escala fixa da semana
+    var dw = [1, 2, 3, 4, 5, 6, 0].filter(function (d) { return (e.fechado || []).indexOf(d) === -1; });
+    var fixa = '<table class="fx"><tr><th>Colaborador</th><th>Folga fixa</th>' + dw.map(function (d) { return '<th>' + DS[d] + '</th>'; }).join('') + '</tr>' + (e.membros || []).map(function (m) {
+      var ff = dw.filter(function (d) { return m.base[d] === 'F'; }).map(function (d) { return DSL[d]; }).join(', ');
+      return '<tr><td><b>' + esc(m.nome) + '</b></td><td>' + esc(ff || '—') + '</td>' + dw.map(function (d) { var c = COD[m.base[d] || '']; return '<td style="background:' + c.bg + ';color:' + c.fg + ';">' + (m.base[d] ? c.t : 'Normal') + '</td>'; }).join('') + '</tr>';
+    }).join('') + '</table>';
+    var ferM = Object.keys(R.fer).filter(function (d) { return d.slice(0, 7) === ANO + '-' + pad(MESI + 1); }).sort().map(function (d) { return fdt(d).slice(0, 5) + ' ' + esc(R.fer[d]); });
+    var usados = {}; Object.keys(R.G).forEach(function (k) { R.G[k].forEach(function (x) { usados[x.c] = 1; }); });
+    var leg = Object.keys(COD).filter(function (c) { return c && c !== 'TR' && usados[c]; }).map(function (c) { var k = COD[c]; return '<span><i style="background:' + k.bg + ';color:' + k.fg + ';">' + (k.c || '&nbsp;') + '</i>' + k.t + '</span>'; }).join('');
+    var cw = Math.max(6.2, Math.min(7.6, 236 / n));
+    var html = '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Escala ' + esc(e.nome) + ' ' + MES[MESI] + ' ' + ANO + '</title><style>' +
+      '@page{size:A4 landscape;margin:8mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#222;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+      '.hd{display:flex;justify-content:space-between;align-items:center;border-bottom:2.5px solid #7a1215;padding-bottom:3mm;margin-bottom:3mm}.hd h1{margin:0;font-size:17pt;color:#7a1215;letter-spacing:.5px}.hd p{margin:1mm 0 0;font-size:9.5pt;color:#555}' +
+      'table.g{border-collapse:collapse;width:100%;table-layout:fixed}table.g th,table.g td{border:.6px solid #bbb;text-align:center;font-size:8pt;padding:1.4mm 0;width:' + cw + 'mm}table.g th{background:#f3ece0;font-weight:400;font-size:7pt;line-height:1.15}table.g th b{font-size:9pt}' +
+      'table.g .nm{width:30mm;text-align:left;padding-left:2mm;font-size:9.5pt;font-weight:700;background:#fff}table.g th.nm{background:#f3ece0}table.g td{font-weight:700;height:7.2mm}th.fc{background:#ddd!important;color:#888}th.fr{background:#f8bbd0!important;color:#880e4f}' +
+      '.bx{display:flex;gap:6mm;margin-top:4mm;align-items:flex-start}.bx>div{flex:1}.t{font-size:9pt;font-weight:700;color:#7a1215;margin:0 0 1.5mm;text-transform:uppercase;letter-spacing:.4px}' +
+      'table.fx{border-collapse:collapse;width:100%}table.fx th,table.fx td{border:.6px solid #ccc;font-size:7.5pt;padding:1mm 1.5mm;text-align:center}table.fx th{background:#f3ece0}table.fx td:first-child{text-align:left}' +
+      '.rk{font-size:9pt;padding:1mm 0;border-bottom:.5px dotted #ccc}.lg{display:flex;flex-wrap:wrap;gap:3mm 5mm;font-size:8pt;margin-top:3mm}.lg i{display:inline-block;min-width:8mm;text-align:center;font-style:normal;font-weight:700;border:.6px solid #bbb;margin-right:1.5mm;padding:.5mm 0}' +
+      '.ob{font-size:8.5pt;white-space:pre-line;line-height:1.45;color:#333}.ft{margin-top:3mm;font-size:7.5pt;color:#888;display:flex;justify-content:space-between}</style></head><body>' +
+      '<div class="hd"><div><h1>ESCALA DE TRABALHO — ' + esc(MES[MESI].toUpperCase()) + ' / ' + ANO + '</h1><p><b>' + esc(e.nome) + '</b>' + (e.horario ? ' · ' + esc(e.horario) : '') + '</p></div>' + logo + '</div>' +
+      '<table class="g">' + cab + lin + '</table>' +
+      '<div class="lg">' + leg + (ferM.length ? '<span><i style="background:#f8bbd0;color:#880e4f;">&nbsp;</i>Feriado: ' + ferM.join(' · ') + '</span>' : '') + '</div>' +
+      '<div class="bx"><div style="flex:2.2;"><div class="t">Escala fixa da semana</div>' + fixa + '</div>' +
+        (rod ? '<div style="flex:.8;"><div class="t">🔁 Folga de ' + DSL[e.rod.dia].toLowerCase() + ' (rodízio)</div>' + rod + '</div>' : '') +
+        (e.obs ? '<div style="flex:1.2;"><div class="t">Observações</div><div class="ob">' + esc(e.obs) + '</div></div>' : '') + '</div>' +
+      '<div class="ft"><span>RH · BIN Embalagens</span><span>Atualizada em ' + new Date().toLocaleDateString('pt-BR') + ' — alterações só com autorização da gerência/RH</span></div></body></html>';
+    e.pub = e.pub || {}; e.pub[ANO + '-' + pad(MESI + 1)] = new Date().toISOString(); grava(e); render();
+    if (window.rhCertImpr) rhCertImpr(html); else { var w = window.open('', '_blank'); if (w) { w.document.write(html); w.document.close(); setTimeout(function () { w.print(); }, 700); } }
+  };
+
+  // ── item no menu lateral (depois de Holerites) ──
+  function menu() {
+    if (document.querySelector('[data-escmural]')) return;
+    var ref = document.querySelector('.nav-item[data-holerite]') || document.querySelector('.nav-item[data-conffolha]'); if (!ref) return;
+    ref.insertAdjacentHTML('afterend', '<div class="nav-item" data-escmural onclick="rhEscmAbrir()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18M8 14h2M14 14h2M8 18h2"></path></svg><span>Escala do mural</span></div>');
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(menu, 600); }); else setTimeout(menu, 600);
+  setTimeout(menu, 2500);
 })();
 </script>
 </body>
