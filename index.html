@@ -25572,7 +25572,8 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     cargo: { g: 'doc', ic: '📋', t: 'DESCRIÇÃO DE CARGO', n: 'Descrição de Cargo', d: '11 cargos BIN · missão, atividades, requisitos e ciência' },
     unif: { g: 'doc', ic: '👕', t: 'TERMO DE RECEBIMENTO E RESPONSABILIDADE DE UNIFORME', n: 'Termo de Recebimento de Uniforme', d: 'Itens, tamanhos e quantidades (das entregas do Estoque de Uniformes) · unidade' },
     regint: { g: 'doc', ic: '📘', t: 'RECIBO DE ENTREGA DO REGULAMENTO INTERNO', n: 'Recibo do Regulamento Interno', d: 'Recebimento e ciência do Regulamento Interno (RH 81)' },
-    contasal: { g: 'doc', ic: '🏦', t: 'SOLICITAÇÃO DE ABERTURA DE CONTA-SALÁRIO', n: 'Carta de Abertura de Conta-Salário', d: 'Carta ao banco com os dados do colaborador e carimbo do CNPJ da empresa' }
+    contasal: { g: 'doc', ic: '🏦', t: 'SOLICITAÇÃO DE ABERTURA DE CONTA-SALÁRIO', n: 'Carta de Abertura de Conta-Salário', d: 'Carta ao banco com os dados do colaborador e carimbo do CNPJ da empresa' },
+    aditec141: { g: 'doc', ic: '📑', t: 'TERMO ADITIVO AO CONTRATO DE TRABALHO', n: 'Aditivo – Jornada 5x2 (EC 141/2026)', d: 'Adequação à EC 141/2026 e ao Acordo Coletivo: fim da 6x1, 5 dias de trabalho e 2 de descanso, sem redução de salário' }
   };
   function ehCtr(m) { return !MODELOS[m].g; }
   var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -25641,6 +25642,12 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       '<div style="display:grid;grid-template-columns:1fr 90px 90px 120px 30px;gap:6px;font-size:11px;font-weight:700;color:var(--gray-600);margin-bottom:4px;"><span>ITEM</span><span>TAMANHO</span><span>QUANTIDADE</span><span>VALOR UNIT. (R$)</span><span></span></div><div id="ct-tu-itens"></div><datalist id="ct-tu-dl"></datalist>' +
       '<div style="font-size:11.5px;color:var(--gray-500);margin-top:4px;">Quem entrega (empregador – nome e cargo) = campo <b>Representante da empresa</b>; data de entrega = <b>Data da assinatura</b>.</div></div>' +
       '<div class="ct-v-contasal"><div class="ct-sec">Conta-salário</div><div class="form-grid">' + campo('ct-cs-banco', 'Banco') + campo('ct-cs-ag', 'Agência (opcional)') + '</div></div>' +
+      '<div class="ct-v-ec141"><div class="ct-sec">Aditivo – Acordo Coletivo (EC 141/2026)</div><div class="form-grid">' +
+        campo('ct-ec-sind', 'Sindicato do Acordo Coletivo', null, 'form-full') + campo('ct-ec-scnpj', 'CNPJ do sindicato') + campo('ct-ec-data', 'Data do aditivo (assinatura)', '<input type="date" id="ct-ec-data">') +
+        campo('ct-ec-vi', 'Vigência do acordo — início', '<input type="date" id="ct-ec-vi">') + campo('ct-ec-vf', 'Vigência do acordo — fim', '<input type="date" id="ct-ec-vf">') +
+        campo('ct-ec-hor', 'Horários da escala (um por linha)', '<textarea id="ct-ec-hor" rows="3"></textarea>', 'form-full') +
+        '<div class="form-group form-full"><label style="display:flex;gap:6px;align-items:center;text-transform:none;cursor:pointer;"><input type="checkbox" id="ct-ec-folga" style="width:auto;" checked> Informar os 2 dias de descanso de cada funcionário pela escala do cadastro (quando a escala tiver 2 folgas)</label></div>' +
+      '</div></div>' +
       '<div class="ct-v-sind"><div class="ct-sec">Sindicato</div><div class="form-grid">' + campo('ct-sind', 'Nome do sindicato', null, 'form-full') + '</div></div>' +
       '<div class="ct-v-cargo"><div class="ct-sec">Descrição de cargo</div><div class="form-grid">' +
       campo('ct-cargok', 'Cargo', '<select id="ct-cargok">' + CARGOS.map(function (x) { return '<option value="' + x.k + '">' + esc(x.t) + '</option>'; }).join('') + '</select>') + campo('ct-gestor', 'Gestor(a) imediato(a) (nome)') + '</div></div>' +
@@ -25684,8 +25691,8 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     ctrModelo();
   };
   window.ctrMultiTodos = function (g) { document.querySelectorAll('.ct-mchk').forEach(function (c) { c.checked = g === 'doc' ? !!MODELOS[c.value].g : false; }); ctrModelo(); };
-  var VIS = { ctr: ['padrao', 'hibrido', 'motorista'], local: ['padrao', 'hibrido', 'motorista'], jor: ['padrao', 'hibrido', 'motorista', 'comp', 'prorhe', 'ficha'], sal: ['padrao', 'hibrido', 'motorista', 'prorhe', 'ficha', 'cargo', 'contasal'], contasal: ['contasal'],
-    hor: ['comp', 'prorhe'], prorhe: ['prorhe'], rep: ['comp', 'prorhe', 'cargo', 'unif', 'regint'], lgpd: ['lgpd'], comp: ['vt', 'ir', 'ficha', 'imagem', 'lgpd'], ficha: ['ficha'], deps: ['ir', 'ficha'], sind: ['oposicao'], cargo: ['cargo'], vt: ['vt'], unif: ['unif'] };
+  var VIS = { ctr: ['padrao', 'hibrido', 'motorista'], local: ['padrao', 'hibrido', 'motorista'], jor: ['padrao', 'hibrido', 'motorista', 'comp', 'prorhe', 'ficha'], sal: ['padrao', 'hibrido', 'motorista', 'prorhe', 'ficha', 'cargo', 'contasal'], contasal: ['contasal'], ec141: ['aditec141'],
+    hor: ['comp', 'prorhe'], prorhe: ['prorhe'], rep: ['comp', 'prorhe', 'cargo', 'unif', 'regint', 'aditec141'], lgpd: ['lgpd'], comp: ['vt', 'ir', 'ficha', 'imagem', 'lgpd'], ficha: ['ficha'], deps: ['ir', 'ficha'], sind: ['oposicao'], cargo: ['cargo'], vt: ['vt'], unif: ['unif'] };
   window.ctrModelo = function () {
     var m = mod(), MS = mods(), tem = function (L) { return MS.some(function (x) { return L.indexOf(x) !== -1; }); };
     Object.keys(VIS).forEach(function (k) { document.querySelectorAll('#modal-ctr .ct-v-' + k).forEach(function (x) { x.style.display = tem(VIS[k]) ? '' : 'none'; }); });
@@ -25792,6 +25799,10 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     ['ct-rg', 'ct-rgem', 'ct-nas', 'ct-ec', 'ct-rua', 'ct-num', 'ct-compl', 'ct-bairro', 'ct-cidade', 'ct-uf', 'ct-cep', 'ct-sexo', 'ct-cor', 'ct-escol', 'ct-defic', 'ct-natural', 'ct-nacion', 'ct-pai', 'ct-mae', 'ct-titulo', 'ct-pis', 'ct-tel', 'ct-telres', 'ct-mat', 'ct-cbo', 'ct-banco', 'ct-deps', 'ct-prorext', 'ct-gestor'].forEach(function (i) { sv(i, ''); });
     sv('ct-cid', ls('rh_ctr_cid') || 'São Paulo'); if (el('ct-data-modo')) el('ct-data-modo').value = 'adm'; vtLimpar(); tuPreencher(null);
     sv('ct-rep', ls('rh_ctr_rep')); sv('ct-sind', ls('rh_ctr_sind') || 'SINDICATO DOS EMPREGADOS NO COMÉRCIO DE GUARULHOS'); if (el('ct-cs-banco')) { sv('ct-cs-banco', ls('rh_ctr_csbanco') || 'Banco Itaú Unibanco S.A.'); sv('ct-cs-ag', ls('rh_ctr_csag')); } sv('ct-e-tel', ls('rh_ctr_etel')); sv('ct-e-mail', ls('rh_ctr_email')); sv('ct-prazo', ls('rh_ctr_prazo') || 'prazo indeterminado');
+    var EC = {}; try { EC = JSON.parse(ls('rh_ctr_ec141') || '{}'); } catch (e) {}
+    sv('ct-ec-sind', EC.sind || 'SINDICATO DOS EMPREGADOS NO COMÉRCIO DE GUARULHOS'); sv('ct-ec-scnpj', EC.scnpj || '49.088.818/0001-05'); sv('ct-ec-data', EC.data || hoje());
+    sv('ct-ec-vi', EC.vi || '2026-12-16'); sv('ct-ec-vf', EC.vf || '2027-08-31'); sv('ct-ec-hor', EC.hor || 'Das 08:00h às 18:00h – com uma hora de intervalo – 4 dias\nDas 10:00h às 17:48h – com uma hora de intervalo – 1 dia OU\nDas 08:12h às 16:00h – com uma hora de intervalo – 1 dia');
+    if (el('ct-ec-folga')) el('ct-ec-folga').checked = EC.folga !== false;
     if (m) { var r = document.querySelector('input[name="ct-mod"][value="' + m + '"]'); if (r) r.checked = true; }
     el('ct-f-func').innerHTML = ''; ctrFiltro('ini'); ctrModelo(); ctrLocal(); ctrDatas();
     if (E.length === 1) { el('ct-f-emp').value = E[0].id; ctrFiltro('emp'); }
@@ -26069,6 +26080,22 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       s += P('Declaramos que as informações acima são verdadeiras e colocamo-nos à disposição para quaisquer esclarecimentos que se fizerem necessários.');
       s += P('Atenciosamente,');
       s += '<table class="nb" style="width:100%;border-collapse:collapse;margin-top:30pt;"><tr><td style="width:55%;vertical-align:bottom;padding:0 20pt 0 0;border:0;text-align:left;font-size:10pt;">' + (window.rhAssImg ? rhAssImg({ b: 2, al: 'l' }) : '') + '<span style="display:block;border-top:1px solid #333;padding-top:4px;"><b>' + (rhN || '&nbsp;') + '</b><br>Recursos Humanos<br>' + esc(d.eRazao || 'BIN EMBALAGENS') + (cfgAD.rhTel ? '<br>WhatsApp ' + esc(cfgAD.rhTel) : '') + '</span></td><td style="vertical-align:bottom;text-align:right;border:0;padding:0 8pt 0 0;">' + carimbo + '</td></tr></table>';
+    } else if (M === 'aditec141') {
+      var EC = d.ec || {}, ecL = String(EC.hor || '').split(/\n/).map(function (x) { return x.trim(); }).filter(Boolean);
+      var empN = c(d.eRazao), locE = (d.eCid ? esc(d.eCid) : (d.cid ? esc(d.cid) : '______________________')) + ', ' + dataExt(EC.data) + '.';
+      s += P('Adequação à Emenda Constitucional nº 141/2026 e ao Acordo Coletivo de Trabalho', 'c sub');
+      s += linhaDados([[['Empregador', d.eRazao, 2], ['CNPJ', d.eCnpj]], [['Empregado(a)', d.nome, 2], ['CPF', d.cpf]], [['Função', d.cargo], ['CTPS', ctps], ['Admissão', br(d.ini)]]]);
+      s += P('Pelo presente instrumento, de um lado ' + empN + ', inscrita no CNPJ sob nº ' + c(d.eCnpj) + ', doravante denominada <b>EMPREGADORA</b>, e de outro ' + c(d.nome) + ', inscrito(a) no CPF sob nº ' + c(d.cpf) + ', doravante denominado(a) <b>EMPREGADO(A)</b>, resolvem aditar o contrato individual de trabalho firmado entre as partes, mediante as cláusulas e condições seguintes:');
+      s += P('<b>CLÁUSULA PRIMEIRA – DO OBJETO.</b> O presente termo aditivo tem por objeto adequar a duração do trabalho, a escala e o repouso semanal remunerado do(a) EMPREGADO(A) às alterações instituídas pela <b>Emenda Constitucional nº 141/2026</b> e ao <b>Acordo Coletivo de Trabalho</b> celebrado entre a EMPREGADORA e o ' + c(EC.sind) + (EC.scnpj ? ', CNPJ nº ' + c(EC.scnpj) : '') + ', com vigência de ' + c(br(EC.vi), '___/___/______') + ' a ' + c(br(EC.vf), '___/___/______') + ', com fundamento no art. 7º, incisos XIII e XXVI, da Constituição Federal e nos arts. 611 e seguintes da CLT.');
+      s += P('<b>CLÁUSULA SEGUNDA – DA JORNADA E DA ESCALA.</b> A partir de ' + c(br(EC.vi), '___/___/______') + ', fica extinta a escala 6x1 (seis dias de trabalho por um de descanso). O(A) EMPREGADO(A) cumprirá a semana de trabalho em <b>5 (cinco) dias</b>, com <b>2 (dois) dias de descanso semanal remunerado</b>' + (EC.dias ? ', que serão, em regra, <b>' + esc(EC.dias) + '</b>' : ' (preferencialmente aos sábados e domingos ou domingos e segundas-feiras)') + ', observados os seguintes horários:');
+      s += ecL.length ? '<table class="jor">' + ecL.map(function (x) { return '<tr><td>' + esc(x) + '</td></tr>'; }).join('') + '</table>' : P('____________________________________________________________');
+      s += P('<b>Parágrafo único.</b> A distribuição dos dias de trabalho e de descanso poderá ser organizada em escala de revezamento, conforme a necessidade da loja/setor, respeitados os limites do Acordo Coletivo e a comunicação prévia ao(à) EMPREGADO(A).');
+      s += P('<b>CLÁUSULA TERCEIRA – DA IRREDUTIBILIDADE SALARIAL.</b> Nos termos do art. 7º, inciso VI, da Constituição Federal, a redução da carga horária semanal e a concessão de dois dias de descanso semanal remunerado <b>não acarretam qualquer redução</b> do salário nominal' + (d.sal ? ', que permanece em <b>R$ ' + esc(String(d.sal).replace(/^R\$\s*/, '')) + '</b>' + (d.salExt ? ' (' + esc(d.salExt) + ')' : '') : '') + ', do piso salarial da categoria ou da remuneração do(a) EMPREGADO(A).');
+      s += P('<b>CLÁUSULA QUARTA – DA CIÊNCIA E ADESÃO.</b> O(A) EMPREGADO(A) declara que tomou ciência, por escrito, do inteiro teor do Acordo Coletivo de Trabalho mencionado, ao qual fica subordinado(a), e que teve a oportunidade de esclarecer suas dúvidas com o RH.');
+      s += P('<b>CLÁUSULA QUINTA – DA REVISÃO.</b> Sobrevindo lei que regulamente especificamente a matéria, ou novo acordo ou convenção coletiva, as condições deste termo serão revistas para adequação.');
+      s += P('<b>CLÁUSULA SEXTA – DAS DEMAIS CONDIÇÕES.</b> Permanecem inalteradas todas as demais cláusulas e condições do contrato de trabalho que não conflitem com o presente termo aditivo.');
+      s += P('E, por estarem de pleno acordo, as partes assinam o presente termo aditivo, inclusive por meio eletrônico, para que produza seus efeitos legais.');
+      s += '<div class="nb">' + P(locE, 'c dt') + ass2([d.nome ? esc(d.nome) + '<br>EMPREGADO(A)' : 'EMPREGADO(A)', (window.rhAssEmp ? rhAssEmp({ b: 2 }) : '') + (d.rep ? esc(d.rep) + '<br>' : '') + (d.eRazao ? esc(d.eRazao) : 'EMPREGADORA') + '<br>EMPREGADORA']) + '</div>';
     } else if (M === 'regint') {
       s += P('Código: <b>RH 81</b> &nbsp;·&nbsp; Versão 05 &nbsp;·&nbsp; Revisão 03/03/2026', 'c sub');
       s += linhaDados([[['Empresa', d.eRazao, 2], ['CNPJ', d.eCnpj]], [['Colaborador(a)', d.nome, 2], ['CPF', d.cpf]], [['Função', d.cargo], ['CTPS', ctps], ['Admissão', br(d.ini)]]]);
@@ -26148,6 +26175,21 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     var H = DB.g(K_HIST).filter(function (x) { return x.fid === fid && x.vt && (x.mod === 'vt' || x.vt.op || (x.vt.ida || []).some(function (y) { return y.on; })); });
     vtPreencher(H.length ? H[H.length - 1].vt : {});
   };
+  // aditivo EC 141/2026: dados do acordo (guardados para os próximos) + dias de descanso pela escala do cadastro
+  var DSN = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+  function ecColetar() {
+    if (!el('ct-ec-sind')) return null;
+    var o = { sind: v('ct-ec-sind').toUpperCase(), scnpj: v('ct-ec-scnpj'), data: v('ct-ec-data'), vi: v('ct-ec-vi'), vf: v('ct-ec-vf'), hor: el('ct-ec-hor').value.trim(), folga: el('ct-ec-folga').checked };
+    ls('rh_ctr_ec141', JSON.stringify(o));
+    o.dias = '';
+    if (o.folga) {
+      try {
+        var f = pessoaCt(v('ct-f-func')), e = f && f.escala ? f.escala : '';
+        if (e && window.escRegra) { var R = escRegra(e); if (R && !R.x1236 && R.folgas && R.folgas.length === 2) { var F = R.folgas.slice().sort(function (a, b) { return ((a + 6) % 7) - ((b + 6) % 7); }); if (F.indexOf(6) !== -1 && F.indexOf(0) !== -1) F = [6, 0]; o.dias = DSN[F[0]] + ' e ' + DSN[F[1]]; } }
+      } catch (x) {}
+    }
+    return o;
+  }
   function coletar() {
     return {
       mod: mod(), fid: v('ct-f-func'), nome: v('ct-nome').toUpperCase(), cpf: v('ct-cpf'), ctps: v('ct-ctps'), end: v('ct-end'), cargo: v('ct-cargo').toUpperCase(), cnh: v('ct-cnh'), cnhCat: v('ct-cnhcat'), cnhVal: v('ct-cnhval'),
@@ -26158,7 +26200,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       cid: (function (c) { if (c) ls('rh_ctr_cid', c); return c; })(v('ct-cid')), data: v('ct-data'), prorr: el('ct-prorr').checked, menor: el('ct-menor').checked,
       rep: v('ct-rep'), eTel: v('ct-e-tel'), eMail: v('ct-e-mail'), prazo: v('ct-prazo'), prorExt: v('ct-prorext'), sind: v('ct-sind').toUpperCase(), csBanco: (function (b) { if (b) ls('rh_ctr_csbanco', b); return b; })(v('ct-cs-banco')), csAg: (function (a) { ls('rh_ctr_csag', a); return a; })(v('ct-cs-ag')), cargoK: v('ct-cargok'), gestor: v('ct-gestor').toUpperCase(),
       rg: v('ct-rg'), rgEm: v('ct-rgem'), nas: v('ct-nas'), ec: v('ct-ec'), rua: v('ct-rua'), num: v('ct-num'), compl: v('ct-compl'), bairro: v('ct-bairro'), cidade: v('ct-cidade'), uf: v('ct-uf'), cep: v('ct-cep'),
-      sexo: v('ct-sexo'), cor: v('ct-cor'), escol: v('ct-escol'), defic: v('ct-defic'), natural: v('ct-natural'), nacion: v('ct-nacion'), pai: v('ct-pai'), mae: v('ct-mae'), titulo: v('ct-titulo'), pis: v('ct-pis'), tel: v('ct-tel'), telRes: v('ct-telres'), mat: v('ct-mat'), cbo: v('ct-cbo'), banco: v('ct-banco'), deps: (el('ct-deps') || {}).value || '', vt: vtColetar(), tu: tuColetar(), capa: el('ct-capa') ? el('ct-capa').checked : true
+      sexo: v('ct-sexo'), cor: v('ct-cor'), escol: v('ct-escol'), defic: v('ct-defic'), natural: v('ct-natural'), nacion: v('ct-nacion'), pai: v('ct-pai'), mae: v('ct-mae'), titulo: v('ct-titulo'), pis: v('ct-pis'), tel: v('ct-tel'), telRes: v('ct-telres'), mat: v('ct-mat'), cbo: v('ct-cbo'), banco: v('ct-banco'), deps: (el('ct-deps') || {}).value || '', vt: vtColetar(), tu: tuColetar(), capa: el('ct-capa') ? el('ct-capa').checked : true, ec: ecColetar()
     };
   }
   // vários documentos do mesmo funcionário num só arquivo (cada um começa em página nova, com a logo)
