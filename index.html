@@ -30114,5 +30114,397 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   setInterval(botao, 1500); setTimeout(botao, 800);
 })();
 </script>
+<script>
+/* ═══════ INDICADORES — atrasos, saídas antecipadas, faltas, atestados, advertências e suspensões ═══════
+   • Por funcionário e por departamento, por período (competência = mês da folha).
+   • Origens: 📥 planilha (ex.: relatório r06 do Pontotel — atrasos/saídas; ou qualquer planilha com colunas de faltas,
+     atestados, advertências, suspensões), 📊 folha (Conferência da folha / Lançamentos do mês), ⚠️ advertências emitidas
+     no sistema (automático) e ➕ lançamento manual.
+   • Registros em 'indicadores-oc' (sincronizado): {id, pk, nome, dep, comp:'AAAA-MM', data, tipo, qtd, dias, origem, lote, arq, obs}
+     tipo: atraso|saida (qtd em minutos) · falta (dias) · atest (quantidade, dias opcional) · adv (quantidade) · susp (dias)
+   Nada do sistema é apagado; reimportar a mesma competência/origem substitui só aquela importação. */
+(function () {
+  var K = 'indicadores-oc';
+  if (window.RT && RT.LIST && RT.LIST.indexOf(K) === -1) { RT.LIST.push(K); if (RT.ALL && RT.ALL.indexOf(K) === -1) RT.ALL.push(K); }
+  var TIP = {
+    atraso: { t: 'Atrasos', u: 'h', ic: '⏰', cor: '#e65100' },
+    saida: { t: 'Saídas antecipadas', u: 'h', ic: '🏃', cor: '#ef6c00' },
+    falta: { t: 'Faltas', u: 'dias', ic: '🚫', cor: '#c62828' },
+    atest: { t: 'Atestados', u: 'qtd', ic: '🩺', cor: '#1565c0' },
+    adv: { t: 'Advertências', u: 'qtd', ic: '⚠️', cor: '#6a1b9a' },
+    susp: { t: 'Suspensões', u: 'dias', ic: '⛔', cor: '#4e342e' }
+  };
+  var ORD = ['atraso', 'saida', 'falta', 'atest', 'adv', 'susp'];
+  var ORIG = { planilha: '📥 Planilha', folha: '📊 Conferência da folha', lanc: '📝 Lançamentos do mês', adv: '⚠️ Advertência do sistema', manual: '➕ Manual' };
+  var MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  function el(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function nrm(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+  function dig(s) { return String(s == null ? '' : s).replace(/\D/g, ''); }
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function uidL() { return typeof uid === 'function' ? uid() : Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function compTxt(c) { return c ? MES[+c.slice(5, 7) - 1] + '/' + c.slice(0, 4) : ''; }
+  function hm(min) { min = Math.round(min || 0); return Math.floor(min / 60) + 'h' + pad(min % 60); }
+  function nfmt(n) { return (Math.round(n * 10) / 10).toString().replace('.', ','); }
+  function fmt(tipo, v) { return TIP[tipo].u === 'h' ? (v ? hm(v) : '—') : (v ? nfmt(v) : '—'); }
+  // "05:11" / "5h11" / "2,5" (horas decimais) / Date do Excel → minutos
+  function minutos(v) {
+    if (v == null || v === '') return 0;
+    if (v instanceof Date) return v.getHours() * 60 + v.getMinutes();
+    if (typeof v === 'number') return v < 1 ? Math.round(v * 1440) : Math.round(v * 60);
+    var s = String(v).trim().toLowerCase().replace(/\s+/g, '');
+    var m = s.match(/^(-?\d+)[:h](\d{1,2})/); if (m) return (+m[1]) * 60 + (+m[2]) * (m[1][0] === '-' ? -1 : 1);
+    var n = parseFloat(s.replace(',', '.')); return isNaN(n) ? 0 : Math.round(n * 60);
+  }
+  function numero(v) { if (typeof v === 'number') return v; var n = parseFloat(String(v || '').replace(/\./g, '').replace(',', '.')); if (isNaN(n)) { n = parseFloat(String(v || '').replace(',', '.')); } return isNaN(n) ? 0 : n; }
+  function lista() { return DB.g(K) || []; }
+  // ── pessoas ──
+  var _P = null;
+  function pessoas() {
+    var L = [];
+    DB.g('funcionarios').forEach(function (f) { if (f._ext) return; L.push({ pk: 'f:' + f.id, n: f.n || '', cpf: dig(f.cpf), g: 'CLT', dep: window.rhDeptoDe ? rhDeptoDe(f) : '', car: f.car || '', at: f.st !== 'Desligado' }); });
+    DB.g('colab-ext').forEach(function (c) { L.push({ pk: 'x:' + c.id, n: c.n || '', cpf: dig(c.cpf), g: c.tipo === 'agencia' ? 'Agência' : 'Sem registro', dep: window.rhDeptoDe ? rhDeptoDe(c) : '', car: c.car || '', at: (c.st || 'Ativo') === 'Ativo' }); });
+    return L;
+  }
+  function mapaP() { var M = {}; pessoas().forEach(function (p) { M[p.pk] = p; }); return M; }
+  function acharPessoa(nome, cpf, P) {
+    P = P || pessoas(); var c = dig(cpf); if (c && c.length < 11) c = c.padStart(11, '0');
+    if (c && c.length === 11) { var x = P.filter(function (p) { return p.cpf && p.cpf.padStart(11, '0') === c; }); if (x.length === 1) return x[0]; }
+    var n = nrm(nome).replace(/\b(adm|j\.?a)\b\.?$/, '').trim(); if (!n) return null;
+    var y = P.filter(function (p) { return nrm(p.n) === n; }); if (y.length === 1) return y[0];
+    y = P.filter(function (p) { var a = nrm(p.n).split(' '), b = n.split(' '); return a[0] === b[0] && b.length >= 2 && b.slice(1).every(function (w) { return w.length < 3 || a.indexOf(w) !== -1; }); });
+    return y.length === 1 ? y[0] : null;
+  }
+  function depDeLocal(local) { var m = String(local || '').match(/\bL\s?(\d+)\b/i); var D = DB.g('departamentos').map(function (d) { return d.nome; }); if (m) { var k = D.find(function (d) { return nrm(d) === 'l' + m[1]; }); if (k) return k; } return String(local || '').trim(); }
+  // advertências emitidas no menu Advertência (automático)
+  function advSistema() {
+    return (DB.g('advertencias') || []).filter(function (a) { return a.data && (a.fid || a.nome); }).map(function (a) {
+      return { id: 'adv-' + (a.id || a.data + a.fid), pk: a.fid ? 'f:' + a.fid : '', nome: a.nome || '', comp: a.data.slice(0, 7), data: a.data, tipo: 'adv', qtd: 1, origem: 'adv', obs: (a.mot || []).join(', ') };
+    });
+  }
+  function todas() { return lista().concat(advSistema()); }
+
+  // ── estado da tela ──
+  var ST = { de: '', ate: '', dep: '', g: '', aba: 'dep', ord: 'falta', q: '', desc: true };
+  function compsPadrao() { var h = new Date(), c = h.getFullYear() + '-' + pad(h.getMonth() + 1), u = lista().map(function (o) { return o.comp || ''; }).filter(Boolean).sort().pop(); ST.de = ST.ate = u || c; }
+  function pct(n) { return (Math.round(n * 100) / 100).toFixed(2).replace('.', ','); }
+  function nMeses() { var a = ST.de.split('-'), b = ST.ate.split('-'); return Math.max(1, (+b[0] - +a[0]) * 12 + (+b[1] - +a[1]) + 1); }
+  function calcular() {
+    var M = mapaP(), R = { pes: {}, dep: {}, tot: {} };
+    ORD.forEach(function (t) { R.tot[t] = 0; }); R.tot.atDias = 0;
+    todas().forEach(function (o) {
+      if (!o.comp || o.comp < ST.de || o.comp > ST.ate) return;
+      var p = o.pk ? M[o.pk] : null, dep = p ? (p.dep || '(sem departamento)') : (o.dep || '(fora do cadastro)'), g = p ? p.g : '';
+      if (ST.dep && dep !== ST.dep) return; if (ST.g && g !== ST.g) return;
+      var k = o.pk || ('n:' + nrm(o.nome));
+      var r = R.pes[k] = R.pes[k] || { k: k, pk: o.pk, n: p ? p.n : o.nome, dep: dep, car: p ? p.car : '', g: g, at: p ? p.at : true, v: {}, atDias: 0, oc: [] };
+      r.v[o.tipo] = (r.v[o.tipo] || 0) + (+o.qtd || 0); if (o.tipo === 'atest') r.atDias += +o.dias || 0; r.oc.push(o);
+      var d = R.dep[dep] = R.dep[dep] || { dep: dep, v: {}, atDias: 0, pes: {} };
+      d.v[o.tipo] = (d.v[o.tipo] || 0) + (+o.qtd || 0); if (o.tipo === 'atest') d.atDias += +o.dias || 0; d.pes[k] = 1;
+      R.tot[o.tipo] += +o.qtd || 0; if (o.tipo === 'atest') R.tot.atDias += +o.dias || 0;
+    });
+    // efetivo (pessoas ativas) por departamento para o índice de absenteísmo
+    var ef = {}; pessoas().forEach(function (p) { if (!p.at) return; if (ST.g && p.g !== ST.g) return; var d = p.dep || '(sem departamento)'; ef[d] = (ef[d] || 0) + 1; });
+    var dias = 22 * nMeses();
+    Object.keys(R.dep).forEach(function (d) { R.dep[d].ef = ef[d] || 0; });
+    Object.keys(ef).forEach(function (d) { if (!R.dep[d] && (!ST.dep || ST.dep === d)) R.dep[d] = { dep: d, v: {}, atDias: 0, pes: {}, ef: ef[d] }; });
+    function abs(v, atD, efv) { var aus = (v.falta || 0) + (atD || v.atest || 0); return efv ? aus * 100 / (efv * dias) : 0; }
+    Object.keys(R.dep).forEach(function (d) { R.dep[d].abs = abs(R.dep[d].v, R.dep[d].atDias, R.dep[d].ef); });
+    Object.keys(R.pes).forEach(function (k) { var p = R.pes[k]; p.abs = abs(p.v, p.atDias, 1); p.aus = (p.v.falta || 0) + (p.atDias || p.v.atest || 0); });
+    var efT = Object.keys(R.dep).reduce(function (s, d) { return s + (R.dep[d].ef || 0); }, 0);
+    R.absT = abs(R.tot, R.tot.atDias, efT); R.efT = efT; R.dias = dias;
+    return R;
+  }
+
+  function injetar() {
+    if (el('modal-ind')) return;
+    var st = document.createElement('style');
+    st.textContent = '#modal-ind .kp{flex:1;min-width:120px;border:1px solid var(--gray-200);border-radius:10px;padding:8px 12px;background:#fff}#modal-ind .kp b{display:block;font-size:20px}#modal-ind .kp span{font-size:11.5px;color:var(--gray-600)}' +
+      '#modal-ind table.it{width:100%;border-collapse:collapse;font-size:12.5px}#modal-ind table.it th{position:sticky;top:0;background:#faf7f0;z-index:1;cursor:pointer;white-space:nowrap;padding:6px;border-bottom:2px solid #e6dcc3;text-align:right}#modal-ind table.it th:first-child,#modal-ind table.it td:first-child{text-align:left}' +
+      '#modal-ind table.it td{padding:5px 6px;border-bottom:1px solid #f0f0f0;text-align:right;white-space:nowrap}#modal-ind table.it tr:hover td{background:#fffaf0}#modal-ind .al{color:#c62828;font-weight:700}#modal-ind .bar{display:inline-block;height:7px;border-radius:4px;vertical-align:middle;margin-left:5px}' +
+      '#modal-ind .ab{display:flex;gap:4px;border-bottom:2px solid #eee;margin:10px 0 6px}#modal-ind .ab button{border:0;background:none;padding:7px 12px;font-weight:600;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px;color:#666}#modal-ind .ab button.on{border-color:#7a1215;color:#7a1215}';
+    document.head.appendChild(st);
+    document.body.insertAdjacentHTML('beforeend', '<div class="modal-bg" id="modal-ind"><div class="modal" style="max-width:1300px;width:97vw;">' +
+      '<div class="modal-header"><span class="modal-title">📈 Indicadores de frequência e disciplina</span><button class="modal-close" onclick="closeModal(\'modal-ind\')">×</button></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;">' +
+        '<label style="display:flex;gap:4px;align-items:center;text-transform:none;margin:0;font-size:12.5px;">De <input type="month" id="ind-de" onchange="rhIndFiltro()" style="width:auto;"></label>' +
+        '<label style="display:flex;gap:4px;align-items:center;text-transform:none;margin:0;font-size:12.5px;">até <input type="month" id="ind-ate" onchange="rhIndFiltro()" style="width:auto;"></label>' +
+        '<select id="ind-dep" onchange="rhIndFiltro()" style="width:auto;"></select><select id="ind-g" onchange="rhIndFiltro()" style="width:auto;"><option value="">Todos os vínculos</option><option>CLT</option><option>Sem registro</option><option>Agência</option></select>' +
+        '<span style="flex:1;"></span><button class="btn btn-outline btn-sm" onclick="rhIndImportar()">📥 Importar planilha</button><button class="btn btn-outline btn-sm" onclick="rhIndFolha()">📊 Puxar da folha</button>' +
+        '<button class="btn btn-outline btn-sm" onclick="rhIndNovo()">➕ Lançar ocorrência</button><button class="btn btn-outline btn-sm" onclick="rhIndExcel()">⬇️ Excel</button><button class="btn btn-primary btn-sm" onclick="rhIndImprimir()">🖨️ Imprimir</button></div>' +
+      '<div id="ind-kp" style="display:flex;gap:8px;flex-wrap:wrap;"></div>' +
+      '<div class="ab"><button data-a="dep" onclick="rhIndAba(\'dep\')">🏬 Por departamento</button><button data-a="pes" onclick="rhIndAba(\'pes\')">👤 Por funcionário</button><button data-a="mes" onclick="rhIndAba(\'mes\')">📅 Mês a mês</button><button data-a="imp" onclick="rhIndAba(\'imp\')">🗂️ Importações e lançamentos</button></div>' +
+      '<div id="ind-corpo" style="max-height:52vh;overflow:auto;"></div>' +
+      '</div></div>');
+  }
+  window.rhIndAbrir = function () {
+    injetar(); if (!ST.de) compsPadrao();
+    var D = {}; pessoas().forEach(function (p) { if (p.dep) D[p.dep] = 1; }); lista().forEach(function (o) { if (!o.pk && o.dep) D[o.dep] = 1; });
+    el('ind-dep').innerHTML = '<option value="">Todos os departamentos</option>' + Object.keys(D).sort(function (a, b) { return a.localeCompare(b, 'pt-BR', { numeric: true }); }).map(function (d) { return '<option' + (d === ST.dep ? ' selected' : '') + '>' + esc(d) + '</option>'; }).join('');
+    el('ind-de').value = ST.de; el('ind-ate').value = ST.ate; el('ind-g').value = ST.g;
+    render(); el('modal-ind').classList.add('open');
+  };
+  window.rhIndFiltro = function () { ST.de = el('ind-de').value || ST.de; ST.ate = el('ind-ate').value || ST.ate; if (ST.de > ST.ate) { var t = ST.de; ST.de = ST.ate; ST.ate = t; } ST.dep = el('ind-dep').value; ST.g = el('ind-g').value; render(); };
+  window.rhIndAba = function (a) { ST.aba = a; render(); };
+  window.rhIndOrd = function (c) { if (ST.ord === c) ST.desc = !ST.desc; else { ST.ord = c; ST.desc = true; } render(); };
+  window.rhIndBusca = function (v) { ST.q = v; render(true); };
+  function barra(v, max, cor) { return max > 0 && v > 0 ? '<span class="bar" style="width:' + Math.max(3, Math.round(v * 60 / max)) + 'px;background:' + cor + ';"></span>' : ''; }
+  // limites para destacar (por mês no período)
+  function alerta(t, v, meses) { var L = { atraso: 120, saida: 120, falta: 1, atest: 2, adv: 1, susp: 1 }; return v >= L[t] * (t === 'adv' || t === 'susp' ? 1 : meses); }
+  function render(soCorpo) {
+    var R = calcular(), nm = nMeses();
+    document.querySelectorAll('#modal-ind .ab button').forEach(function (b) { b.classList.toggle('on', b.dataset.a === ST.aba); });
+    if (!soCorpo) el('ind-kp').innerHTML = ORD.map(function (t) {
+      var v = R.tot[t]; return '<div class="kp"><span>' + TIP[t].ic + ' ' + TIP[t].t + '</span><b style="color:' + TIP[t].cor + ';">' + (TIP[t].u === 'h' ? hm(v) : nfmt(v)) + '</b><span>' + (TIP[t].u === 'h' ? 'horas' : TIP[t].u === 'dias' ? 'dia(s)' : 'registro(s)') + (t === 'atest' && R.tot.atDias ? ' · ' + nfmt(R.tot.atDias) + ' dia(s)' : '') + '</span></div>';
+    }).join('') + '<div class="kp"><span>📉 Absenteísmo</span><b style="color:#7a1215;">' + pct(R.absT) + '%</b><span>faltas + atestados ÷ (' + R.efT + ' pessoas × ' + R.dias + ' dias úteis)</span></div>';
+    var c = el('ind-corpo'), h = '';
+    var cols = function (pre) { return ORD.map(function (t) { return '<th onclick="rhIndOrd(\'' + t + '\')">' + TIP[t].ic + ' ' + TIP[t].t + (ST.ord === t ? (ST.desc ? ' ▼' : ' ▲') : '') + '</th>'; }).join('') + '<th onclick="rhIndOrd(\'abs\')">Absenteísmo' + (ST.ord === 'abs' ? (ST.desc ? ' ▼' : ' ▲') : '') + '</th>'; };
+    var sortF = function (a, b) { var x = ST.ord === 'abs' ? a.abs : (a.v[ST.ord] || 0), y = ST.ord === 'abs' ? b.abs : (b.v[ST.ord] || 0); return (ST.desc ? y - x : x - y) || (a.n || a.dep).localeCompare(b.n || b.dep, 'pt-BR'); };
+    if (ST.aba === 'dep') {
+      var D = Object.keys(R.dep).map(function (k) { return R.dep[k]; }).sort(sortF), mx = {}; ORD.forEach(function (t) { mx[t] = Math.max.apply(null, [0].concat(D.map(function (d) { return d.v[t] || 0; }))); });
+      h = '<table class="it"><thead><tr><th onclick="rhIndOrd(\'dep\')">Departamento</th><th>Pessoas</th>' + cols() + '</tr></thead><tbody>' + (D.length ? D.map(function (d) {
+        return '<tr><td><a href="#" onclick="rhIndVerDep(\'' + esc(d.dep).replace(/'/g, "\\'") + '\');return false;"><b>' + esc(d.dep) + '</b></a></td><td>' + (d.ef || '—') + '</td>' + ORD.map(function (t) { return '<td>' + fmt(t, d.v[t] || 0) + barra(d.v[t] || 0, mx[t], TIP[t].cor) + '</td>'; }).join('') + '<td' + (d.abs >= 3 ? ' class="al"' : '') + '>' + (d.ef ? pct(d.abs) + '%' : '—') + '</td></tr>';
+      }).join('') : '<tr><td colspan="9" style="text-align:center;padding:20px;color:#999;">Sem dados no período. Use 📥 Importar planilha ou 📊 Puxar da folha.</td></tr>') + '</tbody></table>';
+    } else if (ST.aba === 'pes') {
+      var q = nrm(ST.q), P = Object.keys(R.pes).map(function (k) { return R.pes[k]; }).filter(function (p) { return !q || nrm(p.n).indexOf(q) !== -1; }).sort(sortF);
+      h = '<div style="margin-bottom:6px;"><input type="search" placeholder="🔍 Buscar funcionário" value="' + esc(ST.q) + '" oninput="rhIndBusca(this.value)" style="max-width:300px;"> <span style="font-size:12px;color:#888;">Em vermelho: acima de 2h de atraso/saída por mês, 1 falta por mês, 2 atestados por mês, ou qualquer advertência/suspensão.</span></div>' +
+        '<table class="it"><thead><tr><th>Funcionário</th><th style="text-align:left;">Departamento</th>' + cols() + '</tr></thead><tbody>' + (P.length ? P.map(function (p) {
+          return '<tr><td><a href="#" onclick="rhIndVer(\'' + esc(p.k) + '\');return false;"><b>' + esc(p.n) + '</b></a>' + (!p.pk ? ' <small style="color:#e65100;" title="Nome da planilha não encontrado no cadastro">fora do cadastro</small>' : '') + (p.at === false ? ' <small style="color:#999;">desligado</small>' : '') + '</td><td style="text-align:left;">' + esc(p.dep) + '</td>' +
+            ORD.map(function (t) { var v = p.v[t] || 0; return '<td' + (v && alerta(t, v, nm) ? ' class="al"' : '') + '>' + fmt(t, v) + '</td>'; }).join('') + '<td>' + (p.aus ? nfmt(p.aus) + ' d' : '—') + '</td></tr>';
+        }).join('') : '<tr><td colspan="9" style="text-align:center;padding:20px;color:#999;">Sem ocorrências no período.</td></tr>') + '</tbody></table>';
+      h = h.replace('>Absenteísmo', '>Dias ausente');
+    } else if (ST.aba === 'mes') {
+      var C = []; for (var d = ST.de; d <= ST.ate;) { C.push(d); var y = +d.slice(0, 4), m = +d.slice(5, 7) + 1; if (m > 12) { m = 1; y++; } d = y + '-' + pad(m); }
+      var MM = {}; C.forEach(function (x) { MM[x] = {}; });
+      var Mp = mapaP();
+      todas().forEach(function (o) { if (!MM[o.comp]) return; var p = o.pk ? Mp[o.pk] : null, dep = p ? (p.dep || '(sem departamento)') : (o.dep || '(fora do cadastro)'); if (ST.dep && dep !== ST.dep) return; if (ST.g && (p ? p.g : '') !== ST.g) return; MM[o.comp][o.tipo] = (MM[o.comp][o.tipo] || 0) + (+o.qtd || 0); });
+      var mx2 = {}; ORD.forEach(function (t) { mx2[t] = Math.max.apply(null, [0].concat(C.map(function (x) { return MM[x][t] || 0; }))); });
+      h = '<table class="it"><thead><tr><th>Competência</th>' + ORD.map(function (t) { return '<th>' + TIP[t].ic + ' ' + TIP[t].t + '</th>'; }).join('') + '</tr></thead><tbody>' + C.map(function (x) {
+        return '<tr><td><b>' + compTxt(x) + '</b></td>' + ORD.map(function (t) { return '<td>' + fmt(t, MM[x][t] || 0) + barra(MM[x][t] || 0, mx2[t], TIP[t].cor) + '</td>'; }).join('') + '</tr>';
+      }).join('') + '</tbody></table>';
+    } else {
+      var G = {}; lista().forEach(function (o) { var k = o.lote || o.id; (G[k] = G[k] || { k: k, origem: o.origem, comp: o.comp, arq: o.arq || '', em: o.em || '', n: 0, man: o.origem === 'manual' ? o : null }).n++; });
+      var L = Object.keys(G).map(function (k) { return G[k]; }).sort(function (a, b) { return (b.em || '').localeCompare(a.em || ''); });
+      var A = advSistema();
+      h = '<div style="font-size:12.5px;color:#666;margin-bottom:6px;">⚠️ As <b>advertências</b> emitidas no menu Advertência entram sozinhas (' + A.length + ' no total). Aqui ficam as importações e os lançamentos manuais — excluir uma importação tira só os dados dela.</div>' +
+        '<table class="it"><thead><tr><th>Origem</th><th style="text-align:left;">Competência</th><th style="text-align:left;">Arquivo / detalhe</th><th>Registros</th><th>Em</th><th></th></tr></thead><tbody>' + (L.length ? L.map(function (g) {
+          var det = g.man ? esc(g.man.nome) + ' · ' + TIP[g.man.tipo].t + ' ' + fmt(g.man.tipo, g.man.qtd) + (g.man.obs ? ' · ' + esc(g.man.obs) : '') : esc(g.arq);
+          return '<tr><td>' + (ORIG[g.origem] || g.origem) + '</td><td style="text-align:left;">' + compTxt(g.comp) + '</td><td style="text-align:left;white-space:normal;">' + det + '</td><td>' + g.n + '</td><td>' + (g.em ? new Date(g.em).toLocaleDateString('pt-BR') : '') + '</td><td><button class="btn-icon danger" title="Excluir" onclick="rhIndExcluirLote(\'' + esc(g.k) + '\')">✕</button></td></tr>';
+        }).join('') : '<tr><td colspan="6" style="text-align:center;padding:20px;color:#999;">Nenhuma importação ainda.</td></tr>') + '</tbody></table>';
+    }
+    c.innerHTML = h;
+  }
+  window.rhIndExcluirLote = function (k) {
+    var L = lista(), n = L.filter(function (o) { return (o.lote || o.id) === k; }).length;
+    if (!confirm('Excluir ' + n + ' registro(s) desta importação/lançamento dos indicadores?\n(Não apaga nada da folha nem do cadastro.)')) return;
+    DB.s(K, L.filter(function (o) { return (o.lote || o.id) !== k; })); render();
+  };
+  function detalhe(titulo, P) {
+    var oc = []; P.forEach(function (p) { oc = oc.concat(p.oc.map(function (o) { return Object.assign({ _n: p.n }, o); })); });
+    oc.sort(function (a, b) { return (b.comp + (b.data || '')).localeCompare(a.comp + (a.data || '')); });
+    var w = el('ind-det'); if (!w) { document.body.insertAdjacentHTML('beforeend', '<div class="modal-bg" id="modal-ind-det"><div class="modal" style="max-width:860px;"><div class="modal-header"><span class="modal-title" id="ind-det-t"></span><button class="modal-close" onclick="closeModal(\'modal-ind-det\')">×</button></div><div id="ind-det" style="max-height:65vh;overflow:auto;"></div></div></div>'); w = el('ind-det'); }
+    el('ind-det-t').textContent = titulo;
+    w.innerHTML = '<table class="table" style="width:100%;font-size:12.5px;"><thead><tr><th>Competência</th>' + (P.length > 1 ? '<th>Funcionário</th>' : '') + '<th>Ocorrência</th><th>Quantidade</th><th>Origem</th><th>Obs.</th></tr></thead><tbody>' + (oc.length ? oc.map(function (o) {
+      return '<tr><td>' + compTxt(o.comp) + (o.data ? '<br><small>' + o.data.split('-').reverse().join('/') + '</small>' : '') + '</td>' + (P.length > 1 ? '<td>' + esc(o._n) + '</td>' : '') + '<td>' + TIP[o.tipo].ic + ' ' + TIP[o.tipo].t + '</td><td><b>' + fmt(o.tipo, o.qtd) + '</b>' + (o.tipo === 'atest' && o.dias ? ' (' + nfmt(o.dias) + ' dia(s))' : '') + '</td><td>' + (ORIG[o.origem] || o.origem) + '</td><td>' + esc(o.obs || '') + '</td></tr>';
+    }).join('') : '<tr><td colspan="6" style="text-align:center;color:#999;">Sem ocorrências.</td></tr>') + '</tbody></table>';
+    el('modal-ind-det').classList.add('open');
+  }
+  window.rhIndVer = function (k) { var R = calcular(), p = R.pes[k]; if (p) detalhe('👤 ' + p.n + ' · ' + compTxt(ST.de) + ' a ' + compTxt(ST.ate), [p]); };
+  window.rhIndVerDep = function (d) { var R = calcular(); detalhe('🏬 ' + d + ' · ' + compTxt(ST.de) + ' a ' + compTxt(ST.ate), Object.keys(R.pes).map(function (k) { return R.pes[k]; }).filter(function (p) { return p.dep === d; })); };
+
+  // ── 📥 importar planilha ──
+  var IMP = null;
+  window.rhIndImportar = function () {
+    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.xls,.xlsx,.csv';
+    inp.onchange = function () { var f = inp.files[0]; if (!f) return; f.arrayBuffer().then(function (ab) { try { lerPlanilha(ab, f.name); } catch (e) { alert('Não consegui ler a planilha: ' + e.message); } }); };
+    inp.click();
+  };
+  var COLS = [['nome', /^nome|funcion[aá]rio|colaborador/], ['cpf', /cpf/], ['local', /local|loja|departamento|setor|lota[cç][aã]o/], ['data', /^data$|^dia$/],
+    ['atraso', /atraso/], ['saida', /sa[ií]da.*antecip|antecipad/], ['falta', /^(qtd\.?\s*)?(de\s*)?falta|faltas|aus[eê]ncia/], ['atest', /atestado/], ['atestd', /dias?.*atestado|atestado.*dias?/], ['adv', /advert/], ['susp', /suspens/]];
+  function lerPlanilha(ab, nome) {
+    if (!window.XLSX) { alert('A biblioteca de planilhas ainda não carregou. Tente de novo em alguns segundos.'); return; }
+    var wb = XLSX.read(ab, { type: 'array', cellDates: true }), melhor = null;
+    wb.SheetNames.forEach(function (sn) {
+      var A = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: false, defval: '' });
+      for (var i = 0; i < Math.min(15, A.length); i++) {
+        var H = A[i].map(function (x) { return nrm(x); }), mp = {};
+        COLS.forEach(function (c) { var j = H.findIndex(function (h, jj) { return h && c[1].test(h) && !(c[0] === 'falta' && /caixa|dsr|reflexo/.test(h)) && !(c[0] === 'atest' && /dias/.test(h) && H.some(function (q) { return /atestado/.test(q) && !/dias/.test(q); })) && Object.keys(mp).every(function (k) { return mp[k] !== jj; }); }); if (j !== -1) mp[c[0]] = j; });
+        var nInd = ['atraso', 'saida', 'falta', 'atest', 'adv', 'susp'].filter(function (k) { return mp[k] != null; }).length;
+        if (mp.nome != null && nInd && (!melhor || A.length - i > melhor.rows.length)) melhor = { sn: sn, mp: mp, rows: A.slice(i + 1), cab: A[i] };
+      }
+    });
+    if (!melhor) { alert('Não encontrei uma aba com a coluna "Nome" e colunas de atrasos, saídas antecipadas, faltas, atestados, advertências ou suspensões.'); return; }
+    var P = pessoas(), mp = melhor.mp, linhas = [];
+    melhor.rows.forEach(function (r) {
+      var nomeL = String(r[mp.nome] || '').trim(); if (!nomeL || /^total/i.test(nomeL)) return;
+      var p = acharPessoa(nomeL, mp.cpf != null ? r[mp.cpf] : '', P), v = {};
+      ['atraso', 'saida'].forEach(function (k) { if (mp[k] != null) v[k] = minutos(r[mp[k]]); });
+      ['falta', 'atest', 'adv', 'susp'].forEach(function (k) { if (mp[k] != null) v[k] = numero(r[mp[k]]); });
+      if (mp.atestd != null) v.atestd = numero(r[mp.atestd]);
+      linhas.push({ nome: nomeL, p: p, local: mp.local != null ? String(r[mp.local] || '').trim() : '', data: mp.data != null ? r[mp.data] : '', v: v });
+    });
+    // competência: pelo período no nome do arquivo (último dd-mm-aaaa) ou mês atual
+    var ds = String(nome).match(/(\d{2})-(\d{2})-(\d{4})/g), comp = '';
+    if (ds && ds.length) { var u = ds[ds.length - 1].split('-'); comp = u[2] + '-' + u[1]; } else { var h0 = new Date(); comp = h0.getFullYear() + '-' + pad(h0.getMonth() + 1); }
+    IMP = { arq: nome, sn: melhor.sn, mp: mp, linhas: linhas, comp: comp, per: ds && ds.length >= 2 ? ds[0].replace(/-/g, '/') + ' a ' + ds[ds.length - 1].replace(/-/g, '/') : '' };
+    previaImp();
+  }
+  function previaImp() {
+    var d = el('modal-ind-imp'); if (!d) { document.body.insertAdjacentHTML('beforeend', '<div class="modal-bg" id="modal-ind-imp"><div class="modal" style="max-width:900px;"><div class="modal-header"><span class="modal-title">📥 Importar planilha de indicadores</span><button class="modal-close" onclick="closeModal(\'modal-ind-imp\')">×</button></div><div id="ind-imp"></div></div></div>'); }
+    var L = IMP.linhas, ok = L.filter(function (x) { return x.p; }), fora = L.filter(function (x) { return !x.p; });
+    var achou = ORD.filter(function (k) { return IMP.mp[k] != null; }), tot = {}; achou.forEach(function (k) { tot[k] = L.reduce(function (s, x) { return s + (x.v[k] || 0); }, 0); });
+    var comVal = L.filter(function (x) { return achou.some(function (k) { return x.v[k]; }); });
+    el('ind-imp').innerHTML = '<div style="font-size:13px;line-height:1.6;"><b>' + esc(IMP.arq) + '</b> · aba "' + esc(IMP.sn) + '"' + (IMP.per ? ' · período ' + esc(IMP.per) : '') + '<br>' +
+      'Colunas encontradas: ' + achou.map(function (k) { return TIP[k].ic + ' <b>' + TIP[k].t + '</b> (' + fmt(k, tot[k]) + ')'; }).join(' · ') + '<br>' +
+      '<b>' + L.length + '</b> funcionário(s) na planilha · <b style="color:#2e7d32;">' + ok.length + '</b> encontrados no cadastro (por CPF ou nome) · ' + (fora.length ? '<b style="color:#e65100;">' + fora.length + '</b> não encontrados' : 'todos encontrados') + ' · <b>' + comVal.length + '</b> com alguma ocorrência</div>' +
+      '<div class="form-grid" style="margin-top:8px;"><div class="form-group"><label>Competência (mês da folha)</label><input type="month" id="ind-imp-c" value="' + IMP.comp + '"></div>' +
+      '<div class="form-group"><label>&nbsp;</label><label style="display:flex;gap:6px;align-items:center;text-transform:none;"><input type="checkbox" id="ind-imp-sub" checked style="width:auto;"> Substituir importação anterior de planilha desta competência</label></div></div>' +
+      (fora.length ? '<details style="margin:6px 0;"><summary style="cursor:pointer;font-size:12.5px;color:#e65100;">Ver os ' + fora.length + ' nome(s) não encontrados no cadastro (entram pelo nome e pelo local da planilha)</summary><div style="font-size:12px;columns:3;margin-top:6px;">' + fora.map(function (x) { return esc(x.nome) + (x.local ? ' <small style="color:#888;">(' + esc(x.local) + ')</small>' : ''); }).join('<br>') + '</div></details>' : '') +
+      '<div style="max-height:30vh;overflow:auto;border:1px solid #eee;border-radius:8px;margin-top:6px;"><table class="table" style="width:100%;font-size:12px;"><thead><tr><th>Planilha</th><th>Cadastro</th>' + achou.map(function (k) { return '<th>' + TIP[k].t + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      comVal.map(function (x) { return '<tr><td>' + esc(x.nome) + '</td><td>' + (x.p ? esc(x.p.n) : '<span style="color:#e65100;">—</span>') + '</td>' + achou.map(function (k) { return '<td>' + fmt(k, x.v[k] || 0) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' +
+      '<div class="modal-footer"><button class="btn btn-outline" onclick="closeModal(\'modal-ind-imp\')">Cancelar</button><button class="btn btn-primary" onclick="rhIndImpConfirmar()">✅ Importar ' + comVal.length + ' funcionário(s)</button></div>';
+    el('modal-ind-imp').classList.add('open');
+  }
+  window.rhIndImpConfirmar = function () {
+    var comp = el('ind-imp-c').value; if (!comp) { alert('Informe a competência.'); return; }
+    var lote = uidL(), em = new Date().toISOString(), novos = [];
+    IMP.linhas.forEach(function (x) {
+      ORD.forEach(function (k) {
+        var v = x.v[k]; if (!v || v < 0) return;
+        var dt = x.data instanceof Date ? x.data.toISOString().slice(0, 10) : (/^\d{2}\/\d{2}\/\d{4}$/.test(String(x.data)) ? String(x.data).split('/').reverse().join('-') : '');
+        novos.push({ id: uidL(), pk: x.p ? x.p.pk : '', nome: x.p ? x.p.n : x.nome, dep: x.p ? '' : depDeLocal(x.local), comp: dt ? dt.slice(0, 7) : comp, data: dt, tipo: k, qtd: v, dias: k === 'atest' ? (x.v.atestd || 0) : 0, origem: 'planilha', lote: lote, arq: IMP.arq + (IMP.per ? ' (' + IMP.per + ')' : ''), em: em });
+      });
+    });
+    var L = lista();
+    if (el('ind-imp-sub').checked) L = L.filter(function (o) { return !(o.origem === 'planilha' && o.comp === comp); });
+    DB.s(K, L.concat(novos)); closeModal('modal-ind-imp');
+    ST.de = ST.ate = comp;
+    rhIndAbrir(); toast('📥 ' + novos.length + ' ocorrência(s) importada(s) para ' + compTxt(comp) + ' ✅');
+  };
+
+  // ── 📊 puxar da folha ──
+  window.rhIndFolha = function () {
+    var d = el('modal-ind-fl'); if (!d) { document.body.insertAdjacentHTML('beforeend', '<div class="modal-bg" id="modal-ind-fl"><div class="modal" style="max-width:620px;"><div class="modal-header"><span class="modal-title">📊 Puxar da folha de pagamento</span><button class="modal-close" onclick="closeModal(\'modal-ind-fl\')">×</button></div><div id="ind-fl"></div></div></div>'); }
+    var h0 = new Date(), c0 = h0.getFullYear() + '-' + pad(h0.getMonth() + 1);
+    el('ind-fl').innerHTML = '<div class="form-group"><label>Competência</label><input type="month" id="ind-fl-c" value="' + (ST.ate || c0) + '" onchange="rhIndFolhaPrev()"></div><div id="ind-fl-p" style="font-size:13px;line-height:1.7;"></div>' +
+      '<div class="modal-footer"><button class="btn btn-outline" onclick="closeModal(\'modal-ind-fl\')">Cancelar</button><button class="btn btn-primary" onclick="rhIndFolhaOk()">✅ Puxar</button></div>';
+    el('modal-ind-fl').classList.add('open'); rhIndFolhaPrev();
+  };
+  function evTipo(desc) {
+    var d = nrm(desc).toUpperCase();
+    if (/DSR|REFLEXO|CAIXA|ESTORNO|DEVOL/.test(d)) return '';
+    if (/ATRASO/.test(d)) return 'atraso';
+    if (/SAIDA ANTECIP/.test(d)) return 'saida';
+    if (/SUSPENS/.test(d)) return 'susp';
+    if (/ATESTADO|AUX.*DOEN|AFAST.*DOEN|LICENCA MEDICA/.test(d)) return 'atest';
+    if (/^FALTA|FALTAS|AUSENCIA/.test(d)) return 'falta';
+    return '';
+  }
+  function refNum(r) { var s = String(r == null ? '' : r).trim(); if (/[:h]/.test(s)) return { min: minutos(s) }; var n = parseFloat(s.replace(/\./g, '').replace(',', '.')); if (isNaN(n)) n = parseFloat(s.replace(',', '.')); return { n: isNaN(n) ? 0 : n }; }
+  function daFolha(comp) {
+    var out = [], P = pessoas(), recs = (DB.g('conf-folha') || []).filter(function (h) { return h.tipo === 'mensal' && h.comp === comp; }).sort(function (a, b) { return String(b.em || '').localeCompare(String(a.em || '')); });
+    var vis = {};
+    recs.forEach(function (h) {
+      (h.pessoas || []).forEach(function (q) {
+        var p = q.fid ? P.find(function (x) { return x.pk === 'f:' + q.fid; }) : null; p = p || acharPessoa(q.nome, q.cpf, P);
+        var k = p ? p.pk : 'n:' + nrm(q.nome); if (vis[k]) return; vis[k] = 1;
+        (q.ev || []).forEach(function (e) {
+          var t = evTipo(e.desc); if (!t || e.t !== 'D' && t !== 'atest') return;
+          var r = refNum(e.ref), qtd = 0, dias = 0;
+          if (t === 'atraso' || t === 'saida') qtd = r.min != null ? r.min : Math.round((r.n || 0) * 60);
+          else if (t === 'falta' || t === 'susp') qtd = r.min != null ? Math.round(r.min / 480 * 10) / 10 : (r.n || 1);
+          else { qtd = 1; dias = r.min != null ? 0 : (r.n || 0); }
+          if (qtd > 0) out.push({ pk: p ? p.pk : '', nome: p ? p.n : q.nome, tipo: t, qtd: qtd, dias: dias, obs: e.desc });
+        });
+      });
+    });
+    return out;
+  }
+  function doLanc(comp) {
+    var out = [], ano = +comp.slice(0, 4), mes = +comp.slice(5, 7) - 1, M = mapaP();
+    (DB.g('folha-lanc') || []).filter(function (x) { return +x.ano === ano && +x.mes === mes; }).forEach(function (x) {
+      var p = M[x.pk], b = { pk: p ? x.pk : '', nome: p ? p.n : (x.nome || ''), obs: x.desc || x.datas || '' };
+      if (x.tipo === 'falta' && (+x.dias || 0) > 0) out.push(Object.assign({ tipo: 'falta', qtd: +x.dias }, b));
+      else if (x.tipo === 'atest' && (+x.qtd || 0) > 0) out.push(Object.assign({ tipo: 'atest', qtd: +x.qtd, dias: 0 }, b));
+      else if (x.tipo === 'fp' && x.horas) { var mn = minutos(x.horas); if (mn > 0) out.push(Object.assign({ tipo: 'atraso', qtd: mn }, b)); }
+    });
+    return out;
+  }
+  function resumo(L) { var t = {}; L.forEach(function (o) { t[o.tipo] = (t[o.tipo] || 0) + o.qtd; }); var s = ORD.filter(function (k) { return t[k]; }).map(function (k) { return TIP[k].ic + ' ' + TIP[k].t + ': <b>' + fmt(k, t[k]) + '</b>'; }); return s.length ? s.join(' · ') : '<span style="color:#999;">nenhuma ocorrência encontrada</span>'; }
+  window.rhIndFolhaPrev = function () {
+    var c = el('ind-fl-c').value; if (!c) return; var A = daFolha(c), B = doLanc(c);
+    el('ind-fl-p').innerHTML = '<label style="display:flex;gap:8px;align-items:flex-start;text-transform:none;margin:6px 0;"><input type="radio" name="ind-fl-o" value="folha" style="width:auto;margin-top:4px;"' + (A.length || !B.length ? ' checked' : '') + '><span><b>📊 Conferência da folha</b> (eventos dos holerites conferidos: faltas, atrasos, atestados, suspensões)<br>' + resumo(A) + '</span></label>' +
+      '<label style="display:flex;gap:8px;align-items:flex-start;text-transform:none;margin:6px 0;"><input type="radio" name="ind-fl-o" value="lanc" style="width:auto;margin-top:4px;"' + (!A.length && B.length ? ' checked' : '') + '><span><b>📝 Lançamentos do mês</b> (faltas em dias, atestados, faltas parciais/atrasos)<br>' + resumo(B) + '</span></label>' +
+      '<label style="display:flex;gap:8px;align-items:flex-start;text-transform:none;margin:6px 0;"><input type="radio" name="ind-fl-o" value="ambos" style="width:auto;margin-top:4px;"><span><b>Os dois</b> — use só se não houver a mesma ocorrência nas duas origens (senão conta em dobro)</span></label>' +
+      '<div style="font-size:12px;color:#888;margin-top:4px;">Puxar de novo a mesma competência substitui o que foi puxado antes dessa origem.</div>';
+  };
+  window.rhIndFolhaOk = function () {
+    var c = el('ind-fl-c').value, o = (document.querySelector('input[name="ind-fl-o"]:checked') || {}).value || 'folha'; if (!c) return;
+    var em = new Date().toISOString(), L = lista(), novos = [], add = function (src, arr, nomeA) { var lote = uidL(); L = L.filter(function (x) { return !(x.origem === src && x.comp === c); }); arr.forEach(function (x) { novos.push(Object.assign({ id: uidL(), comp: c, data: '', dias: 0, origem: src, lote: lote, arq: nomeA, em: em }, x)); }); };
+    if (o === 'folha' || o === 'ambos') add('folha', daFolha(c), 'Conferência da folha ' + compTxt(c));
+    if (o === 'lanc' || o === 'ambos') add('lanc', doLanc(c), 'Lançamentos do mês ' + compTxt(c));
+    if (!novos.length && !confirm('Nenhuma ocorrência encontrada nessa competência. Continuar mesmo assim (remove o que tinha sido puxado antes)?')) return;
+    DB.s(K, L.concat(novos)); closeModal('modal-ind-fl');
+    ST.de = ST.ate = c;
+    rhIndAbrir(); toast('📊 ' + novos.length + ' ocorrência(s) da folha de ' + compTxt(c) + ' ✅');
+  };
+
+  // ── ➕ lançamento manual ──
+  window.rhIndNovo = function () {
+    var d = el('modal-ind-nv'); if (!d) { document.body.insertAdjacentHTML('beforeend', '<div class="modal-bg" id="modal-ind-nv"><div class="modal" style="max-width:560px;"><div class="modal-header"><span class="modal-title">➕ Lançar ocorrência</span><button class="modal-close" onclick="closeModal(\'modal-ind-nv\')">×</button></div><div id="ind-nv"></div></div></div>'); }
+    var P = pessoas().filter(function (p) { return p.at; }).sort(function (a, b) { return a.n.localeCompare(b.n, 'pt-BR'); }), h0 = new Date().toISOString().slice(0, 10);
+    el('ind-nv').innerHTML = '<div class="form-grid"><div class="form-group form-full"><label>Funcionário</label><select id="ind-nv-p">' + P.map(function (p) { return '<option value="' + p.pk + '">' + esc(p.n) + (p.dep ? ' (' + esc(p.dep) + ')' : '') + '</option>'; }).join('') + '</select></div>' +
+      '<div class="form-group"><label>Ocorrência</label><select id="ind-nv-t" onchange="rhIndNvT()">' + ORD.map(function (t) { return '<option value="' + t + '">' + TIP[t].ic + ' ' + TIP[t].t + '</option>'; }).join('') + '</select></div>' +
+      '<div class="form-group"><label>Data</label><input type="date" id="ind-nv-d" value="' + h0 + '"></div>' +
+      '<div class="form-group"><label id="ind-nv-ql">Tempo (hh:mm)</label><input id="ind-nv-q" placeholder="00:30"></div><div class="form-group" id="ind-nv-dg" style="display:none;"><label>Dias de afastamento</label><input id="ind-nv-ds" type="number" min="0" step="0.5"></div>' +
+      '<div class="form-group form-full"><label>Observação</label><input id="ind-nv-o" placeholder="Ex.: suspensão de 1 dia por faltas reiteradas"></div></div>' +
+      '<div class="modal-footer"><button class="btn btn-outline" onclick="closeModal(\'modal-ind-nv\')">Cancelar</button><button class="btn btn-primary" onclick="rhIndNvSalvar()">💾 Lançar</button></div>';
+    rhIndNvT(); el('modal-ind-nv').classList.add('open');
+  };
+  window.rhIndNvT = function () { var t = el('ind-nv-t').value; el('ind-nv-ql').textContent = TIP[t].u === 'h' ? 'Tempo (hh:mm)' : TIP[t].u === 'dias' ? 'Dias' : 'Quantidade'; el('ind-nv-q').placeholder = TIP[t].u === 'h' ? '00:30' : '1'; el('ind-nv-q').value = TIP[t].u === 'h' ? '' : '1'; el('ind-nv-dg').style.display = t === 'atest' ? '' : 'none'; };
+  window.rhIndNvSalvar = function () {
+    var t = el('ind-nv-t').value, pk = el('ind-nv-p').value, d = el('ind-nv-d').value, q = TIP[t].u === 'h' ? minutos(el('ind-nv-q').value) : numero(el('ind-nv-q').value);
+    if (!pk || !d || !(q > 0)) { alert('Preencha funcionário, data e quantidade.'); return; }
+    var p = mapaP()[pk], id = uidL();
+    DB.s(K, lista().concat([{ id: id, pk: pk, nome: p ? p.n : '', comp: d.slice(0, 7), data: d, tipo: t, qtd: q, dias: t === 'atest' ? numero(el('ind-nv-ds').value) : 0, origem: 'manual', lote: id, obs: el('ind-nv-o').value.trim(), em: new Date().toISOString() }]));
+    closeModal('modal-ind-nv'); var c = d.slice(0, 7); if (c < ST.de) ST.de = c; if (c > ST.ate) ST.ate = c; rhIndAbrir(); toast('Ocorrência lançada ✅');
+  };
+
+  // ── exportar / imprimir ──
+  window.rhIndExcel = function () {
+    if (!window.XLSX) { alert('Biblioteca de planilhas não carregada.'); return; }
+    var R = calcular(), wb = XLSX.utils.book_new();
+    var cab = ORD.map(function (t) { return TIP[t].t + (TIP[t].u === 'h' ? ' (h)' : TIP[t].u === 'dias' ? ' (dias)' : ''); });
+    var hD = function (t, v) { return TIP[t].u === 'h' ? Math.round((v || 0) / 6) / 10 : (v || 0); };
+    var D = [['Departamento', 'Pessoas'].concat(cab, ['Absenteísmo %'])].concat(Object.keys(R.dep).sort().map(function (k) { var d = R.dep[k]; return [d.dep, d.ef].concat(ORD.map(function (t) { return hD(t, d.v[t]); }), [Math.round(d.abs * 100) / 100]); }));
+    var P = [['Funcionário', 'Departamento', 'Cargo', 'Vínculo'].concat(cab)].concat(Object.keys(R.pes).map(function (k) { return R.pes[k]; }).sort(function (a, b) { return a.n.localeCompare(b.n, 'pt-BR'); }).map(function (p) { return [p.n, p.dep, p.car, p.g].concat(ORD.map(function (t) { return hD(t, p.v[t]); })); }));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(D), 'Por departamento'); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(P), 'Por funcionário');
+    XLSX.writeFile(wb, 'Indicadores ' + compTxt(ST.de).replace('/', '-') + ' a ' + compTxt(ST.ate).replace('/', '-') + '.xlsx');
+  };
+  window.rhIndImprimir = function () {
+    var R = calcular(), nm = nMeses();
+    var kp = ORD.map(function (t) { return '<div class="k"><span>' + TIP[t].t + '</span><b style="color:' + TIP[t].cor + '">' + (TIP[t].u === 'h' ? hm(R.tot[t]) : nfmt(R.tot[t])) + '</b></div>'; }).join('') + '<div class="k"><span>Absenteísmo</span><b style="color:#7a1215">' + pct(R.absT) + '%</b></div>';
+    var D = Object.keys(R.dep).map(function (k) { return R.dep[k]; }).sort(function (a, b) { return b.abs - a.abs || a.dep.localeCompare(b.dep, 'pt-BR'); });
+    var td = '<table><tr><th>Departamento</th><th>Pessoas</th>' + ORD.map(function (t) { return '<th>' + TIP[t].t + '</th>'; }).join('') + '<th>Absenteísmo</th></tr>' + D.map(function (d) { return '<tr><td><b>' + esc(d.dep) + '</b></td><td>' + (d.ef || '—') + '</td>' + ORD.map(function (t) { return '<td>' + fmt(t, d.v[t] || 0) + '</td>'; }).join('') + '<td>' + (d.ef ? pct(d.abs) + '%' : '—') + '</td></tr>'; }).join('') + '</table>';
+    var P = Object.keys(R.pes).map(function (k) { return R.pes[k]; }).filter(function (p) { return ORD.some(function (t) { return p.v[t] && alerta(t, p.v[t], nm); }); }).sort(function (a, b) { return a.dep.localeCompare(b.dep, 'pt-BR', { numeric: true }) || a.n.localeCompare(b.n, 'pt-BR'); });
+    var tp = '<table><tr><th>Funcionário</th><th>Departamento</th>' + ORD.map(function (t) { return '<th>' + TIP[t].t + '</th>'; }).join('') + '</tr>' + (P.length ? P.map(function (p) { return '<tr><td><b>' + esc(p.n) + '</b></td><td>' + esc(p.dep) + '</td>' + ORD.map(function (t) { var v = p.v[t] || 0; return '<td' + (v && alerta(t, v, nm) ? ' class="al"' : '') + '>' + fmt(t, v) + '</td>'; }).join('') + '</tr>'; }).join('') : '<tr><td colspan="8" style="text-align:center;">Ninguém acima dos limites.</td></tr>') + '</table>';
+    var html = '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Indicadores ' + compTxt(ST.de) + ' a ' + compTxt(ST.ate) + '</title><style>@page{size:A4 landscape;margin:10mm}body{font-family:Arial,sans-serif;color:#222;font-size:9.5pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+      'h1{font-size:15pt;color:#7a1215;margin:0}h2{font-size:10.5pt;color:#7a1215;margin:12px 0 4px;text-transform:uppercase}.m{color:#666;margin:2px 0 10px}.ks{display:flex;gap:8px}.k{flex:1;border:1px solid #e6dcc3;border-radius:6px;padding:6px 8px}.k span{display:block;font-size:8pt;color:#666}.k b{font-size:13pt}' +
+      'table{width:100%;border-collapse:collapse}th{background:#f3ece0;font-size:8.5pt;padding:4px;border:1px solid #ddd}td{padding:3px 5px;border:1px solid #e5e5e5;text-align:center}td:first-child{text-align:left}.al{color:#c62828;font-weight:700}</style></head><body>' +
+      '<h1>Indicadores de frequência e disciplina</h1><div class="m">Período: <b>' + compTxt(ST.de) + ' a ' + compTxt(ST.ate) + '</b>' + (ST.dep ? ' · Departamento: <b>' + esc(ST.dep) + '</b>' : '') + (ST.g ? ' · ' + esc(ST.g) : '') + ' · emitido em ' + new Date().toLocaleDateString('pt-BR') + '</div>' +
+      '<div class="ks">' + kp + '</div><h2>Por departamento</h2>' + td + '<h2>Funcionários acima dos limites</h2>' + tp +
+      '<div class="m" style="margin-top:8px;font-size:8pt;">Limites: mais de 2h de atrasos ou de saídas antecipadas por mês, 1 falta por mês, 2 atestados por mês, ou qualquer advertência/suspensão. Absenteísmo = (dias de falta + atestados) ÷ (pessoas ativas × 22 dias úteis × meses).</div></body></html>';
+    if (window.rhCertImpr) rhCertImpr(html); else if (typeof _abrirDocSimples === 'function') _abrirDocSimples(html, 'Indicadores');
+  };
+
+  // ── item no menu lateral (depois de Escala do mural / Holerites) ──
+  function menu() {
+    if (document.querySelector('[data-indic]')) return;
+    var ref = document.querySelector('.nav-item[data-escmural]') || document.querySelector('.nav-item[data-holerite]') || document.querySelector('.nav-item[data-conffolha]'); if (!ref) return;
+    ref.insertAdjacentHTML('afterend', '<div class="nav-item" data-indic onclick="rhIndAbrir()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"></path><path d="M7 15l4-4 3 3 5-6"></path></svg><span>Indicadores</span></div>');
+  }
+  setTimeout(menu, 1200); setTimeout(menu, 3000);
+})();
+</script>
 </body>
 </html>
