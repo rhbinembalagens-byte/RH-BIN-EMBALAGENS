@@ -27382,6 +27382,26 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   function b64(ab) { var b = new Uint8Array(ab), s = '', i; for (i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); }
   function pausa(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   window.rhCampParar = function () { PARAR = true; };
+  // usados pelo 📦 Gerar em lote (Documentos Admissionais)
+  window.rhCampHtmlDocs = function (mods, pk) { return htmlDocs({ mods: mods }, { pk: pk }); };
+  window.rhCampPdfDeHtml = pdfDeHtml;
+  window.rhCampCriarCom = function (o) {
+    var c = cfg(), pks = (o.pks || []).slice(), mods = (o.mods || []).slice();
+    var igual = camps().filter(function (x) { return x.modo === 'docs' && !x.fim && (x.mods || []).slice().sort().join() === mods.slice().sort().join(); })[0];
+    if (igual) {
+      salvarCampsCom(igual.id, function (x) { if (x.pks && x.pks.length) pks.forEach(function (k) { if (x.pks.indexOf(k) === -1) x.pks.push(k); }); if (pks.some(function (k) { return k.indexOf('x:') === 0; })) x.incExt = true; });
+      ATUAL = igual.id;
+    } else {
+      var C = { id: nid(), pks: pks, nome: o.nome || 'Documentos admissionais', docNome: o.docNome || 'BIN Embalagens – Documentos admissionais', modo: 'docs', mods: mods, pdfNome: '', incExt: pks.some(function (k) { return k.indexOf('x:') === 0; }), dias: Math.max(1, Math.min(30, +c.dias || 7)), criada: new Date().toISOString(), avisos: {}, erros: {}, msgAviso: MSG_AVISO, msgLembrete: MSG_LEMBRETE, msgGrupo: MSG_GRUPO };
+      var L = camps(); L.push(C); salvarCamps(L); ATUAL = C.id;
+    }
+    SEL = {}; pks.forEach(function (k) { SEL[k] = true; }); PROG = '';
+    if (window.rhAdFechar) rhAdFechar();
+    var m = modal(); m.style.display = 'flex'; render();
+    if (window.rhAdConfigurado && rhAdConfigurado() && window.rhAdAtualizar) rhAdAtualizar(true);
+    return { existente: !!igual };
+  };
+  function salvarCampsCom(id, fn) { var L = camps(); L.forEach(function (x) { if (x.id === id) fn(x); }); salvarCamps(L); }
   window.rhCampEnviar = function () {
     var C = atual(); if (!C) return;
     if (!window.rhAdConfigurado || !rhAdConfigurado()) { alert('Configure primeiro a assinatura digital em 📲 Assinaturas digitais ▸ ⚙️ Configuração.'); return; }
@@ -29925,6 +29945,131 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(menu, 600); }); else setTimeout(menu, 600);
   setTimeout(menu, 2500);
+})();
+</script>
+<script>
+/* ═══════ DOCUMENTOS ADMISSIONAIS EM LOTE — por empresa/departamento, um arquivo por funcionário ═══════
+   • Gera os documentos marcados para cada funcionário escolhido, com os dados do cadastro (mesmo gerador do "🖨️ Gerar").
+   • ⬇️ Baixar: um PDF por funcionário, todos num .zip.  📲 Assinatura digital: abre a campanha com esses funcionários
+     e documentos já selecionados (cada funcionário recebe o próprio PDF). Nada é apagado. */
+(function () {
+  function el(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function nrm(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim(); }
+  function arq(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 _.-]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function pessoas() {
+    var E = {}; DB.g('empresas').forEach(function (e) { E[e.id] = e.razao || e.nome || ''; });
+    var L = [];
+    DB.g('funcionarios').forEach(function (f) { if (f._ext || f.st === 'Desligado') return; L.push({ pk: f.id, n: f.n || '', g: 'CLT', emp: f.emp || '', empN: E[f.emp] || '', dep: window.rhDeptoDe ? rhDeptoDe(f) : '', car: f.car || '' }); });
+    DB.g('colab-ext').forEach(function (c) { if ((c.st || 'Ativo') !== 'Ativo') return; L.push({ pk: 'x:' + c.id, n: c.n || '', g: c.tipo === 'agencia' ? 'Agência' : 'Sem registro', emp: c.emp || '', empN: E[c.emp] || '', dep: window.rhDeptoDe ? rhDeptoDe(c) : '', car: c.car || '' }); });
+    return L.sort(function (a, b) { return a.n.localeCompare(b.n, 'pt-BR'); });
+  }
+  var MARC = {}, RES = {}, PARAR = false, RODANDO = false;
+  function injetar() {
+    if (el('modal-dalote')) return;
+    document.body.insertAdjacentHTML('beforeend', '<div class="modal-bg" id="modal-dalote"><div class="modal" style="max-width:1050px;">' +
+      '<div class="modal-header"><span class="modal-title">📦 Documentos admissionais em lote</span><button class="modal-close" onclick="rhLoteFechar()">×</button></div>' +
+      '<div style="font-size:12.5px;color:var(--gray-600);margin-bottom:8px;">Escolha os documentos e os funcionários (por empresa e departamento). O sistema preenche com os dados do cadastro de cada um e gera <b>um arquivo por funcionário</b>.</div>' +
+      '<div style="font-weight:700;font-size:13px;margin:4px 0;">1. Documentos</div><div id="lt-docs" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:3px 12px;font-size:12.5px;max-height:150px;overflow:auto;border:1px solid var(--gray-200);border-radius:8px;padding:6px 10px;"></div>' +
+      '<div style="font-weight:700;font-size:13px;margin:10px 0 4px;">2. Funcionários</div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px;align-items:center;"><select id="lt-emp" onchange="rhLoteLista()"></select><select id="lt-dep" onchange="rhLoteLista()"></select>' +
+        '<select id="lt-g" onchange="rhLoteLista()"><option value="CLT">Só CLT</option><option value="">CLT + sem registro + agência</option></select>' +
+        '<input id="lt-q" type="search" placeholder="🔍 Buscar" oninput="rhLoteLista()" style="flex:1;min-width:140px;">' +
+        '<button type="button" class="btn btn-outline btn-sm" onclick="rhLoteTodos(true)">☑ Marcar da lista</button><button type="button" class="btn btn-outline btn-sm" onclick="rhLoteTodos(false)">☐ Desmarcar</button></div>' +
+      '<div style="max-height:34vh;overflow:auto;border:1.5px solid var(--gray-200);border-radius:var(--radius-sm);"><table id="lt-tab" style="font-size:12.5px;"></table></div>' +
+      '<div id="lt-n" style="margin-top:6px;font-size:13px;"></div><div id="lt-prog" style="margin-top:6px;font-size:12.5px;"></div>' +
+      '<div class="modal-footer" style="flex-wrap:wrap;gap:8px;"><button class="btn btn-outline" id="lt-parar" style="display:none;margin-right:auto;" onclick="rhLoteParar()">⏹ Parar</button>' +
+        '<button class="btn btn-outline" onclick="rhLoteBaixar()">⬇️ Baixar PDFs (um por funcionário, em .zip)</button>' +
+        '<button class="btn btn-primary" style="background:#1f8a4c;border-color:#1f8a4c;" onclick="rhLoteAssinar()">📲 Enviar para assinatura digital</button></div>' +
+      '</div></div>');
+  }
+  window.rhLoteAbrir = function () {
+    injetar(); RES = {};
+    var M = window.ctrModelosLista ? ctrModelosLista() : [], pre = window.daSel ? daSel() : [];
+    el('lt-docs').innerHTML = M.map(function (m) { return '<label style="display:flex;gap:6px;align-items:center;text-transform:none;font-weight:500;margin:0;cursor:pointer;"><input type="checkbox" class="lt-mod" value="' + m.k + '" style="width:auto;"' + (pre.indexOf(m.k) !== -1 ? ' checked' : '') + '> ' + (m.ic ? m.ic + ' ' : '') + esc(m.n) + '</label>'; }).join('');
+    var P = pessoas(), E = {}, D = {};
+    DB.g('empresas').forEach(function (e) { E[e.id] = e.razao || e.nome || e.id; });
+    P.forEach(function (p) { if (p.dep) D[p.dep] = 1; });
+    el('lt-emp').innerHTML = '<option value="">Todas as empresas</option>' + Object.keys(E).map(function (k) { return '<option value="' + esc(k) + '">' + esc(E[k]) + '</option>'; }).join('');
+    el('lt-dep').innerHTML = '<option value="">Todos os departamentos</option>' + Object.keys(D).sort(function (a, b) { return a.localeCompare(b, 'pt-BR', { numeric: true }); }).map(function (d) { return '<option>' + esc(d) + '</option>'; }).join('');
+    el('lt-prog').innerHTML = ''; rhLoteLista(); el('modal-dalote').classList.add('open');
+  };
+  window.rhLoteFechar = function () { if (RODANDO && !confirm('Ainda está gerando. Parar e fechar?')) return; PARAR = true; closeModal('modal-dalote'); };
+  function visiveis() {
+    var e = el('lt-emp').value, d = el('lt-dep').value, g = el('lt-g').value, q = nrm(el('lt-q').value);
+    return pessoas().filter(function (p) { return (!e || p.emp === e) && (!d || p.dep === d) && (!g || p.g === g) && (!q || nrm(p.n).indexOf(q) !== -1); });
+  }
+  function stTxt(r) { if (!r) return ''; if (r.ok) return '<span style="color:#2e7d32;">✅ gerado</span>'; if (r.run) return '⏳ gerando…'; return '<span style="color:#c62828;" title="' + esc(r.erro) + '">⚠️ ' + esc(String(r.erro).slice(0, 70)) + '</span>'; }
+  window.rhLoteLista = function () {
+    var L = visiveis();
+    el('lt-tab').innerHTML = '<thead><tr><th style="width:30px;"></th><th>Funcionário</th><th>Cargo</th><th>Departamento</th><th>Empresa</th><th>Situação</th></tr></thead><tbody>' +
+      (L.length ? L.map(function (p) {
+        return '<tr><td><input type="checkbox" class="lt-ck" style="width:auto;" data-k="' + esc(p.pk) + '"' + (MARC[p.pk] ? ' checked' : '') + ' onchange="rhLoteMarca(this)"></td><td><strong>' + esc(p.n) + '</strong>' + (p.g !== 'CLT' ? ' <small style="color:var(--gray-500);">(' + p.g + ')</small>' : '') + '</td><td>' + esc(p.car) + '</td><td>' + esc(p.dep) + '</td><td style="font-size:11.5px;">' + esc(p.empN) + '</td><td style="font-size:11.5px;">' + stTxt(RES[p.pk]) + '</td></tr>';
+      }).join('') : '<tr><td colspan="6" style="padding:16px;text-align:center;color:var(--gray-400);">Ninguém com esse filtro.</td></tr>') + '</tbody>';
+    conta();
+  };
+  function conta() { el('lt-n').innerHTML = '<strong>' + Object.keys(MARC).length + '</strong> funcionário(s) marcado(s) · <strong>' + mods().length + '</strong> documento(s) para cada um'; }
+  window.rhLoteMarca = function (c) { if (c.checked) MARC[c.dataset.k] = 1; else delete MARC[c.dataset.k]; conta(); };
+  window.rhLoteTodos = function (v) { document.querySelectorAll('#lt-tab .lt-ck').forEach(function (c) { c.checked = v; rhLoteMarca(c); }); };
+  window.rhLoteParar = function () { PARAR = true; };
+  function mods() { return Array.prototype.filter.call(document.querySelectorAll('.lt-mod'), function (c) { return c.checked; }).map(function (c) { return c.value; }); }
+  function marcados() { var P = pessoas(); return P.filter(function (p) { return MARC[p.pk]; }); }
+  function validar() {
+    var M = mods(), S = marcados();
+    if (!M.length) { alert('Marque pelo menos um documento.'); return null; }
+    if (!S.length) { alert('Marque os funcionários.'); return null; }
+    return { M: M, S: S };
+  }
+  function nomeDocs(M) { var L = window.ctrModelosLista ? ctrModelosLista() : []; return M.length === 1 ? ((L.find(function (m) { return m.k === M[0]; }) || {}).n || 'Documento') : 'Documentos admissionais'; }
+  function carregarZip() {
+    if (window.JSZip) return Promise.resolve(window.JSZip);
+    return new Promise(function (ok, err) { var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'; s.onload = function () { ok(window.JSZip); }; s.onerror = function () { err(new Error('Não foi possível carregar o compactador (sem internet?).')); }; document.head.appendChild(s); });
+  }
+  window.rhLoteBaixar = function () {
+    var V = validar(); if (!V || RODANDO) return;
+    if (!window.rhCampHtmlDocs || !window.rhCampPdfDeHtml) { alert('O gerador de PDF não está disponível nesta página.'); return; }
+    var titulo = nomeDocs(V.M), dep = el('lt-dep').value;
+    RODANDO = true; PARAR = false; el('lt-parar').style.display = ''; var arquivos = [], usados = {}, i = 0;
+    var prog = function (t) { el('lt-prog').innerHTML = t; };
+    var passo = function () {
+      if (PARAR || i >= V.S.length) return Promise.resolve();
+      var p = V.S[i++]; RES[p.pk] = { run: true }; rhLoteLista();
+      prog('⏳ ' + i + ' de ' + V.S.length + ': <b>' + esc(p.n) + '</b>…<div style="height:6px;background:#eee;border-radius:4px;margin-top:4px;"><div style="height:100%;width:' + Math.round((i - 1) * 100 / V.S.length) + '%;background:#1565c0;border-radius:4px;"></div></div>');
+      return rhCampHtmlDocs(V.M.length > 1 ? V.M : V.M, p.pk).then(rhCampPdfDeHtml).then(function (b64) {
+        var nm = arq(p.n) + ' - ' + arq(titulo), k = nm, c = 2; while (usados[k]) k = nm + ' (' + (c++) + ')'; usados[k] = 1;
+        arquivos.push({ nome: k + '.pdf', b64: b64 }); RES[p.pk] = { ok: true };
+      }, function (e) { RES[p.pk] = { erro: String(e && e.message || e) }; }).then(function () { rhLoteLista(); return passo(); });
+    };
+    passo().then(function () {
+      RODANDO = false; el('lt-parar').style.display = 'none';
+      var erros = V.S.filter(function (p) { return RES[p.pk] && RES[p.pk].erro; });
+      if (!arquivos.length) { prog('<span style="color:#c62828;">Nenhum arquivo gerado.' + (erros.length ? ' Veja o motivo na coluna Situação.' : '') + '</span>'); return; }
+      prog('📦 Compactando ' + arquivos.length + ' arquivo(s)…');
+      return carregarZip().then(function (Z) {
+        var z = new Z(); arquivos.forEach(function (a) { z.file(a.nome, a.b64, { base64: true }); });
+        return z.generateAsync({ type: 'blob' });
+      }).then(function (blob) {
+        var a = document.createElement('a'), nomeZip = arq(titulo + (dep ? ' - ' + dep : '')) + '.zip';
+        a.href = URL.createObjectURL(blob); a.download = nomeZip; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+        prog('<span style="color:#2e7d32;font-weight:600;">✅ ' + arquivos.length + ' PDF(s) gerado(s) — um por funcionário — no arquivo <b>' + esc(nomeZip) + '</b>.</span>' + (erros.length ? ' <span style="color:#c62828;">' + erros.length + ' com problema (veja a coluna Situação).</span>' : '') + (PARAR ? ' (interrompido)' : ''));
+      });
+    }).catch(function (e) { RODANDO = false; el('lt-parar').style.display = 'none'; prog('<span style="color:#c62828;">Erro: ' + esc(e.message || e) + '</span>'); });
+  };
+  window.rhLoteAssinar = function () {
+    var V = validar(); if (!V) return;
+    if (!window.rhCampCriarCom) { alert('O módulo de assinatura digital não está disponível.'); return; }
+    var dep = el('lt-dep').value, tit = nomeDocs(V.M);
+    if (!confirm('Abrir a assinatura digital com ' + V.S.length + ' funcionário(s) e ' + V.M.length + ' documento(s)?\n\nCada funcionário recebe o PDF com os próprios documentos. Lá você pode mandar o 📣 aviso e depois clicar em 📲 Enviar pela Autentique.')) return;
+    closeModal('modal-dalote');
+    var r = rhCampCriarCom({ mods: V.M, pks: V.S.map(function (p) { return p.pk; }), nome: tit + (dep ? ' – ' + dep : '') + ' – ' + new Date().toLocaleDateString('pt-BR'), docNome: 'BIN Embalagens – ' + tit });
+    if (r && r.existente && typeof toast === 'function') toast('Já existia uma campanha aberta com esses documentos: os funcionários foram selecionados nela.');
+  };
+  // botão na página Documentos Admissionais
+  function botao() {
+    var g = el('da-gerar'); if (!g || el('da-lote')) return;
+    g.insertAdjacentHTML('afterend', '<button class="btn btn-primary" id="da-lote" style="background:#1f8a4c;border-color:#1f8a4c;" onclick="rhLoteAbrir()" title="Escolha o departamento e gere um arquivo por funcionário">📦 Em lote por departamento</button>');
+  }
+  setInterval(botao, 1500); setTimeout(botao, 800);
 })();
 </script>
 </body>
