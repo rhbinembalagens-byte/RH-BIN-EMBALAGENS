@@ -14996,6 +14996,82 @@ ${secoes.map(function (x) { return S(x[0], x[1], x[2]); }).join('')}
   var w = window.open('', '_blank');
   if (w) { w.document.write(html); w.document.close(); }
 }
+
+</script>
+<script>
+/* ═══════ ARMAZÉM GRANDE — históricos pesados fora do localStorage (limite ~5 MB do navegador) ═══════
+   'eq_conf-folha' (Conferência da folha) e 'eq_contratos-hist' (histórico de documentos) passam a ficar no
+   IndexedDB do navegador (sem limite prático) com cópia em memória. Para o resto do sistema nada muda:
+   localStorage.getItem/setItem continuam funcionando para essas chaves (inclusive a sincronização com o Drive).
+   Se qualquer outra gravação estourar o limite, essas chaves são movidas na hora e a gravação é repetida.
+   Nada é apagado: o valor só sai do localStorage depois de gravado no IndexedDB. */
+(function () {
+  if (window.__rhArmazem) return; window.__rhArmazem = true;
+  var BIG = { 'eq_conf-folha': 1, 'eq_contratos-hist': 1 }, FLAG = 'eq__armazem_idb';
+  var SP = Storage.prototype, g = SP.getItem, s = SP.setItem, r = SP.removeItem;
+  var mem = {}, escrito = {}, carregado = false, emIdb = {};
+  try { emIdb = JSON.parse(g.call(localStorage, FLAG) || '{}') || {}; } catch (e) { emIdb = {}; }
+  function salvarFlag() { try { s.call(localStorage, FLAG, JSON.stringify(emIdb)); } catch (e) {} }
+  var _db = null;
+  function db() {
+    if (_db) return _db;
+    _db = new Promise(function (ok, err) {
+      try { var q = indexedDB.open('rh-armazem', 1); q.onupgradeneeded = function () { q.result.createObjectStore('kv'); }; q.onsuccess = function () { ok(q.result); }; q.onerror = function () { err(q.error); }; }
+      catch (e) { err(e); }
+    });
+    return _db;
+  }
+  function put(k, v) {
+    return db().then(function (d) { return new Promise(function (ok, err) { var t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = ok; t.onerror = function () { err(t.error); }; }); });
+  }
+  function getIdb(k) {
+    return db().then(function (d) { return new Promise(function (ok, err) { var q = d.transaction('kv', 'readonly').objectStore('kv').get(k); q.onsuccess = function () { ok(q.result); }; q.onerror = function () { err(q.error); }; }); });
+  }
+  function ehQuota(e) { return e && (e.name === 'QuotaExceededError' || e.code === 22 || e.code === 1014 || /quota/i.test(String(e.message || e))); }
+  // move uma chave grande do localStorage para o IndexedDB (sai do localStorage só depois de gravar lá)
+  function mover(k, urgente) {
+    if (emIdb[k]) return;
+    var v = g.call(localStorage, k); if (v == null) return;
+    mem[k] = v; emIdb[k] = 1; salvarFlag();
+    put(k, v).then(function () { try { r.call(localStorage, k); } catch (e) {} })
+      .catch(function () { delete emIdb[k]; salvarFlag(); try { s.call(localStorage, k, mem[k]); } catch (e) {} });   // sem IndexedDB: volta para o localStorage
+    if (urgente) try { r.call(localStorage, k); } catch (e) {}   // estourou o limite: libera o espaço já (valor na memória e indo para o IndexedDB)
+  }
+  function moverTodos(urgente) { Object.keys(BIG).forEach(function (k) { mover(k, urgente); }); }
+  SP.getItem = function (k) {
+    if (this === localStorage && BIG[k] && emIdb[k]) return mem[k] !== undefined ? mem[k] : null;
+    return g.call(this, k);
+  };
+  SP.setItem = function (k, v) {
+    if (this === localStorage && BIG[k]) {
+      v = String(v);
+      if (!emIdb[k]) { try { s.call(this, k, v); return; } catch (e) { if (!ehQuota(e)) throw e; } }
+      mem[k] = v; escrito[k] = 1; emIdb[k] = 1; salvarFlag();
+      try { r.call(this, k); } catch (e) {}
+      put(k, v).catch(function (e) { console.error('armazém', e); });
+      return;
+    }
+    try { return s.call(this, k, v); }
+    catch (e) {
+      if (this !== localStorage || !ehQuota(e)) throw e;
+      moverTodos(true);                                 // abre espaço tirando os históricos pesados
+      return s.call(this, k, v);
+    }
+  };
+  SP.removeItem = function (k) {
+    if (this === localStorage && BIG[k] && emIdb[k]) { mem[k] = undefined; escrito[k] = 1; put(k, null).catch(function () {}); }
+    return r.call(this, k);
+  };
+  // chaves que estão no IndexedDB (para o backup incluir)
+  window.rhArmazemChaves = function () { return Object.keys(emIdb).filter(function (k) { return BIG[k] && mem[k] != null; }); };
+  window.rhArmazemPronto = function () { return carregado; };
+  // carrega o que está no IndexedDB (rápido, antes da sincronização com o Drive)
+  var pend = Object.keys(emIdb).filter(function (k) { return BIG[k]; });
+  Promise.all(pend.map(function (k) { return getIdb(k).then(function (v) { if (!escrito[k] && v != null) mem[k] = v; }).catch(function () {}); }))
+    .then(function () { carregado = true; });
+  // já tira os históricos pesados do localStorage (o navegador estava no limite)
+  try { moverTodos(); } catch (e) {}
+})();
 </script>
 <script>
 /* ════════════════════════════════════════════════════════════
@@ -28393,6 +28469,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       var k = localStorage.key(i); if (!k || k.indexOf('eq_') !== 0 || FORA.test(k)) continue;
       dados[k] = localStorage.getItem(k); n++;
     }
+    if (window.rhArmazemChaves) rhArmazemChaves().forEach(function (k) { if (!dados[k] && !FORA.test(k)) { var v = localStorage.getItem(k); if (v != null) { dados[k] = v; n++; } } });
     var now = new Date();
     var nome = 'Backup RH BIN ' + now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + ' ' + pad(now.getHours()) + 'h' + pad(now.getMinutes()) + '.json';
     var txt = JSON.stringify({ sistema: 'RH BIN Embalagens', tipo: 'backup', em: now.toISOString(), chaves: n, dados: dados });
