@@ -27712,26 +27712,40 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     }
     return pages;
   }
-  function linhas(pages) {
-    var out = [];
+  function linhas(pages, tol) {
+    var out = []; tol = tol || 2.5;
     pages.forEach(function (items) {
       var A = items.slice().sort(function (a, b) { return b.y - a.y || a.x - b.x; }), grp = [], y0 = null;
-      A.forEach(function (it) { if (y0 === null || Math.abs(it.y - y0) > 2.5) { grp.push([]); y0 = it.y; } grp[grp.length - 1].push(it); });
+      A.forEach(function (it) { if (y0 === null || Math.abs(it.y - y0) > tol) { grp.push([]); y0 = it.y; } grp[grp.length - 1].push(it); });
       grp.forEach(function (g) { out.push(g.sort(function (a, b) { return a.x - b.x; }).map(function (i) { return i.str.trim(); }).join(' ').replace(/\s+/g, ' ').trim()); });
     });
     return out;
   }
   var RX_EV = /(\d{1,5})\s+(.+?)\s+(-?[\d.]*\d,\d{2})\s+(-?[\d.]*\d,\d{2})\s*([PDI])(?=\s|$|\d)/g, NUMX = '(-?[\\d.]*\\d(?:,\\d+)?)';
+  // Extrato Mensal (modelo antigo e novo): se o cabeçalho vier "solto" (rótulo numa linha e valor em outra) ou as linhas
+  // ficarem desalinhadas, tenta de novo com mais tolerância e completa empresa/CNPJ/competência/cálculo pelo texto
   function parseFolha(pages) {
-    var L = linhas(pages), doc = { empresa: '', codEmp: '', cnpj: '', calculo: '', comp: '', pessoas: [] }, cur = null, parar = false;
+    var d = parseFolha1(pages, 2.5);
+    if (!d.pessoas.length || !d.comp || !d.cnpj) { var d2 = parseFolha1(pages, 4.5); if (d2.pessoas.length >= d.pessoas.length) d = d2; }
+    var L = linhas(pages, 4.5), topo = L.slice(0, 40).join('\n'), m;
+    if (!d.cnpj) { m = /\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/.exec(topo); if (m) d.cnpj = m[0]; }
+    if (!d.empresa) { m = /^\s*(\d+)\s*-\s*([A-ZÀ-Ú0-9][^\n]*?(?:LTDA|EIRELI|ME|S\/A|SA|EPP)\b[^\n]*)$/m.exec(topo) || /Servi[çc]o:\s*\d+\s*-\s*(.+?)\s*-\s*CNPJ/.exec(topo); if (m) { if (m.length > 2) { d.codEmp = m[1]; d.empresa = m[2].replace(/\s+P[áa]gina.*$/, '').trim(); } else d.empresa = m[1].trim(); } }
+    if (!d.comp) { m = /Compet[êe]ncia:\s*(\d{2})\/(\d{4})/.exec(topo) || /^\s*(\d{2})\/(\d{4})\s*$/m.exec(topo); if (m) d.comp = m[2] + '-' + m[1]; }
+    if (!d.calculo) { m = /^\s*(Folha Mensal|Adiantamento[^\n]*|13[ºo°]?\s*Sal[^\n]*|F[ée]rias[^\n]*|Rescis[^\n]*)\s*$/m.exec(topo); if (m) d.calculo = m[1].replace(/\s*Horas:.*$/, '').trim(); }
+    var c = d.calculo || '';
+    d.tipo = /13/.test(c) && /adiant/i.test(c) ? '13a' : /13/.test(c) ? '13i' : /adiant/i.test(c) ? 'adto' : /mensal|folha/i.test(c) ? 'mensal' : /f[ée]rias/i.test(c) ? 'ferias' : /rescis/i.test(c) ? 'rescisao' : 'outro';
+    return d;
+  }
+  function parseFolha1(pages, tol) {
+    var L = linhas(pages, tol), doc = { empresa: '', codEmp: '', cnpj: '', calculo: '', comp: '', pessoas: [] }, cur = null, parar = false;
     L.forEach(function (s) {
       var m;
       if (/^Empresa:/.test(s)) { m = /Empresa:\s*(\d+)\s*-\s*(.+?)(?:\s+P[áa]gina|$)/.exec(s); if (m && !doc.empresa) { doc.codEmp = m[1]; doc.empresa = m[2].trim(); } return; }
       if (/^CNPJ:/.test(s)) { m = /CNPJ:\s*([\d./-]+)/.exec(s); if (m && !doc.cnpj) doc.cnpj = m[1]; return; }
-      if (/^C[áa]lculo:/.test(s)) { if (!doc.calculo) doc.calculo = s.replace(/^C[áa]lculo:\s*/, '').replace(/\s+Horas:.*$/, '').trim(); return; }
+      if (/^C[áa]lculo:/.test(s)) { var cv = s.replace(/^C[áa]lculo:\s*/, '').replace(/\s*Horas:.*$/, '').trim(); if (cv && !doc.calculo) doc.calculo = cv; return; }
       if (/^Compet[êe]ncia:/.test(s)) { m = /(\d{2})\/(\d{4})/.exec(s); if (m && !doc.comp) doc.comp = m[2] + '-' + m[1]; return; }
       if (/Resumo por Rubrica|Total Geral Proventos/i.test(s)) { parar = true; cur = null; return; }
-      if (parar || /^Sistema licenciado|^EXTRATO MENSAL|^Servi[çc]o:|^GUARULHOS\/SP|^Emiss/.test(s)) return;
+      if (parar || /^Sistema licenciado|^EXTRATO MENSAL|^Servi[çc]o:|^GUARULHOS\/SP|^CEP\s|^Emiss/.test(s)) return;
       if (/^(Empr\.|Contr\.?):/.test(s)) {
         m = /(?:Empr\.|Contr\.?):\s*(\d+)\s*(.+?)\s*Situa[çc][ãa]o:\s*(.+?)\s*CPF:\s*([\d.\-]+)(?:\s*Adm:\s*(\d{2}\/\d{2}\/\d{4}))?/.exec(s);
         cur = { contrib: /^Contr/.test(s), cod: m ? m[1] : '', nome: m ? m[2].trim() : s.replace(/^(Empr\.|Contr\.?):\s*/, ''), situ: m ? m[3].trim() : '', cpf: m ? m[4] : '', adm: m && m[5] ? isoBr(m[5]) : '', vinc: '', horas: 220, cargo: '', sal: 0, ev: [], obs: '' };
