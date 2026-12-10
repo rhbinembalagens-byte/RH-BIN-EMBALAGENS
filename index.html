@@ -30156,7 +30156,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     var m = s.match(/^(-?\d+)[:h](\d{1,2})/); if (m) return (+m[1]) * 60 + (+m[2]) * (m[1][0] === '-' ? -1 : 1);
     var n = parseFloat(s.replace(',', '.')); return isNaN(n) ? 0 : Math.round(n * 60);
   }
-  function numero(v) { if (typeof v === 'number') return v; var n = parseFloat(String(v || '').replace(/\./g, '').replace(',', '.')); if (isNaN(n)) { n = parseFloat(String(v || '').replace(',', '.')); } return isNaN(n) ? 0 : n; }
+  function numero(v) { if (typeof v === 'number') return v; if (/^\s*-?\d+\.\d{1,2}\s*$/.test(String(v || ''))) return parseFloat(v); var n = parseFloat(String(v || '').replace(/\./g, '').replace(',', '.')); if (isNaN(n)) { n = parseFloat(String(v || '').replace(',', '.')); } return isNaN(n) ? 0 : n; }
   function lista() { return DB.g(K) || []; }
   // ── pessoas ──
   var _P = null;
@@ -30392,15 +30392,17 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   };
   function evTipo(desc) {
     var d = nrm(desc).toUpperCase();
-    if (/DSR|REFLEXO|CAIXA|ESTORNO|DEVOL/.test(d)) return '';
+    if (/DSR|REFLEXO|MEDIA|CAIXA|ESTORNO|DEVOL/.test(d)) return '';
     if (/ATRASO/.test(d)) return 'atraso';
     if (/SAIDA ANTECIP/.test(d)) return 'saida';
     if (/SUSPENS/.test(d)) return 'susp';
     if (/ATESTADO|AUX.*DOEN|AFAST.*DOEN|LICENCA MEDICA/.test(d)) return 'atest';
-    if (/^FALTA|FALTAS|AUSENCIA/.test(d)) return 'falta';
+    // faltas em HORAS (ex.: "HORAS FALTAS PARCIAL") não são dias de falta: entram como atraso/falta parcial (horas)
+    if (/FALTA|AUSENCIA/.test(d) && /HORA|PARCIA/.test(d)) return 'atraso';
+    if (/FALTA|AUSENCIA/.test(d)) return 'falta';
     return '';
   }
-  function refNum(r) { var s = String(r == null ? '' : r).trim(); if (/[:h]/.test(s)) return { min: minutos(s) }; var n = parseFloat(s.replace(/\./g, '').replace(',', '.')); if (isNaN(n)) n = parseFloat(s.replace(',', '.')); return { n: isNaN(n) ? 0 : n }; }
+  function refNum(r) { if (typeof r === 'number') return { n: r }; var s = String(r == null ? '' : r).trim(); if (/[:h]/.test(s)) return { min: minutos(s) }; var n = parseFloat(s.replace(/\./g, '').replace(',', '.')); if (isNaN(n)) n = parseFloat(s.replace(',', '.')); return { n: isNaN(n) ? 0 : n }; }
   function daFolha(comp) {
     var out = [], P = pessoas(), recs = (DB.g('conf-folha') || []).filter(function (h) { return h.tipo === 'mensal' && h.comp === comp; }).sort(function (a, b) { return String(b.em || '').localeCompare(String(a.em || '')); });
     var vis = {};
@@ -30411,9 +30413,10 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
         (q.ev || []).forEach(function (e) {
           var t = evTipo(e.desc); if (!t || e.t !== 'D' && t !== 'atest') return;
           var r = refNum(e.ref), qtd = 0, dias = 0;
+          if (t === 'falta' && r.min != null) t = 'atraso';            // falta informada em hh:mm = horas, não dias
           if (t === 'atraso' || t === 'saida') qtd = r.min != null ? r.min : Math.round((r.n || 0) * 60);
-          else if (t === 'falta' || t === 'susp') qtd = r.min != null ? Math.round(r.min / 480 * 10) / 10 : (r.n || 1);
-          else { qtd = 1; dias = r.min != null ? 0 : (r.n || 0); }
+          else if (t === 'falta' || t === 'susp') qtd = Math.round(r.n || 0);   // só dias inteiros de falta
+          else { dias = r.min != null ? 0 : (r.n || 0); qtd = dias > 0 ? 1 : 0; }
           if (qtd > 0) out.push({ pk: p ? p.pk : '', nome: p ? p.n : q.nome, tipo: t, qtd: qtd, dias: dias, obs: e.desc });
         });
       });
@@ -30433,7 +30436,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   function resumo(L) { var t = {}; L.forEach(function (o) { t[o.tipo] = (t[o.tipo] || 0) + o.qtd; }); var s = ORD.filter(function (k) { return t[k]; }).map(function (k) { return TIP[k].ic + ' ' + TIP[k].t + ': <b>' + fmt(k, t[k]) + '</b>'; }); return s.length ? s.join(' · ') : '<span style="color:#999;">nenhuma ocorrência encontrada</span>'; }
   window.rhIndFolhaPrev = function () {
     var c = el('ind-fl-c').value; if (!c) return; var A = daFolha(c), B = doLanc(c);
-    el('ind-fl-p').innerHTML = '<label style="display:flex;gap:8px;align-items:flex-start;text-transform:none;margin:6px 0;"><input type="radio" name="ind-fl-o" value="folha" style="width:auto;margin-top:4px;"' + (A.length || !B.length ? ' checked' : '') + '><span><b>📊 Conferência da folha</b> (eventos dos holerites conferidos: faltas, atrasos, atestados, suspensões)<br>' + resumo(A) + '</span></label>' +
+    el('ind-fl-p').innerHTML = '<label style="display:flex;gap:8px;align-items:flex-start;text-transform:none;margin:6px 0;"><input type="radio" name="ind-fl-o" value="folha" style="width:auto;margin-top:4px;"' + (A.length || !B.length ? ' checked' : '') + '><span><b>📊 Conferência da folha</b> (eventos dos holerites conferidos: <b>dias</b> de falta, atrasos e faltas parciais em horas, afastamentos/atestados, suspensões)<br>' + resumo(A) + '</span></label>' +
       '<label style="display:flex;gap:8px;align-items:flex-start;text-transform:none;margin:6px 0;"><input type="radio" name="ind-fl-o" value="lanc" style="width:auto;margin-top:4px;"' + (!A.length && B.length ? ' checked' : '') + '><span><b>📝 Lançamentos do mês</b> (faltas em dias, atestados, faltas parciais/atrasos)<br>' + resumo(B) + '</span></label>' +
       '<label style="display:flex;gap:8px;align-items:flex-start;text-transform:none;margin:6px 0;"><input type="radio" name="ind-fl-o" value="ambos" style="width:auto;margin-top:4px;"><span><b>Os dois</b> — use só se não houver a mesma ocorrência nas duas origens (senão conta em dobro)</span></label>' +
       '<div style="font-size:12px;color:#888;margin-top:4px;">Puxar de novo a mesma competência substitui o que foi puxado antes dessa origem.</div>';
