@@ -30490,7 +30490,8 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   window.rhIndFolha = function () {
     var d = el('modal-ind-fl'); if (!d) { document.body.insertAdjacentHTML('beforeend', '<div class="modal-bg" id="modal-ind-fl"><div class="modal" style="max-width:620px;"><div class="modal-header"><span class="modal-title">📊 Puxar da folha de pagamento</span><button class="modal-close" onclick="closeModal(\'modal-ind-fl\')">×</button></div><div id="ind-fl"></div></div></div>'); }
     var h0 = new Date(), c0 = h0.getFullYear() + '-' + pad(h0.getMonth() + 1);
-    el('ind-fl').innerHTML = '<div class="form-group"><label>Competência</label><input type="month" id="ind-fl-c" value="' + (ST.ate || c0) + '" onchange="rhIndFolhaPrev()"></div><div id="ind-fl-p" style="font-size:13px;line-height:1.7;"></div>' +
+    el('ind-fl').innerHTML = '<div style="display:flex;gap:10px;flex-wrap:wrap;"><div class="form-group" style="flex:1;min-width:150px;"><label>Competência de</label><input type="month" id="ind-fl-de" value="' + (ST.de || ST.ate || c0) + '" onchange="rhIndFolhaPrev()"></div>' +
+      '<div class="form-group" style="flex:1;min-width:150px;"><label>até</label><input type="month" id="ind-fl-c" value="' + (ST.ate || c0) + '" onchange="rhIndFolhaPrev()"></div></div><div id="ind-fl-p" style="font-size:13px;line-height:1.7;"></div>' +
       '<div class="modal-footer"><button class="btn btn-outline" onclick="closeModal(\'modal-ind-fl\')">Cancelar</button><button class="btn btn-primary" onclick="rhIndFolhaOk()">✅ Puxar</button></div>';
     el('modal-ind-fl').classList.add('open'); rhIndFolhaPrev();
   };
@@ -30538,22 +30539,36 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     return out;
   }
   function resumo(L) { var t = {}; L.forEach(function (o) { t[o.tipo] = (t[o.tipo] || 0) + o.qtd; }); var s = ORD.filter(function (k) { return t[k]; }).map(function (k) { return TIP[k].ic + ' ' + TIP[k].t + ': <b>' + fmt(k, t[k]) + '</b>'; }); return s.length ? s.join(' · ') : '<span style="color:#999;">nenhuma ocorrência encontrada</span>'; }
+  // meses do período escolhido (de/até)
+  function mesesFl() {
+    var a = el('ind-fl-de').value, b = el('ind-fl-c').value; if (!a && !b) return []; a = a || b; b = b || a; if (a > b) { var t = a; a = b; b = t; }
+    var L = []; for (var d = a; d <= b && L.length < 36;) { L.push(d); var y = +d.slice(0, 4), m = +d.slice(5, 7) + 1; if (m > 12) { m = 1; y++; } d = y + '-' + pad(m); } return L;
+  }
+  function porMes(fn, M) { var out = []; M.forEach(function (c) { fn(c).forEach(function (x) { out.push(Object.assign({ _c: c }, x)); }); }); return out; }
+  function mesesCom(L) { var o = {}; L.forEach(function (x) { o[x._c] = 1; }); return Object.keys(o).sort().map(compTxt); }
   window.rhIndFolhaPrev = function () {
-    var c = el('ind-fl-c').value; if (!c) return; var A = daFolha(c), B = doLanc(c);
+    var M = mesesFl(); if (!M.length) return; var A = porMes(daFolha, M), B = porMes(doLanc, M);
+    var mA = mesesCom(A), mB = mesesCom(B), per = M.length > 1 ? '<div style="font-size:12.5px;margin:2px 0 6px;">📅 Período: <b>' + compTxt(M[0]) + ' a ' + compTxt(M[M.length - 1]) + '</b> (' + M.length + ' meses)</div>' : '';
     el('ind-fl-p').innerHTML = '<label style="display:flex;gap:8px;align-items:flex-start;text-transform:none;margin:6px 0;"><input type="radio" name="ind-fl-o" value="folha" style="width:auto;margin-top:4px;"' + (A.length || !B.length ? ' checked' : '') + '><span><b>📊 Conferência da folha</b> (eventos dos holerites conferidos: <b>dias</b> de falta, atrasos e faltas parciais em horas, afastamentos/atestados, suspensões)<br>' + resumo(A) + '</span></label>' +
       '<label style="display:flex;gap:8px;align-items:flex-start;text-transform:none;margin:6px 0;"><input type="radio" name="ind-fl-o" value="lanc" style="width:auto;margin-top:4px;"' + (!A.length && B.length ? ' checked' : '') + '><span><b>📝 Lançamentos do mês</b> (faltas em dias, atestados, faltas parciais/atrasos)<br>' + resumo(B) + '</span></label>' +
       '<label style="display:flex;gap:8px;align-items:flex-start;text-transform:none;margin:6px 0;"><input type="radio" name="ind-fl-o" value="ambos" style="width:auto;margin-top:4px;"><span><b>Os dois</b> — use só se não houver a mesma ocorrência nas duas origens (senão conta em dobro)</span></label>' +
-      '<div style="font-size:12px;color:#888;margin-top:4px;">Puxar de novo a mesma competência substitui o que foi puxado antes dessa origem.</div>';
+      '<div style="font-size:12px;color:#888;margin-top:4px;">Puxar de novo a mesma competência substitui o que foi puxado antes dessa origem (mês a mês).</div>';
+    el('ind-fl-p').innerHTML = per + el('ind-fl-p').innerHTML;
+    var spans = el('ind-fl-p').querySelectorAll('label > span');
+    if (M.length > 1 && spans.length >= 2) { spans[0].insertAdjacentHTML('beforeend', '<br><small style="color:#888;">meses com dados: ' + (mA.join(', ') || 'nenhum') + '</small>'); spans[1].insertAdjacentHTML('beforeend', '<br><small style="color:#888;">meses com dados: ' + (mB.join(', ') || 'nenhum') + '</small>'); }
   };
   window.rhIndFolhaOk = function () {
-    var c = el('ind-fl-c').value, o = (document.querySelector('input[name="ind-fl-o"]:checked') || {}).value || 'folha'; if (!c) return;
-    var em = new Date().toISOString(), L = lista(), novos = [], add = function (src, arr, nomeA) { var lote = uidL(); L = L.filter(function (x) { return !(x.origem === src && x.comp === c); }); arr.forEach(function (x) { novos.push(Object.assign({ id: uidL(), comp: c, data: '', dias: 0, origem: src, lote: lote, arq: nomeA, em: em }, x)); }); };
-    if (o === 'folha' || o === 'ambos') add('folha', daFolha(c), 'Conferência da folha ' + compTxt(c));
-    if (o === 'lanc' || o === 'ambos') add('lanc', doLanc(c), 'Lançamentos do mês ' + compTxt(c));
-    if (!novos.length && !confirm('Nenhuma ocorrência encontrada nessa competência. Continuar mesmo assim (remove o que tinha sido puxado antes)?')) return;
+    var M = mesesFl(), o = (document.querySelector('input[name="ind-fl-o"]:checked') || {}).value || 'folha'; if (!M.length) return;
+    var em = new Date().toISOString(), L = lista(), novos = [], add = function (src, c, arr, nomeA) { var lote = uidL(); L = L.filter(function (x) { return !(x.origem === src && x.comp === c); }); arr.forEach(function (x) { novos.push(Object.assign({ id: uidL(), comp: c, data: '', dias: 0, origem: src, lote: lote, arq: nomeA, em: em }, x)); }); };
+    M.forEach(function (c) {
+      if (o === 'folha' || o === 'ambos') add('folha', c, daFolha(c), 'Conferência da folha ' + compTxt(c));
+      if (o === 'lanc' || o === 'ambos') add('lanc', c, doLanc(c), 'Lançamentos do mês ' + compTxt(c));
+    });
+    var txtP = M.length > 1 ? compTxt(M[0]) + ' a ' + compTxt(M[M.length - 1]) : compTxt(M[0]);
+    if (!novos.length && !confirm('Nenhuma ocorrência encontrada em ' + txtP + '. Continuar mesmo assim (remove o que tinha sido puxado antes)?')) return;
     DB.s(K, L.concat(novos)); closeModal('modal-ind-fl');
-    ST.de = ST.ate = c;
-    rhIndAbrir(); toast('📊 ' + novos.length + ' ocorrência(s) da folha de ' + compTxt(c) + ' ✅');
+    ST.de = M[0]; ST.ate = M[M.length - 1];
+    rhIndAbrir(); toast('📊 ' + novos.length + ' ocorrência(s) da folha de ' + txtP + ' ✅');
   };
 
   // ── ➕ lançamento manual ──
