@@ -25801,7 +25801,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     sv('ct-rep', ls('rh_ctr_rep')); sv('ct-sind', ls('rh_ctr_sind') || 'SINDICATO DOS EMPREGADOS NO COMÉRCIO DE GUARULHOS'); if (el('ct-cs-banco')) { sv('ct-cs-banco', ls('rh_ctr_csbanco') || 'Banco Itaú Unibanco S.A.'); sv('ct-cs-ag', ls('rh_ctr_csag')); } sv('ct-e-tel', ls('rh_ctr_etel')); sv('ct-e-mail', ls('rh_ctr_email')); sv('ct-prazo', ls('rh_ctr_prazo') || 'prazo indeterminado');
     var EC = {}; try { EC = JSON.parse(ls('rh_ctr_ec141') || '{}'); } catch (e) {}
     sv('ct-ec-sind', EC.sind || 'SINDICATO DOS EMPREGADOS NO COMÉRCIO DE GUARULHOS'); sv('ct-ec-scnpj', EC.scnpj || '49.088.818/0001-05'); sv('ct-ec-data', EC.data || hoje());
-    sv('ct-ec-vi', EC.vi || '2026-12-16'); sv('ct-ec-vf', EC.vf || '2027-08-31'); sv('ct-ec-hor', EC.hor || 'Das 08:00h às 18:00h – com uma hora de intervalo – 4 dias\nDas 10:00h às 17:48h – com uma hora de intervalo – 1 dia OU\nDas 08:12h às 16:00h – com uma hora de intervalo – 1 dia');
+    sv('ct-ec-vi', EC.vi || '2026-12-16'); sv('ct-ec-vf', EC.vf || '2027-08-31'); sv('ct-ec-hor', (EC.hor || 'Das 08:00h às 18:00h – com 01:12h de intervalo para almoço – 4 dias\nDas 10:00h às 17:48h – com 01:12h de intervalo para almoço – 1 dia OU\nDas 08:12h às 16:00h – com 01:12h de intervalo para almoço – 1 dia').replace(/com uma hora de intervalo/g, 'com 01:12h de intervalo para almoço'));
     if (el('ct-ec-folga')) el('ct-ec-folga').checked = EC.folga !== false;
     if (m) { var r = document.querySelector('input[name="ct-mod"][value="' + m + '"]'); if (r) r.checked = true; }
     el('ct-f-func').innerHTML = ''; ctrFiltro('ini'); ctrModelo(); ctrLocal(); ctrDatas();
