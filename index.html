@@ -27704,9 +27704,16 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     if (!window.pdfjsLib.GlobalWorkerOptions.workerSrc) window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_W;
     return window.pdfjsLib;
   }
-  async function itensPdf(file) {
-    var lib = await pdfjs(), buf = await file.arrayBuffer(), doc = await lib.getDocument({ data: buf }).promise, pages = [];
+  function prazo(pr, ms, txt) { return Promise.race([pr, new Promise(function (_, rej) { setTimeout(function () { rej(new Error(txt)); }, ms); })]); }
+  async function itensPdf(file, etapa) {
+    etapa = etapa || function () {};
+    etapa('carregando o leitor de PDF…');
+    var lib = await prazo(pdfjs(), 30000, 'o leitor de PDF não carregou (sem internet ou bloqueado pelo navegador/antivírus). Atualize a página (Ctrl+F5) e tente de novo.');
+    var buf = await file.arrayBuffer();
+    etapa('abrindo o arquivo…');
+    var doc = await prazo(lib.getDocument({ data: buf }).promise, 45000, 'o PDF demorou demais para abrir. Atualize a página (Ctrl+F5) e tente de novo.'), pages = [];
     for (var p = 1; p <= doc.numPages; p++) {
+      etapa('lendo a página ' + p + ' de ' + doc.numPages + '…');
       var pg = await doc.getPage(p), tc = await pg.getTextContent();
       pages.push(tc.items.filter(function (i) { return i.str && i.str.trim(); }).map(function (i) { return { str: i.str, x: i.transform[4], y: i.transform[5] }; }));
     }
@@ -28009,28 +28016,34 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   var ORDEM = { adto: 1, '13a': 2, mensal: 3, ferias: 4, rescisao: 5, '13i': 6, outro: 7 };
   window.cfArquivos = async function (inp) {
     var fs = Array.prototype.slice.call(inp.files || []); inp.value = ''; if (!fs.length) return;
-    var msg = el('cf-msg'); msg.innerHTML = '⏳ Lendo ' + fs.length + ' PDF(s)…';
-    var docs = [];
+    var msg = el('cf-msg'); msg.innerHTML = '⏳ Lendo ' + fs.length + ' PDF(s)…<span id="cf-etapa" style="color:var(--gray-500);margin-left:6px;"></span>';
+    var docs = [], erros = '';
     for (var i = 0; i < fs.length; i++) {
-      try { var d = parseFolha(await itensPdf(fs[i])); d.arquivo = fs[i].name; if (!d.pessoas.length) throw new Error('não encontrei funcionários no formato "Extrato Mensal"'); docs.push(d); }
-      catch (e) { msg.innerHTML += '<div style="color:#b71c1c;">❌ ' + esc(fs[i].name) + ': ' + esc(e.message || e) + '</div>'; }
+      var nm = fs[i].name, etapa = function (t) { var e = el('cf-etapa'); if (e) e.textContent = (fs.length > 1 ? nm + ': ' : '') + t; };
+      try { var d = parseFolha(await itensPdf(fs[i], etapa)); d.arquivo = nm; if (!d.pessoas.length) throw new Error('não encontrei funcionários no formato "Extrato Mensal"'); docs.push(d); }
+      catch (e) { console.error(e); erros += '<div style="color:#b71c1c;">❌ ' + esc(nm) + ': ' + esc(e.message || e) + '</div>'; }
     }
-    window.cfProcessar(docs, msg);
+    var et = el('cf-etapa'); if (et) et.textContent = docs.length ? 'conferindo…' : '';
+    try { window.cfProcessar(docs, msg); }
+    catch (e) { console.error(e); msg.innerHTML = '<div style="color:#b71c1c;">❌ O PDF foi lido, mas deu erro ao conferir: ' + esc(e.message || e) + '. Me mande um print desta mensagem.</div>'; }
+    if (erros) msg.innerHTML = (docs.length ? msg.innerHTML : '') + erros;
   };
   // separado para poder testar sem o PDF
   window.cfProcessar = function (docs, msg) {
     msg = msg || el('cf-msg');
     docs.sort(function (a, b) { return (ORDEM[a.tipo] || 9) - (ORDEM[b.tipo] || 9); });
     ATUAIS = [];
+    var falhas = [];
+    docs = docs.filter(function (d) { try { d._R = conferir(d); return true; } catch (e) { console.error(e); falhas.push(esc(d.arquivo || '') + ': ' + esc(e.message || e) + (e.stack ? ' <small style="color:#999;">(' + esc(String(e.stack).split('\n')[1] || '').trim() + ')</small>' : '')); return false; } });
     docs.forEach(function (d) {
-      var R = conferir(d), H = DB.g(K_HIST) || [];
+      var R = d._R, H = DB.g(K_HIST) || []; delete d._R;
       var rec = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), em: new Date().toISOString(), arquivo: d.arquivo || '', tipo: d.tipo, calculo: d.calculo, comp: d.comp, empresa: d.empresa, cnpj: d.cnpj, tab: R.tab ? R.tab.id : '',
         pessoas: R.pessoas, faltando: R.faltando, empId: R.emp ? R.emp.id : '' };
       H = H.filter(function (h) { return !(h.tipo === rec.tipo && h.comp === rec.comp && dig(h.cnpj) === dig(rec.cnpj)); });
       H.push(rec); if (H.length > 120) H = H.slice(-120); DB.s(K_HIST, H);
       ATUAIS.push(rec);
     });
-    if (msg) msg.innerHTML = docs.length ? '✅ ' + docs.length + ' PDF(s) conferido(s) e guardado(s) em “Conferências anteriores”.' : (msg.innerHTML || '');
+    if (msg) msg.innerHTML = (docs.length ? '✅ ' + docs.length + ' PDF(s) conferido(s) e guardado(s) em “Conferências anteriores”.' : '') + falhas.map(function (f) { return '<div style="color:#b71c1c;">❌ Erro ao conferir ' + f + ' — me mande um print desta mensagem.</div>'; }).join('');
     render();
   };
   function render() {
