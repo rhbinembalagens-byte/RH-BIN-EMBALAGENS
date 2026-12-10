@@ -30289,17 +30289,19 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   function todas() { return lista().concat(advSistema()); }
 
   // ── estado da tela ──
-  var ST = { de: '', ate: '', dep: '', g: '', aba: 'dep', ord: 'falta', q: '', desc: true };
+  var ST = { de: '', ate: '', dep: '', g: '', sit: '', aba: 'dep', ord: 'falta', q: '', desc: true };
   function compsPadrao() { var h = new Date(), c = h.getFullYear() + '-' + pad(h.getMonth() + 1), u = lista().map(function (o) { return o.comp || ''; }).filter(Boolean).sort().pop(); ST.de = ST.ate = u || c; }
   function pct(n) { return (Math.round(n * 100) / 100).toFixed(2).replace('.', ','); }
   function nMeses() { var a = ST.de.split('-'), b = ST.ate.split('-'); return Math.max(1, (+b[0] - +a[0]) * 12 + (+b[1] - +a[1]) + 1); }
+  // situação: '' todos · 'at' só ativos · 'in' só inativos (desligados). Quem não está no cadastro entra só em "todos".
+  function sitOk(p) { if (!ST.sit) return true; if (!p) return false; return ST.sit === 'at' ? p.at !== false : p.at === false; }
   function calcular() {
     var M = mapaP(), R = { pes: {}, dep: {}, tot: {} };
     ORD.forEach(function (t) { R.tot[t] = 0; }); R.tot.atDias = 0;
     todas().forEach(function (o) {
       if (!o.comp || o.comp < ST.de || o.comp > ST.ate) return;
       var p = o.pk ? M[o.pk] : null, dep = p ? (p.dep || '(sem departamento)') : (o.dep || '(fora do cadastro)'), g = p ? p.g : '';
-      if (ST.dep && dep !== ST.dep) return; if (ST.g && g !== ST.g) return;
+      if (ST.dep && dep !== ST.dep) return; if (ST.g && g !== ST.g) return; if (!sitOk(p)) return;
       var k = o.pk || ('n:' + nrm(o.nome));
       var r = R.pes[k] = R.pes[k] || { k: k, pk: o.pk, n: p ? p.n : o.nome, dep: dep, car: p ? p.car : '', g: g, at: p ? p.at : true, v: {}, atDias: 0, oc: [] };
       r.v[o.tipo] = (r.v[o.tipo] || 0) + (+o.qtd || 0); if (o.tipo === 'atest') r.atDias += +o.dias || 0; r.oc.push(o);
@@ -30308,7 +30310,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       R.tot[o.tipo] += +o.qtd || 0; if (o.tipo === 'atest') R.tot.atDias += +o.dias || 0;
     });
     // efetivo (pessoas ativas) por departamento para o índice de absenteísmo
-    var ef = {}; pessoas().forEach(function (p) { if (!p.at) return; if (ST.g && p.g !== ST.g) return; var d = p.dep || '(sem departamento)'; ef[d] = (ef[d] || 0) + 1; });
+    var ef = {}; pessoas().forEach(function (p) { if (ST.sit === 'in' ? p.at : !p.at) return; if (ST.g && p.g !== ST.g) return; var d = p.dep || '(sem departamento)'; ef[d] = (ef[d] || 0) + 1; });
     var dias = 22 * nMeses();
     Object.keys(R.dep).forEach(function (d) { R.dep[d].ef = ef[d] || 0; });
     Object.keys(ef).forEach(function (d) { if (!R.dep[d] && (!ST.dep || ST.dep === d)) R.dep[d] = { dep: d, v: {}, atDias: 0, pes: {}, ef: ef[d] }; });
@@ -30334,6 +30336,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
         '<label style="display:flex;gap:4px;align-items:center;text-transform:none;margin:0;font-size:12.5px;">De <input type="month" id="ind-de" onchange="rhIndFiltro()" style="width:auto;"></label>' +
         '<label style="display:flex;gap:4px;align-items:center;text-transform:none;margin:0;font-size:12.5px;">até <input type="month" id="ind-ate" onchange="rhIndFiltro()" style="width:auto;"></label>' +
         '<select id="ind-dep" onchange="rhIndFiltro()" style="width:auto;"></select><select id="ind-g" onchange="rhIndFiltro()" style="width:auto;"><option value="">Todos os vínculos</option><option>CLT</option><option>Sem registro</option><option>Agência</option></select>' +
+        '<select id="ind-sit" onchange="rhIndFiltro()" style="width:auto;"><option value="">Ativos e inativos</option><option value="at">Só ativos</option><option value="in">Só inativos (desligados)</option></select>' +
         '<span style="flex:1;"></span><button class="btn btn-outline btn-sm" onclick="rhIndImportar()">📥 Importar planilha</button><button class="btn btn-outline btn-sm" onclick="rhIndFolha()">📊 Puxar da folha</button>' +
         '<button class="btn btn-outline btn-sm" onclick="rhIndNovo()">➕ Lançar ocorrência</button><button class="btn btn-outline btn-sm" onclick="rhIndExcel()">⬇️ Excel</button><button class="btn btn-primary btn-sm" onclick="rhIndImprimir()">🖨️ Imprimir</button></div>' +
       '<div id="ind-kp" style="display:flex;gap:8px;flex-wrap:wrap;"></div>' +
@@ -30345,10 +30348,10 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     injetar(); if (!ST.de) compsPadrao();
     var D = {}; pessoas().forEach(function (p) { if (p.dep) D[p.dep] = 1; }); lista().forEach(function (o) { if (!o.pk && o.dep) D[o.dep] = 1; });
     el('ind-dep').innerHTML = '<option value="">Todos os departamentos</option>' + Object.keys(D).sort(function (a, b) { return a.localeCompare(b, 'pt-BR', { numeric: true }); }).map(function (d) { return '<option' + (d === ST.dep ? ' selected' : '') + '>' + esc(d) + '</option>'; }).join('');
-    el('ind-de').value = ST.de; el('ind-ate').value = ST.ate; el('ind-g').value = ST.g;
+    el('ind-de').value = ST.de; el('ind-ate').value = ST.ate; el('ind-g').value = ST.g; el('ind-sit').value = ST.sit;
     render(); el('modal-ind').classList.add('open');
   };
-  window.rhIndFiltro = function () { ST.de = el('ind-de').value || ST.de; ST.ate = el('ind-ate').value || ST.ate; if (ST.de > ST.ate) { var t = ST.de; ST.de = ST.ate; ST.ate = t; } ST.dep = el('ind-dep').value; ST.g = el('ind-g').value; render(); };
+  window.rhIndFiltro = function () { ST.de = el('ind-de').value || ST.de; ST.ate = el('ind-ate').value || ST.ate; if (ST.de > ST.ate) { var t = ST.de; ST.de = ST.ate; ST.ate = t; } ST.dep = el('ind-dep').value; ST.g = el('ind-g').value; ST.sit = el('ind-sit').value; render(); };
   window.rhIndAba = function (a) { ST.aba = a; render(); };
   window.rhIndOrd = function (c) { if (ST.ord === c) ST.desc = !ST.desc; else { ST.ord = c; ST.desc = true; } render(); };
   window.rhIndBusca = function (v) { ST.q = v; render(true); };
@@ -30360,7 +30363,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     document.querySelectorAll('#modal-ind .ab button').forEach(function (b) { b.classList.toggle('on', b.dataset.a === ST.aba); });
     if (!soCorpo) el('ind-kp').innerHTML = ORD.map(function (t) {
       var v = R.tot[t]; return '<div class="kp"><span>' + TIP[t].ic + ' ' + TIP[t].t + '</span><b style="color:' + TIP[t].cor + ';">' + (TIP[t].u === 'h' ? hm(v) : nfmt(v)) + '</b><span>' + (TIP[t].u === 'h' ? 'horas' : TIP[t].u === 'dias' ? 'dia(s)' : 'registro(s)') + (t === 'atest' && R.tot.atDias ? ' · ' + nfmt(R.tot.atDias) + ' dia(s)' : '') + '</span></div>';
-    }).join('') + '<div class="kp"><span>📉 Absenteísmo</span><b style="color:#7a1215;">' + pct(R.absT) + '%</b><span>faltas + atestados ÷ (' + R.efT + ' pessoas × ' + R.dias + ' dias úteis)</span></div>';
+    }).join('') + '<div class="kp"><span>📉 Absenteísmo</span><b style="color:#7a1215;">' + (ST.sit === 'in' ? '—' : pct(R.absT) + '%') + '</b><span>' + (ST.sit === 'in' ? 'não se aplica a desligados' : 'faltas + atestados ÷ (' + R.efT + ' pessoas ativas × ' + R.dias + ' dias úteis)') + '</span></div>';
     var c = el('ind-corpo'), h = '';
     var cols = function (pre) { return ORD.map(function (t) { return '<th onclick="rhIndOrd(\'' + t + '\')">' + TIP[t].ic + ' ' + TIP[t].t + (ST.ord === t ? (ST.desc ? ' ▼' : ' ▲') : '') + '</th>'; }).join('') + '<th onclick="rhIndOrd(\'abs\')">Absenteísmo' + (ST.ord === 'abs' ? (ST.desc ? ' ▼' : ' ▲') : '') + '</th>'; };
     var sortF = function (a, b) { var x = ST.ord === 'abs' ? a.abs : (a.v[ST.ord] || 0), y = ST.ord === 'abs' ? b.abs : (b.v[ST.ord] || 0); return (ST.desc ? y - x : x - y) || (a.n || a.dep).localeCompare(b.n || b.dep, 'pt-BR'); };
@@ -30381,7 +30384,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       var C = []; for (var d = ST.de; d <= ST.ate;) { C.push(d); var y = +d.slice(0, 4), m = +d.slice(5, 7) + 1; if (m > 12) { m = 1; y++; } d = y + '-' + pad(m); }
       var MM = {}; C.forEach(function (x) { MM[x] = {}; });
       var Mp = mapaP();
-      todas().forEach(function (o) { if (!MM[o.comp]) return; var p = o.pk ? Mp[o.pk] : null, dep = p ? (p.dep || '(sem departamento)') : (o.dep || '(fora do cadastro)'); if (ST.dep && dep !== ST.dep) return; if (ST.g && (p ? p.g : '') !== ST.g) return; MM[o.comp][o.tipo] = (MM[o.comp][o.tipo] || 0) + (+o.qtd || 0); });
+      todas().forEach(function (o) { if (!MM[o.comp]) return; var p = o.pk ? Mp[o.pk] : null, dep = p ? (p.dep || '(sem departamento)') : (o.dep || '(fora do cadastro)'); if (ST.dep && dep !== ST.dep) return; if (ST.g && (p ? p.g : '') !== ST.g) return; if (!sitOk(p)) return; MM[o.comp][o.tipo] = (MM[o.comp][o.tipo] || 0) + (+o.qtd || 0); });
       var mx2 = {}; ORD.forEach(function (t) { mx2[t] = Math.max.apply(null, [0].concat(C.map(function (x) { return MM[x][t] || 0; }))); });
       h = '<table class="it"><thead><tr><th>Competência</th>' + ORD.map(function (t) { return '<th>' + TIP[t].ic + ' ' + TIP[t].t + '</th>'; }).join('') + '</tr></thead><tbody>' + C.map(function (x) {
         return '<tr><td><b>' + compTxt(x) + '</b></td>' + ORD.map(function (t) { return '<td>' + fmt(t, MM[x][t] || 0) + barra(MM[x][t] || 0, mx2[t], TIP[t].cor) + '</td>'; }).join('') + '</tr>';
@@ -30613,7 +30616,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     var html = '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Indicadores ' + compTxt(ST.de) + ' a ' + compTxt(ST.ate) + '</title><style>@page{size:A4 landscape;margin:10mm}body{font-family:Arial,sans-serif;color:#222;font-size:9.5pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
       'h1{font-size:15pt;color:#7a1215;margin:0}h2{font-size:10.5pt;color:#7a1215;margin:12px 0 4px;text-transform:uppercase}.m{color:#666;margin:2px 0 10px}.ks{display:flex;gap:8px}.k{flex:1;border:1px solid #e6dcc3;border-radius:6px;padding:6px 8px}.k span{display:block;font-size:8pt;color:#666}.k b{font-size:13pt}' +
       'table{width:100%;border-collapse:collapse}th{background:#f3ece0;font-size:8.5pt;padding:4px;border:1px solid #ddd}td{padding:3px 5px;border:1px solid #e5e5e5;text-align:center}td:first-child{text-align:left}.al{color:#c62828;font-weight:700}</style></head><body>' +
-      '<h1>Indicadores de frequência e disciplina</h1><div class="m">Período: <b>' + compTxt(ST.de) + ' a ' + compTxt(ST.ate) + '</b>' + (ST.dep ? ' · Departamento: <b>' + esc(ST.dep) + '</b>' : '') + (ST.g ? ' · ' + esc(ST.g) : '') + ' · emitido em ' + new Date().toLocaleDateString('pt-BR') + '</div>' +
+      '<h1>Indicadores de frequência e disciplina</h1><div class="m">Período: <b>' + compTxt(ST.de) + ' a ' + compTxt(ST.ate) + '</b>' + (ST.dep ? ' · Departamento: <b>' + esc(ST.dep) + '</b>' : '') + (ST.g ? ' · ' + esc(ST.g) : '') + (ST.sit ? ' · ' + (ST.sit === 'at' ? 'só ativos' : 'só inativos') : '') + ' · emitido em ' + new Date().toLocaleDateString('pt-BR') + '</div>' +
       '<div class="ks">' + kp + '</div><h2>Por departamento</h2>' + td + '<h2>Funcionários acima dos limites</h2>' + tp +
       '<div class="m" style="margin-top:8px;font-size:8pt;">Limites: mais de 2h de atrasos ou de saídas antecipadas por mês, 1 falta por mês, 2 atestados por mês, ou qualquer advertência/suspensão. Absenteísmo = (dias de falta + atestados) ÷ (pessoas ativas × 22 dias úteis × meses).</div></body></html>';
     if (window.rhCertImpr) rhCertImpr(html); else if (typeof _abrirDocSimples === 'function') _abrirDocSimples(html, 'Indicadores');
