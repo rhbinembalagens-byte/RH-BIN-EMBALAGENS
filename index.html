@@ -26993,7 +26993,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
         if (r.st === 'enviado' || r.st === 'visualizado') ac += '<button class="btn btn-outline btn-sm" title="Cancelar o envio" onclick="rhAdCancelar(\'' + esc(r.id) + '\')">🚫</button> ';
         else ac += '<button class="btn btn-outline btn-sm" title="Tirar da lista" onclick="rhAdRemover(\'' + esc(r.id) + '\')">🗑️</button>';
         return '<tr><td style="white-space:nowrap;">' + brh(r.em) + '</td><td>' + esc(r.func) + '</td><td>' + esc(r.doc) + '</td><td style="white-space:nowrap;">' + esc(telFmt(r.tel)) + '</td><td>' + badge(r.st) +
-          (r.st === 'assinado' && r.assinadoEm ? '<div style="font-size:11px;color:var(--gray-500);">' + brh(r.assinadoEm) + '</div>' : '') + (r.motivo ? '<div style="font-size:11px;color:#b71c1c;">' + esc(r.motivo) + '</div>' : '') + (r.erro ? '<div style="font-size:11px;color:#b71c1c;">' + esc(r.erro) + '</div>' : '') +
+          (r.st === 'assinado' && r.assinadoEm ? '<div style="font-size:11px;color:var(--gray-500);">' + brh(r.assinadoEm) + '</div>' : '') + (r.motivo ? '<div style="font-size:11px;color:#b71c1c;">' + esc(r.motivo) + '</div>' : '') + (r.erro && !/reading 'document'|LIMITE/.test(r.erro) ? '<div style="font-size:11px;color:#b71c1c;">' + esc(r.erro) + '</div>' : '') +
           '</td><td style="white-space:nowrap;">' + br(r.prazo) + '</td><td style="white-space:nowrap;">' + ac + '</td></tr>';
       }).join('') + '</tbody></table>';
   }
@@ -27030,12 +27030,12 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     if (msg) msg.textContent = '⏳ Consultando a Autentique…';
     var lotes = []; for (var i = 0; i < ids.length; i += 40) lotes.push(ids.slice(i, i + 40));
     var docs = {};
-    return lotes.reduce(function (p, lt) { return p.then(function () { return call({ acao: 'status', ids: lt }).then(function (j) { Object.assign(docs, j.docs || {}); }); }); }, Promise.resolve()).then(function () {
+    return lotes.reduce(function (p, lt) { return p.then(function () { return call({ acao: 'status', ids: lt }).then(function (j) { Object.assign(docs, j.docs || {}); if (j.adiados) docs.__adiados = true; }); }); }, Promise.resolve()).then(function () {
       var j = { docs: docs };
       var L = lista(), n = 0;
-      L.forEach(function (r) { var s = j.docs && j.docs[r.id]; if (!s) return; if (s.erro) { r.erro = s.erro; return; } delete r.erro; if (s.st && s.st !== r.st) n++; r.st = s.st || r.st; if (s.st === 'assinado') r.assinadoEm = s.em || r.assinadoEm; if (s.drive) r.drive = s.drive; if (s.motivo) r.motivo = s.motivo; if (s.link) r.link = s.link; });
+      L.forEach(function (r) { if (r.erro && /reading 'document'|LIMITE/.test(r.erro)) delete r.erro; var s = j.docs && j.docs[r.id]; if (!s) return; if (s.erro) { r.erro = s.erro; return; } delete r.erro; if (s.st && s.st !== r.st) n++; r.st = s.st || r.st; if (s.st === 'assinado') r.assinadoEm = s.em || r.assinadoEm; if (s.drive) r.drive = s.drive; if (s.motivo) r.motivo = s.motivo; if (s.link) r.link = s.link; });
       salvarLista(L); render(); if (window.rhCampRender) rhCampRender(); if (window.rhAdPastas) { try { var np = rhAdPastas(); if (np) t('📁 ' + np + ' documento(s) assinado(s) adicionado(s) à pasta do funcionário'); } catch (e) {} }
-      if (msg) msg.textContent = 'Atualizado às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + (n ? ' · ' + n + ' mudança(s)' : '');
+      if (msg) msg.textContent = 'Atualizado às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + (n ? ' · ' + n + ' mudança(s)' : '') + (docs.__adiados ? ' · alguns ficaram para a próxima atualização (limite de consultas da Autentique — clique em atualizar daqui a 1 minuto)' : '');
     }).catch(function (e) { if (msg) msg.innerHTML = '<span style="color:#c00;">❌ ' + esc(e.message) + '</span>'; });
   };
   window.rhAdCopiar = function (id) {
