@@ -23693,7 +23693,54 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   if (window.RT && RT.LIST && RT.LIST.indexOf(K_PES) === -1) { RT.LIST.push(K_PES); if (RT.ALL && RT.ALL.indexOf(K_PES) === -1) RT.ALL.push(K_PES); }
   function reg(pk) { return DB.g(K_PES).find(function (x) { return x.pk === pk; }) || null; }
   function salvaReg(pk, campo, v) { var L = DB.g(K_PES), r = L.find(function (x) { return x.pk === pk; }); if (!r) { r = { pk: pk }; L.push(r); } r[campo] = v; DB.s(K_PES, L); }
-  // as regras iniciais por pessoa já estão gravadas em 'bonus-pessoa' (Drive); os nomes saíram do código
+  // regras informadas pelo RH em 04/11/2026 (aplicadas uma única vez, só quando o primeiro nome é único entre os ativos)
+  function semear() {
+    try {
+      var L = DB.g(K_PES); if (L.some(function (x) { return x.pk === '__seed1'; })) return;
+      var A = DB.g('funcionarios').filter(function (f) { return !f._ext && f.st !== 'Desligado'; }).map(function (f) { return { pk: 'f:' + f.id, n: f.n }; })
+        .concat(DB.g('colab-ext').filter(function (c) { return (c.st || 'Ativo') === 'Ativo'; }).map(function (c) { return { pk: 'x:' + c.id, n: c.n }; }));
+      if (!A.length) return;
+      [['ROSEMEIRE', { papel: 'fixo', fixo: 300 }], ['SEVERINO', { papel: 'fixo', fixo: 200 }], ['MARTA', { papel: 'ger13' }], ['ICARO', { papel: 'sub' }], ['INGRID', { papel: 'sub' }], ['VITOR', { comp: 125 }], ['EMELLY', { comp: 124 }]].forEach(function (s) {
+        var M = A.filter(function (p) { return nrm(p.n).trim().split(/\s+/)[0] === s[0]; }); if (M.length !== 1 || L.some(function (x) { return x.pk === M[0].pk; })) return;
+        L.push(Object.assign({ pk: M[0].pk, auto: true }, s[1]));
+      });
+      L.push({ pk: '__seed1', em: new Date().toISOString() }); DB.s(K_PES, L);
+    } catch (e) { console.error(e); }
+  }
+  // 04/11/2026 (2): Evelyn fora da divisão (decisão da gestão); Hellen também gerente de L9 (recibo único com L2)
+  function semear2() {
+    try {
+      var L = DB.g(K_PES); if (L.some(function (x) { return x.pk === '__seed2'; })) return;
+      var A = DB.g('funcionarios').filter(function (f) { return !f._ext && f.st !== 'Desligado'; }); if (!A.length) return;
+      function acha(ini) { var M = A.filter(function (f) { return nrm(f.n).indexOf(ini) === 0; }); return M.length === 1 ? 'f:' + M[0].id : ''; }
+      function regDe(pk) { var r = L.find(function (x) { return x.pk === pk; }); if (!r) { r = { pk: pk, auto: true }; L.push(r); } return r; }
+      var ev = acha('EVELYN DA SILVA CAMARGO'); if (ev) { var r1 = regDe(ev); if (!r1.papel) { r1.papel = 'nao'; r1.motivo = 'Fora da divisão do time (decisão da gestão)'; } }
+      var he = acha('HELLEN FARIA'), l9 = DB.g('departamentos').find(function (d) { return String(d.nome || '').trim().toUpperCase() === 'L9'; });
+      if (he && l9) { var r2 = regDe(he); r2.extra = (r2.extra || []).filter(function (x) { return x !== l9.id; }).concat([l9.id]); }
+      L.push({ pk: '__seed2', em: new Date().toISOString() }); DB.s(K_PES, L);
+    } catch (e) { console.error(e); }
+  }
+  // 04/11/2026 (3): Emelly = cota da loja + complemento de função R$ 124 (sem o saldo da faixa de subgerente)
+  function semear3() {
+    try {
+      var L = DB.g(K_PES); if (L.some(function (x) { return x.pk === '__seed3'; })) return;
+      var A = DB.g('funcionarios').filter(function (f) { return !f._ext && f.st !== 'Desligado' && nrm(f.n).indexOf('EMELLY') === 0; }); if (A.length !== 1) return;
+      var pk = 'f:' + A[0].id, r = L.find(function (x) { return x.pk === pk; }); if (!r) { r = { pk: pk, auto: true }; L.push(r); }
+      r.papel = 'eq'; r.comp = 124; r.motivoComp = 'complemento de função';
+      L.push({ pk: '__seed3', em: new Date().toISOString() }); DB.s(K_PES, L);
+    } catch (e) { console.error(e); }
+  }
+  // 01/12/2026: Emelly passa a Subgerente, igual aos outros (cota + saldo da faixa de subgerente), sem o complemento de R$ 124
+  function semear4() {
+    try {
+      var L = DB.g(K_PES); if (L.some(function (x) { return x.pk === '__seed4'; })) return;
+      var A = DB.g('funcionarios').filter(function (f) { return !f._ext && f.st !== 'Desligado' && nrm(f.n).indexOf('EMELLY') === 0; }); if (A.length !== 1) return;
+      var pk = 'f:' + A[0].id, r = L.find(function (x) { return x.pk === pk; }); if (!r) { r = { pk: pk, auto: true }; L.push(r); }
+      r.papel = 'sub'; if (r.comp === 124) { r.comp = 0; r.motivoComp = ''; }
+      L.push({ pk: '__seed4', em: new Date().toISOString() }); DB.s(K_PES, L);
+    } catch (e) { console.error(e); }
+  }
+  semear(); semear2(); semear3(); semear4();
   function iso(s) { s = String(s || '').trim(); var m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return m[0]; m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/); if (m) return (m[3].length === 2 ? '20' + m[3] : m[3]) + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0'); return ''; }
   function addD(i, n) { var d = new Date(i + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); }
   function addM(i, n) { var d = new Date(i + 'T12:00:00'); d.setMonth(d.getMonth() + n); return d.toISOString().slice(0, 10); }
@@ -26436,7 +26483,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   [KC, KI].forEach(function (k) { if (window.RT && RT.LIST && RT.LIST.indexOf(k) === -1) { RT.LIST.push(k); if (RT.ALL && RT.ALL.indexOf(k) === -1) RT.ALL.push(k); } });
   var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   // planilha ARQUIVO_MORTO.xlsx (caixa 01 – Documentos demissionais 2025/2026); ids fixos para não duplicar entre computadores
-  var SEED = [];   // dados pessoais nunca ficam no código
+  var SEED = [['YASMIN SANTOS BATISTA', '2026-05'], ['SABRINA FEITOZA', '2026-03'], ['ANTONIA EMILY GOMES', '2026-03'], ['CAUA RABELO DE CARVALHO', '2026-03'], ['LISSON LINHARES', '2026-03'], ['ANDERSON JR SOUZA', '2026-05'], ['DANIEL BEZARRA', '2026-01'], ['IANDRO AP DOS SANTOS', '2026-05'], ['CRISTIANE BANDEIRA', '2026-04'], ['CRISTIANO DE MOURA BARBOSA', '2026-08'], ['CRISTIANE QUEIROZ FEITOSA', '2026-08'], ['JOAO MIGUEL SILVA', '2025-11'], ['MIKAELA LARISSA MOREIRA', '2026-05'], ['WESLEY MARQUES', '2026-03'], ['MAYARA SILVA DOS SANTOS', '2025-11'], ['ARTUR MULLHER', '2025-11'], ['MIKAELA MARQUES SANTOS', '2026-02'], ['RYCHARD MARTINS', '2025-11'], ['SIMONE DE OLIVEIRA SOUZA', '2026-02'], ['JULIANE NEGREIROS SANTOS', '2026-10'], ['GUILHERME SOUZA DE MORAES', '2026-01'], ['RAISSA BRESSAN', '2026-01'], ['ITALO COSTA', '2026-04'], ['EVERTON APARECIDO', '2026-04'], ['EMILLU FERRREIRA', '2025-12']];
   function el(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function up(s) { return String(s || '').trim().replace(/\s+/g, ' ').toLocaleUpperCase('pt-BR'); }
@@ -26448,7 +26495,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   function caixas() { return DB.g(KC).slice().sort(function (a, b) { return (+a.num || 0) - (+b.num || 0) || String(a.criada || '').localeCompare(String(b.criada || '')); }); }
   function itens(cx) { return DB.g(KI).filter(function (x) { return x.cx === cx; }).sort(cmp); }
   function semear() {
-    if (!SEED.length || DB.g(KC).length || DB.g(KI).length) return;
+    if (DB.g(KC).length || DB.g(KI).length) return;
     var cx = { id: 'am-seed-cx1', titulo: 'DOCUMENTOS DEMISSIONAIS', periodo: '2025/2026', num: 1, status: 'aberta', criada: new Date().toISOString() };
     DB.s(KC, [cx]); DB.s(KI, SEED.map(function (s, i) { return { id: 'am-seed-' + (i + 1), cx: cx.id, nome: s[0], data: s[1], criado: cx.criada }; }));
   }
@@ -26820,8 +26867,8 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   // ── Pessoas (CLT + sem registro + agência) ──
   function pessoas() {
     var P = [];
-    (DB.g('funcionarios') || []).forEach(function (f) { if (f && f.n && !/deslig/i.test(f.st || '')) P.push({ pk: f.id, nome: f.n, cpf: f.cpf || '', tel: f.tel || '', g: 'CLT' }); });
-    (DB.g('colab-ext') || []).forEach(function (c) { if (c && c.n && !/deslig|inativ/i.test(c.st || '')) P.push({ pk: 'x:' + c.id, nome: c.n, cpf: c.cpf || '', tel: c.tel || '', g: c.tipo === 'agencia' ? 'Agência' : 'Sem registro' }); });
+    (DB.g('funcionarios') || []).forEach(function (f) { if (f && f.n && !/deslig/i.test(f.st || '')) P.push({ pk: f.id, nome: f.n, cpf: f.cpf || '', tel: f.tel || '', email: String(f.email || '').trim().toLowerCase(), g: 'CLT' }); });
+    (DB.g('colab-ext') || []).forEach(function (c) { if (c && c.n && !/deslig|inativ/i.test(c.st || '')) P.push({ pk: 'x:' + c.id, nome: c.n, cpf: c.cpf || '', tel: c.tel || '', email: String(c.email || '').trim().toLowerCase(), g: c.tipo === 'agencia' ? 'Agência' : 'Sem registro' }); });
     P.sort(function (a, b) { return a.nome.localeCompare(b.nome, 'pt-BR'); });
     return P;
   }
@@ -26891,6 +26938,8 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   window.rhAdPessoas = function () { return pessoas(); };
   window.rhAdConfigurado = function () { return configurado(); };
   window.rhAdTelFmt = function (s) { return telFmt(s); };
+  function emailOk(e) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(e || '').trim()); }
+  window.rhAdEmailOk = emailOk;
 
   // ── Mensagens de segurança (é da BIN Embalagens) ──
   var MSG_DOC = 'Olá, {primeiro_nome}! Aqui é {quem} da *BIN Embalagens*. 😊\n\n' +
@@ -26912,10 +26961,10 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   // ── Envio ──
   function enviar(o) {
     // o: {pdf(b64), nome, pessoa{pk,nome,cpf}, tel, dias, exigirCpf}
-    return call({ acao: 'enviar', pdf: o.pdf, nome: o.nome, dias: o.dias, exigirCpf: o.exigirCpf, funcNome: o.pessoa.nome, mensagem: o.mensagem || msgAutentique(), signer: { nome: o.pessoa.nome, cpf: o.cpf, tel: o.tel } })
+    return call({ acao: 'enviar', pdf: o.pdf, nome: o.nome, dias: o.dias, exigirCpf: o.exigirCpf, funcNome: o.pessoa.nome, mensagem: o.mensagem || msgAutentique(), canal: o.canal === 'email' ? 'email' : 'whats', signer: { nome: o.pessoa.nome, cpf: o.cpf, tel: o.canal === 'email' ? '' : o.tel, email: o.canal === 'email' ? String(o.email || '').trim().toLowerCase() : '' } })
       .then(function (j) {
         var L = lista();
-        L.unshift({ id: j.id, doc: o.nome, pk: o.pessoa.pk, func: o.pessoa.nome, tel: dig(o.tel), em: new Date().toISOString(), prazo: j.prazo || '', st: 'enviado', link: j.link || '', camp: o.camp || '' });
+        L.unshift({ id: j.id, doc: o.nome, pk: o.pessoa.pk, func: o.pessoa.nome, tel: o.canal === 'email' ? '' : dig(o.tel), canal: o.canal === 'email' ? 'email' : 'whats', email: o.canal === 'email' ? String(o.email || '').trim().toLowerCase() : '', em: new Date().toISOString(), prazo: j.prazo || '', st: 'enviado', link: j.link || '', camp: o.camp || '' });
         salvarLista(L); render();
         return j;
       });
@@ -26934,15 +26983,19 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       return;
     }
     box.innerHTML =
-      '<div style="font-weight:bold;font-size:14px;margin-bottom:8px;">📲 Enviar para assinatura (WhatsApp)</div>' +
+      '<div style="font-weight:bold;font-size:14px;margin-bottom:8px;">📲 Enviar para assinatura</div>' +
       '<label style="font-size:12px;color:#555;">Funcionário</label><select data-r="p" style="' + st + '"><option value="">— selecione —</option>' +
       Object.keys(grupos).map(function (g) { return '<optgroup label="' + esc(g) + '">' + grupos[g].map(function (p) { return '<option value="' + esc(p.pk) + '"' + (sel && sel.pk === p.pk ? ' selected' : '') + '>' + esc(p.nome) + '</option>'; }).join('') + '</optgroup>'; }).join('') + '</select>' +
-      '<div style="display:flex;gap:8px;"><div style="flex:1;"><label style="font-size:12px;color:#555;">WhatsApp</label><input data-r="tel" placeholder="(11) 99999-9999" style="' + st + '"></div>' +
+      '<label style="font-size:12px;color:#555;">Enviar por</label><div style="display:flex;gap:14px;margin:3px 0 8px;font-size:13px;">' +
+      '<label style="display:flex;gap:5px;align-items:center;cursor:pointer;"><input type="radio" name="rhad-canal" data-r="cw" value="whats" checked> 💬 WhatsApp</label>' +
+      '<label style="display:flex;gap:5px;align-items:center;cursor:pointer;"><input type="radio" name="rhad-canal" data-r="ce" value="email"> ✉️ E-mail</label></div>' +
+      '<div data-r="boxmail" style="display:none;"><label style="font-size:12px;color:#555;">E-mail</label><input data-r="email" type="email" placeholder="nome@email.com" style="' + st + '"></div>' +
+      '<div style="display:flex;gap:8px;"><div style="flex:1;" data-r="boxtel"><label style="font-size:12px;color:#555;">WhatsApp</label><input data-r="tel" placeholder="(11) 99999-9999" style="' + st + '"></div>' +
       '<div style="flex:1;"><label style="font-size:12px;color:#555;">CPF</label><input data-r="cpf" placeholder="000.000.000-00" style="' + st + '"></div></div>' +
       '<label style="font-size:12px;color:#555;">Nome do documento</label><input data-r="nome" style="' + st + '" value="' + esc(String(ctx.nome || 'Documento').replace(/\.(pdf|html?)$/i, '').replace(/_/g, ' ')) + '">' +
       '<div style="display:flex;gap:8px;align-items:center;"><label style="font-size:12px;color:#555;white-space:nowrap;">Link vale por</label><input data-r="dias" type="number" min="1" max="30" value="' + (+c.dias || 5) + '" style="' + st + 'width:70px;margin:0;"><span style="font-size:12px;color:#555;">dias</span></div>' +
       '<label style="display:flex;gap:6px;align-items:center;font-size:12px;margin:8px 0;"><input type="checkbox" data-r="excpf" checked> Exigir o CPF do funcionário para assinar</label>' +
-      '<div style="background:#f1f8e9;border:1px solid #c5e1a5;border-radius:8px;padding:8px 10px;margin:0 0 8px;font-size:12px;">' +
+      '<div data-r="boxavisa" style="background:#f1f8e9;border:1px solid #c5e1a5;border-radius:8px;padding:8px 10px;margin:0 0 8px;font-size:12px;">' +
       '<label style="display:flex;gap:6px;align-items:flex-start;cursor:pointer;"><input type="checkbox" data-r="avisa" checked style="margin-top:2px;"> <span><b>📣 Mandar aviso de segurança</b> do WhatsApp do RH, dizendo que é da BIN Embalagens (abre o seu WhatsApp com a mensagem pronta)</span></label>' +
       '<a href="#" data-r="vermsg" style="display:inline-block;margin:4px 0 0 22px;font-size:11.5px;">ver / editar a mensagem</a>' +
       '<textarea data-r="msgtxt" rows="9" style="display:none;width:100%;box-sizing:border-box;margin-top:6px;font-size:12px;font-family:inherit;border:1px solid #ccc;border-radius:6px;padding:6px;"></textarea>' +
@@ -26950,16 +27003,27 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       '<button data-r="ok" style="width:100%;padding:9px;border:0;border-radius:6px;background:#1f8a4c;color:#fff;font-weight:bold;font-size:14px;cursor:pointer;">Enviar pelo WhatsApp</button>' +
       '<div data-r="msg" style="font-size:12px;margin-top:8px;line-height:1.4;"></div>';
     var q = function (r) { return box.querySelector('[data-r="' + r + '"]'); };
-    var preencher = function () { var p = P.filter(function (x) { return x.pk === q('p').value; })[0]; q('tel').value = p ? telFmt(p.tel) : ''; q('cpf').value = p ? p.cpf : ''; };
+    var canal = function () { return q('ce').checked ? 'email' : 'whats'; };
+    var preencher = function () { var p = P.filter(function (x) { return x.pk === q('p').value; })[0]; q('tel').value = p ? telFmt(p.tel) : ''; q('cpf').value = p ? p.cpf : ''; q('email').value = p ? p.email || '' : ''; };
+    var trocarCanal = function () {
+      var em = canal() === 'email';
+      q('boxmail').style.display = em ? '' : 'none'; q('boxtel').style.display = em ? 'none' : '';
+      q('ok').textContent = em ? 'Enviar por e-mail' : 'Enviar pelo WhatsApp';
+      // por e-mail o aviso do WhatsApp do RH é opcional (só se tiver celular)
+      if (em) q('avisa').checked = false;
+    };
+    q('cw').onchange = trocarCanal; q('ce').onchange = trocarCanal;
     q('p').onchange = function () { preencher(); if (q('msgtxt').style.display !== 'none' && !q('msgtxt').dataset.editado) q('msgtxt').value = textoAviso(); };
     preencher();
     var textoAviso = function () { var p = P.filter(function (x) { return x.pk === q('p').value; })[0]; return msgDoc(p, q('nome').value.trim() || 'Documento', +q('dias').value || 5); };
     q('vermsg').onclick = function (e) { e.preventDefault(); var ta = q('msgtxt'); if (ta.style.display === 'none') { if (!ta.dataset.editado) ta.value = textoAviso(); ta.style.display = 'block'; } else ta.style.display = 'none'; };
     q('msgtxt').oninput = function () { q('msgtxt').dataset.editado = '1'; };
     q('ok').onclick = function () {
-      var p = P.filter(function (x) { return x.pk === q('p').value; })[0], tel = dig(q('tel').value).replace(/^55(?=\d{10,11}$)/, ''), msg = q('msg');
+      var p = P.filter(function (x) { return x.pk === q('p').value; })[0], tel = dig(q('tel').value).replace(/^55(?=\d{10,11}$)/, ''), msg = q('msg'), cn = canal(), mail = q('email').value.trim().toLowerCase();
       if (!p) { msg.innerHTML = '<span style="color:#c00;">Selecione o funcionário.</span>'; return; }
-      if (tel.length < 10 || tel.length > 11) { msg.innerHTML = '<span style="color:#c00;">Informe o WhatsApp com DDD.</span>'; return; }
+      if (cn === 'whats' && (tel.length < 10 || tel.length > 11)) { msg.innerHTML = '<span style="color:#c00;">Informe o WhatsApp com DDD.</span>'; return; }
+      if (cn === 'email' && !emailOk(mail)) { msg.innerHTML = '<span style="color:#c00;">Informe um e-mail válido.</span>'; return; }
+      if (cn === 'email' && q('avisa').checked && (tel.length < 10 || tel.length > 11)) { msg.innerHTML = '<span style="color:#c00;">Para o aviso pelo WhatsApp do RH, o funcionário precisa ter celular no cadastro (ou desmarque o aviso).</span>'; return; }
       if (q('excpf').checked && dig(q('cpf').value).length !== 11) { msg.innerHTML = '<span style="color:#c00;">CPF inválido. Corrija ou desmarque “Exigir o CPF”.</span>'; return; }
       // aviso de segurança: abre o WhatsApp do RH já com a mensagem (precisa ser no clique, senão o navegador bloqueia)
       if (q('avisa').checked) {
@@ -26970,9 +27034,9 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       msg.innerHTML = '⏳ Gerando o PDF…';
       Promise.resolve().then(ctx.obterPdf).then(function (pdf) {
         msg.innerHTML = '⏳ Enviando para a Autentique…';
-        return enviar({ pdf: pdf, nome: q('nome').value.trim() || 'Documento', pessoa: p, cpf: q('cpf').value, tel: tel, dias: +q('dias').value || 5, exigirCpf: q('excpf').checked });
+        return enviar({ pdf: pdf, nome: q('nome').value.trim() || 'Documento', pessoa: p, cpf: q('cpf').value, tel: tel, email: mail, canal: cn, dias: +q('dias').value || 5, exigirCpf: q('excpf').checked });
       }).then(function (j) {
-        msg.innerHTML = '<span style="color:#1f8a4c;font-weight:bold;">✅ Enviado para ' + esc(p.nome) + ' pelo WhatsApp.</span><br>Prazo para assinar: ' + br(j.prazo) + '.' + (j.protecao ? ' Com rubrica em ' + (j.paginas || 'todas as') + ' página(s) e leitura obrigatória.' : j.protecao === false ? ' <span style="color:#e65100;">(sem rubrica por página: a Autentique não aceitou essa opção)</span>' : '') + ' Acompanhe em 📲 Assinaturas digitais.';
+        msg.innerHTML = '<span style="color:#1f8a4c;font-weight:bold;">✅ Enviado para ' + esc(p.nome) + (cn === 'email' ? ' por e-mail (' + esc(mail) + ')' : ' pelo WhatsApp') + '.</span><br>Prazo para assinar: ' + br(j.prazo) + '.' + (j.protecao ? ' Com rubrica em ' + (j.paginas || 'todas as') + ' página(s) e leitura obrigatória.' : j.protecao === false ? ' <span style="color:#e65100;">(sem rubrica por página: a Autentique não aceitou essa opção)</span>' : '') + ' Acompanhe em 📲 Assinaturas digitais.';
         b.textContent = 'Enviado ✓';
         if (ctx.aoEnviar) ctx.aoEnviar(j);
         t('📲 Documento enviado para assinatura');
@@ -27035,7 +27099,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
         if (r.link && (r.st === 'enviado' || r.st === 'visualizado')) ac += '<button class="btn btn-outline btn-sm" title="Copiar o link de assinatura" onclick="rhAdCopiar(\'' + esc(r.id) + '\')">🔗</button> ';
         if (r.st === 'enviado' || r.st === 'visualizado') ac += '<button class="btn btn-outline btn-sm" title="Cancelar o envio" onclick="rhAdCancelar(\'' + esc(r.id) + '\')">🚫</button> ';
         else ac += '<button class="btn btn-outline btn-sm" title="Tirar da lista" onclick="rhAdRemover(\'' + esc(r.id) + '\')">🗑️</button>';
-        return '<tr><td style="white-space:nowrap;">' + brh(r.em) + '</td><td>' + esc(r.func) + '</td><td>' + esc(r.doc) + '</td><td style="white-space:nowrap;">' + esc(telFmt(r.tel)) + '</td><td>' + badge(r.st) +
+        return '<tr><td style="white-space:nowrap;">' + brh(r.em) + '</td><td>' + esc(r.func) + '</td><td>' + esc(r.doc) + '</td><td style="white-space:nowrap;">' + (r.canal === 'email' ? '✉️ ' + esc(r.email || '') : esc(telFmt(r.tel))) + '</td><td>' + badge(r.st) +
           (r.st === 'assinado' && r.assinadoEm ? '<div style="font-size:11px;color:var(--gray-500);">' + brh(r.assinadoEm) + '</div>' : '') + (r.motivo ? '<div style="font-size:11px;color:#b71c1c;">' + esc(r.motivo) + '</div>' : '') + (r.erro && !/reading 'document'|LIMITE/.test(r.erro) ? '<div style="font-size:11px;color:#b71c1c;">' + esc(r.erro) + '</div>' : '') +
           '</td><td style="white-space:nowrap;">' + br(r.prazo) + '</td><td style="white-space:nowrap;">' + ac + '</td></tr>';
       }).join('') + '</tbody></table>';
@@ -27190,15 +27254,23 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   function ultimo(C, pk) { var r = null; envios().forEach(function (x) { if (x.camp === C.id && x.pk === pk && (!r || x.em > r.em)) r = x; }); return r; }
   var ST = { nao: ['⚪ Não enviado', '#555', '#f1f1f1'], enviado: ['📤 Enviado', '#1565c0', '#e3f2fd'], visualizado: ['👀 Visualizado', '#6a1b9a', '#f3e5f5'], assinado: ['✅ Assinado', '#1b5e20', '#e8f5e9'], recusado: ['⛔ Recusado', '#b71c1c', '#ffebee'], expirado: ['⌛ Expirado', '#e65100', '#fff3e0'], cancelado: ['🚫 Cancelado', '#555', '#eee'], erro: ['⚠️ Com erro', '#b71c1c', '#ffebee'] };
   function badge(s) { var x = ST[s] || ST.nao; return '<span style="display:inline-block;padding:2px 8px;border-radius:10px;font-size:11.5px;font-weight:600;color:' + x[1] + ';background:' + x[2] + ';white-space:nowrap;">' + x[0] + '</span>'; }
+  // canal de envio da campanha: 'whats' (padrão), 'email' ou 'auto' (WhatsApp; sem WhatsApp → e-mail)
+  function canalDe(C, p) {
+    var tw = dig(p.tel).length >= 10, te = window.rhAdEmailOk ? rhAdEmailOk(p.email) : false, c = C.canal || 'whats';
+    if (c === 'email') return te ? 'email' : '';
+    if (c === 'auto') return tw ? 'whats' : te ? 'email' : '';
+    return tw ? 'whats' : '';
+  }
+  window.rhCampCanal = function (v) { salvarAtual(function (c) { c.canal = v; }); render(); };
   function pessoasDa(C) {
     var P = window.rhAdPessoas ? rhAdPessoas() : [];
     if (C.modo === 'docs') { if (!C.incExt) P = P.filter(function (p) { return p.g === 'CLT'; }); }
     else if (!C.incExt) P = P.filter(function (p) { return p.g === 'CLT'; });
     return P.map(function (p) {
       var r = ultimo(C, p.pk), st = r ? (r.st || 'enviado') : ((C.erros || {})[p.pk] ? 'erro' : 'nao');
-      var faltas = []; if (dig(p.tel).length < 10) faltas.push('WhatsApp'); if (!cpfOk(p.cpf)) faltas.push('CPF');
+      var cn = canalDe(C, p), faltas = []; if (!cn) faltas.push(C.canal === 'email' ? 'e-mail' : C.canal === 'auto' ? 'WhatsApp e e-mail' : 'WhatsApp'); if (!cpfOk(p.cpf)) faltas.push('CPF');
       var outra = null; envios().forEach(function (x) { if (x.camp && x.camp !== C.id && x.pk === p.pk && x.st === 'assinado') { var oc = camps().filter(function (c) { return c.id === x.camp; })[0]; if (oc && (C.modo === 'pdf' ? oc.pdfNome === C.pdfNome : (oc.mods || []).some(function (m) { return (C.mods || []).indexOf(m) !== -1; }))) outra = oc; } });
-      return { p: p, loja: loja(p), r: r, st: st, faltas: faltas, aviso: (C.avisos || {})[p.pk] || '', erro: (C.erros || {})[p.pk] || '', outra: outra };
+      return { p: p, loja: loja(p), r: r, st: st, faltas: faltas, canal: cn, aviso: (C.avisos || {})[p.pk] || '', erro: (C.erros || {})[p.pk] || '', outra: outra };
     });
   }
 
@@ -27346,7 +27418,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       '<b>3.</b> Envie pela Autentique. <b>4.</b> Acompanhe aqui e mande <b>🔔 Lembrete</b> para quem não assinou.</div>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">' +
       card('👥', 'Funcionários', R.length, '#333', '') + card('⚪', 'Não enviados', cnt.nao || 0, '#555', 'nao') + card('📤', 'Enviados', enviados, '#1565c0', 'pend') + card('👀', 'Visualizados', cnt.visualizado || 0, '#6a1b9a', 'visualizado') +
-      card('✅', 'Assinados', cnt.assinado || 0, '#1b5e20', 'assinado') + card('⛔', 'Recusados/expirados', (cnt.recusado || 0) + (cnt.expirado || 0), '#b71c1c', 'recusado') + card('⚠️', 'Sem WhatsApp/CPF', semDados, '#e65100', 'semdados') + '</div>' +
+      card('✅', 'Assinados', cnt.assinado || 0, '#1b5e20', 'assinado') + card('⛔', 'Recusados/expirados', (cnt.recusado || 0) + (cnt.expirado || 0), '#b71c1c', 'recusado') + card('⚠️', (C.canal === 'email' ? 'Sem e-mail/CPF' : C.canal === 'auto' ? 'Sem contato/CPF' : 'Sem WhatsApp/CPF'), semDados, '#e65100', 'semdados') + '</div>' +
       (R.length ? '<div style="height:8px;background:#eee;border-radius:5px;overflow:hidden;margin-bottom:10px;"><div style="height:100%;width:' + Math.round((cnt.assinado || 0) * 100 / R.length) + '%;background:#2e7d32;"></div></div>' : '') +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;">' +
       '<input placeholder="🔎 Buscar funcionário" value="' + esc(bq) + '" oninput="rhCampBusca(this.value)" style="flex:1;min-width:180px;">' +
@@ -27361,12 +27433,13 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       '<button class="btn btn-outline btn-sm" onclick="rhCampMarcar(\'pend\')">Só pendentes</button>' +
       '<button class="btn btn-outline btn-sm" onclick="rhCampMarcar(\'\')">Nenhum</button>' +
       '<span id="rhcp-nsel" style="font-size:12.5px;font-weight:700;color:#1f8a4c;"></span><span style="flex:1;"></span>' +
+      '<label style="font-size:12.5px;font-weight:600;">Enviar por</label><select onchange="rhCampCanal(this.value)" style="font-size:12.5px;">' + [['whats', '💬 WhatsApp'], ['email', '✉️ E-mail'], ['auto', '💬 WhatsApp; sem WhatsApp → ✉️ e-mail']].map(function (o) { return '<option value="' + o[0] + '"' + ((C.canal || 'whats') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
       '<button class="btn btn-outline btn-sm" onclick="rhCampFilaAvisos()">📣 Avisar selecionados</button>' +
       '<button class="btn btn-primary btn-sm" id="rhcp-env-btn" style="background:#1f8a4c;border-color:#1f8a4c;" onclick="rhCampEnviar()">📲 Enviar pela Autentique</button>' +
       '<button class="btn btn-outline btn-sm" id="rhcp-parar" style="display:none;" onclick="rhCampParar()">⏹ Parar</button></div>' +
       '<div id="rhcp-prog" style="font-size:12.5px;margin-bottom:6px;">' + PROG + '</div><div id="rhcp-fila"></div>' +
       '<div style="font-size:11.5px;color:var(--gray-500);margin:-2px 0 4px;">Dica: clique na linha do funcionário para selecionar ou tirar. Use a busca ou o filtro de loja para achar alguém.</div>' +
-      '<div style="overflow:auto;max-height:52vh;"><table class="table" style="width:100%;font-size:12.5px;"><thead><tr><th style="width:28px;"><input type="checkbox" id="rhcp-todos" title="Selecionar todos da lista" onchange="rhCampMarcarTodos(this.checked)" style="width:auto;"></th><th>Funcionário</th><th>Loja</th><th>WhatsApp</th><th>Aviso RH</th><th>Situação</th><th>Enviado</th><th>Assinado</th><th></th></tr></thead><tbody>' +
+      '<div style="overflow:auto;max-height:52vh;"><table class="table" style="width:100%;font-size:12.5px;"><thead><tr><th style="width:28px;"><input type="checkbox" id="rhcp-todos" title="Selecionar todos da lista" onchange="rhCampMarcarTodos(this.checked)" style="width:auto;"></th><th>Funcionário</th><th>Loja</th><th>Contato</th><th>Aviso RH</th><th>Situação</th><th>Enviado</th><th>Assinado</th><th></th></tr></thead><tbody>' +
       (V.length ? V.map(function (x) {
         var r = x.r, pend = r && (x.st === 'enviado' || x.st === 'visualizado'), ac = '';
         ac += '<button class="btn btn-outline btn-sm" title="Avisar pelo WhatsApp do RH" onclick="rhCampAvisar(\'' + esc(x.p.pk) + '\')">📣</button> ';
@@ -27374,7 +27447,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
         if (r && r.drive) ac += '<a class="btn btn-outline btn-sm" title="PDF assinado" href="' + esc(r.drive) + '" target="_blank" rel="noopener">📂</a> ';
         return '<tr class="rhcp-tr" data-pk="' + esc(x.p.pk) + '" data-st="' + x.st + '" onclick="rhCampLinha(event,this)" style="cursor:pointer;"><td><input type="checkbox" class="rhcp-chk" value="' + esc(x.p.pk) + '" onchange="rhCampContar()" style="width:auto;"' + (x.st === 'assinado' ? ' disabled title="Já assinou"' : '') + (SEL[x.p.pk] && x.st !== 'assinado' ? ' checked' : '') + '></td>' +
           '<td>' + esc(x.p.nome) + (x.p.g !== 'CLT' ? ' <small style="color:var(--gray-500);">(' + esc(x.p.g) + ')</small>' : '') + (x.faltas.length ? '<div style="font-size:11px;color:#e65100;">⚠️ falta ' + x.faltas.join(' e ') + ' no cadastro</div>' : '') + (x.erro && x.st === 'erro' ? '<div style="font-size:11px;color:#b71c1c;">' + esc(x.erro) + '</div>' : '') + (x.outra && x.st !== 'assinado' ? '<div style="font-size:11px;color:#1b5e20;">✔ já assinou na campanha “' + esc(x.outra.nome) + '”</div>' : '') + '</td>' +
-          '<td>' + esc(x.loja) + '</td><td style="white-space:nowrap;">' + esc(window.rhAdTelFmt ? rhAdTelFmt(x.p.tel) : x.p.tel) + '</td>' +
+          '<td>' + esc(x.loja) + '</td><td style="white-space:nowrap;">' + (x.canal === 'email' ? '✉️ ' + esc(x.p.email) : esc(window.rhAdTelFmt ? rhAdTelFmt(x.p.tel) : x.p.tel)) + '</td>' +
           '<td style="white-space:nowrap;font-size:11.5px;">' + (x.aviso ? '✔ ' + brh(x.aviso) : '—') + '</td><td>' + badge(x.st) + '</td>' +
           '<td style="white-space:nowrap;font-size:11.5px;">' + (r ? brh(r.em) : '') + '</td><td style="white-space:nowrap;font-size:11.5px;">' + (r && r.st === 'assinado' ? brh(r.assinadoEm) : '') + '</td><td style="white-space:nowrap;">' + ac + '</td></tr>';
       }).join('') : '<tr><td colspan="9" style="text-align:center;color:var(--gray-400);padding:20px;">Ninguém nesta lista' + (fs || fl || bq ? ' com esse filtro. <a href="#" onclick="rhCampLimparFiltros();return false;">Mostrar todos</a>' : '.') + '</td></tr>') + '</tbody></table></div>';
@@ -27495,11 +27568,12 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     var ja = R.filter(function (x) { return x.st === 'enviado' || x.st === 'visualizado'; });
     var sem = R.filter(function (x) { return x.faltas.length; });
     var vao = R.filter(function (x) { return !x.faltas.length && x.st !== 'assinado'; });
-    if (!vao.length) { alert('Nenhum dos marcados pode ser enviado (falta WhatsApp/CPF no cadastro ou já assinou).'); return; }
+    if (!vao.length) { alert('Nenhum dos marcados pode ser enviado (falta ' + (C.canal === 'email' ? 'e-mail' : C.canal === 'auto' ? 'WhatsApp/e-mail' : 'WhatsApp') + ' ou CPF no cadastro, ou já assinou).'); return; }
+    var nMail = vao.filter(function (x) { return x.canal === 'email'; }).length;
     var semAviso = vao.filter(function (x) { return !x.aviso; }).length;
-    if (!confirm('Enviar “' + C.docNome + '” para ' + vao.length + ' funcionário(s) pelo WhatsApp (Autentique)?' +
+    if (!confirm('Enviar “' + C.docNome + '” para ' + vao.length + ' funcionário(s) ' + (nMail === vao.length ? 'por e-mail' : nMail ? 'pelo WhatsApp (' + nMail + ' por e-mail)' : 'pelo WhatsApp') + ' (Autentique)?' +
       (ja.length ? '\n\n• ' + ja.length + ' já têm um envio pendente — vão receber um novo.' : '') +
-      (sem.length ? '\n• ' + sem.length + ' ficam de fora por falta de WhatsApp/CPF no cadastro.' : '') +
+      (sem.length ? '\n• ' + sem.length + ' ficam de fora por falta de ' + (C.canal === 'email' ? 'e-mail' : C.canal === 'auto' ? 'WhatsApp/e-mail' : 'WhatsApp') + '/CPF no cadastro.' : '') +
       (semAviso ? '\n• ' + semAviso + ' ainda não receberam o 📣 aviso do RH.' : '') +
       '\n\nCada envio usa 1 documento do seu plano da Autentique.')) return;
     if (C.modo === 'pdf' && !PDF_AVULSO[C.id]) {
@@ -27522,7 +27596,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       if (prog) prog.innerHTML = '⏳ ' + (i + 1) + ' de ' + vao.length + ': <b>' + esc(x.p.nome) + '</b>… <div style="height:6px;background:#eee;border-radius:4px;margin-top:4px;"><div style="height:100%;width:' + Math.round(i * 100 / vao.length) + '%;background:#1f8a4c;border-radius:4px;"></div></div>';
       var obter = pdfFixo ? Promise.resolve(pdfFixo) : htmlDocs(C, x.p).then(pdfDeHtml);
       return obter.then(function (pdf) {
-        return rhAdEnviarDoc({ pdf: pdf, nome: (C.docNome + ' – ' + x.p.nome).slice(0, 170), pessoa: x.p, cpf: x.p.cpf, tel: dig(x.p.tel), dias: C.dias, exigirCpf: true, camp: C.id, mensagem: window.rhAdMsgAutentique ? rhAdMsgAutentique() : '' });
+        return rhAdEnviarDoc({ pdf: pdf, nome: (C.docNome + ' – ' + x.p.nome).slice(0, 170), pessoa: x.p, cpf: x.p.cpf, tel: dig(x.p.tel), email: x.p.email, canal: x.canal, dias: C.dias, exigirCpf: true, camp: C.id, mensagem: window.rhAdMsgAutentique ? rhAdMsgAutentique() : '' });
       }).then(function () { ok++; salvarAtual(function (c) { if (c.erros) delete c.erros[x.p.pk]; }); }, function (e) { falha++; salvarAtual(function (c) { c.erros = c.erros || {}; c.erros[x.p.pk] = String(e && e.message || e).slice(0, 200); }); })
         .then(function () { return pausa(1200); }).then(function () { return passo(i + 1); });
     };
@@ -27562,7 +27636,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     var G = {}; R.forEach(function (x) { (G[x.loja] = G[x.loja] || []).push(x); });
     var h = '<!doctype html><html><head><meta charset="utf-8"><title>Pendentes – ' + esc(C.nome) + '</title><style>@page{size:A4;margin:12mm}body{font-family:Arial,sans-serif;font-size:11px;color:#222}h1{font-size:16px;color:#8b1a1a;margin:0 0 4px}p{margin:0 0 10px;color:#555}h2{font-size:12.5px;background:#8b1a1a;color:#fff;padding:4px 8px;margin:12px 0 4px;-webkit-print-color-adjust:exact;print-color-adjust:exact}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccc;padding:4px 6px;text-align:left}th{background:#f3e5e5;-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body>' +
       '<h1>Assinaturas pendentes – ' + esc(C.nome) + '</h1><p>' + esc(C.docNome) + ' · emitido em ' + new Date().toLocaleDateString('pt-BR') + ' · ' + R.length + ' pendente(s)</p>' +
-      (R.length ? Object.keys(G).map(function (l) { return '<h2>' + esc(l) + ' — ' + G[l].length + ' pendente(s)</h2><table><tr><th>Funcionário</th><th>WhatsApp</th><th>Situação</th><th>Enviado em</th><th>Prazo</th></tr>' + G[l].map(function (x) { return '<tr><td>' + esc(x.p.nome) + (x.faltas.length ? ' (falta ' + x.faltas.join(' e ') + ')' : '') + '</td><td>' + esc(window.rhAdTelFmt ? rhAdTelFmt(x.p.tel) : x.p.tel) + '</td><td>' + (ST[x.st] || ST.nao)[0] + '</td><td>' + (x.r ? br(x.r.em) : '') + '</td><td>' + (x.r ? br(x.r.prazo) : '') + '</td></tr>'; }).join('') + '</table>'; }).join('') : '<p>Todos já assinaram. 🎉</p>') + '</body></html>';
+      (R.length ? Object.keys(G).map(function (l) { return '<h2>' + esc(l) + ' — ' + G[l].length + ' pendente(s)</h2><table><tr><th>Funcionário</th><th>Contato</th><th>Situação</th><th>Enviado em</th><th>Prazo</th></tr>' + G[l].map(function (x) { return '<tr><td>' + esc(x.p.nome) + (x.faltas.length ? ' (falta ' + x.faltas.join(' e ') + ')' : '') + '</td><td>' + (x.canal === 'email' ? esc(x.p.email) : esc(window.rhAdTelFmt ? rhAdTelFmt(x.p.tel) : x.p.tel)) + '</td><td>' + (ST[x.st] || ST.nao)[0] + '</td><td>' + (x.r ? br(x.r.em) : '') + '</td><td>' + (x.r ? br(x.r.prazo) : '') + '</td></tr>'; }).join('') + '</table>'; }).join('') : '<p>Todos já assinaram. 🎉</p>') + '</body></html>';
     if (typeof _abrirDocSimples === 'function') _abrirDocSimples(h, 'Pendentes_' + C.nome.replace(/\s+/g, '_'));
   };
 
@@ -30608,7 +30682,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
 (function () {
   var KC = 'dependentes-cfg';
   if (window.RT && RT.OBJ && RT.OBJ.indexOf(KC) === -1) { RT.OBJ.push(KC); if (RT.ALL && RT.ALL.indexOf(KC) === -1) RT.ALL.push(KC); }
-  var SEED = [];   // dados pessoais nunca ficam no código: importar pelo PDF de dependentes
+  var SEED = [{"n":"FABIANA DIAS DA SILVA RIBEIRO","c":"29.358.109/0001-87","d":[{"nome":"JULIO CESAR DIAS RAMOS","nasc":"01/04/2007","cpf":"444.067.698-70","grau":"03 - Filho(a) ou enteado(a)","sf":false,"ir":true,"irAte":"31/03/2029","ps":false},{"nome":"HEITOR DIAS RIBEIRO","nasc":"12/07/2021","cpf":"594.951.498-00","grau":"03 - Filho(a) ou enteado(a)","sf":true,"sfAte":"12/07/2035","ir":true,"irAte":"11/07/2043","ps":false},{"nome":"ERICK JUAN DIAS RIBEIRO","nasc":"10/12/2012","cpf":"477.810.588-52","grau":"03 - Filho(a) ou enteado(a)","sf":true,"sfAte":"10/12/2026","ir":true,"irAte":"09/12/2034","ps":false}]},{"n":"LAYS BATISTA DA SILVA","c":"29.358.109/0001-87","d":[{"nome":"ELOA VITORIA DA SILVA OLIVEIRA","nasc":"27/07/2025","cpf":"115.138.378-34","grau":"03 - Filho(a) ou enteado(a)","sf":true,"ir":true,"ps":false},{"nome":"GAEL LUCCA DA SILVA OLIVEIRA","nasc":"10/11/2023","cpf":"010.130.788-88","grau":"03 - Filho(a) ou enteado(a)","sf":true,"ir":false,"ps":false}]},{"n":"LENITA DA SILVA","c":"29.358.109/0001-87","d":[{"nome":"FABRICIO DA SILVA VIEIRA","nasc":"14/04/2005","cpf":"242.805.798-73","grau":"03 - Filho(a) ou enteado(a)","sf":true,"ir":true,"ps":false},{"nome":"OLIVIA DA SILVA SANTOS","nasc":"10/06/2017","cpf":"531.191.258-81","grau":"03 - Filho(a) ou enteado(a)","sf":true,"ir":true,"ps":false}]},{"n":"LUCIMARA MARIA DOS SANTOS","c":"38.294.858/0001-89","d":[{"nome":"SAMUEL BRENO RODRIGUES DOS SANTOS","nasc":"28/12/2010","cpf":"566.308.418-59","grau":"03 - Filho(a) ou enteado(a)","sf":true,"ir":false,"ps":false}]},{"n":"ROSEMEIRE MARTINS DE ALMEIDA SANTOS","c":"38.294.858/0001-89","d":[{"nome":"BIANCA MARTINS FERREIRA","nasc":"19/01/1996","cpf":"422.926.248-50","grau":"03 - Filho(a) ou enteado(a)","sf":true,"ir":true,"ps":false}]},{"n":"THAYNA RODRIGUES TENORIO","c":"38.294.858/0001-89","d":[{"nome":"ELOAH GOMES RODRIGUES","nasc":"21/05/2019","cpf":"572.287.678-02","grau":"03 - Filho(a) ou enteado(a)","sf":true,"ir":true,"ps":false}]},{"n":"HELLEN FARIA DA SILVA INACIO","c":"40.372.100/0001-63","d":[{"nome":"JOSE MIGUEL INACIO FARIA","nasc":"12/01/2019","cpf":"563.843.938-24","grau":"03 - Filho(a) ou enteado(a)","sf":true,"ir":true,"ps":false}]},{"n":"MIKAELA MARQUES DOS SANTOS","c":"40.372.100/0001-63","d":[{"nome":"LUCCA MIGUEL MARQUES SOBRINHO","nasc":"20/06/2018","cpf":"552.776.558-32","grau":"03 - Filho(a) ou enteado(a)","sf":true,"sfAte":"20/06/2032","ir":true,"irAte":"19/06/2040","ps":false}]},{"n":"ITAMAISA ALVES NONATO","c":"44.252.497/0001-00","d":[{"nome":"HEITOR GUILHERME ALVES GALDINO","nasc":"09/12/2017","cpf":"539.288.038-08","grau":"03 - Filho(a) ou enteado(a)","sf":true,"ir":true,"ps":false},{"nome":"ANA JULIA ALVES GALDINO","nasc":"30/04/2015","cpf":"583.041.558-50","grau":"03 - Filho(a) ou enteado(a)","sf":true,"ir":true,"ps":false}]},{"n":"KARINA PEREIRA DOS SANTOS","c":"44.252.497/0001-00","d":[{"nome":"Yasmim Correa dos Santos","nasc":"29/04/2009","cpf":"560.383.068-97","grau":"03 - Filho(a) ou enteado(a)","sf":true,"ir":true,"ps":false}]},{"n":"MARIA BETANIA VIANA DA SILVA","c":"44.252.497/0001-00","d":[{"nome":"PEROLA VIANA REZENDE","nasc":"07/03/2024","cpf":"025.155.178-46","grau":"03 - Filho(a) ou enteado(a)","sf":true,"sfAte":"07/03/2038","ir":true,"irAte":"06/03/2046","ps":false}]},{"n":"MONICA DOS SANTOS SILVA","c":"44.252.497/0001-00","d":[{"nome":"HENRY LEANDRO DOS SANTOS","nasc":"18/09/2012","cpf":"519.191.248-96","grau":"03 - Filho(a) ou enteado(a)","sf":false,"ir":true,"irAte":"17/09/2034","ps":false}]},{"n":"TATIANE DANDELA ALVES DE PAULA","c":"44.252.497/0001-00","d":[{"nome":"PEDRO ALVES DA SILVA","nasc":"26/08/2020","cpf":"588.382.708-05","grau":"03 - Filho(a) ou enteado(a)","sf":true,"sfAte":"26/08/2034","ir":true,"irAte":"25/08/2042","ps":false},{"nome":"YAN DE PAULA BARBOSA MATOS","nasc":"30/07/2024","cpf":"046.898.798-34","grau":"03 - Filho(a) ou enteado(a)","sf":true,"sfAte":"30/07/2038","ir":true,"irAte":"29/07/2046","ps":false}]},{"n":"EMELLY ANDRE SILVA","c":"40.372.100/0002-44","d":[{"nome":"Eloisa Nascimento Andre","nasc":"26/12/2023","cpf":"015.469.388-00","grau":"03 - Filho(a) ou enteado(a)","sf":true,"ir":true,"ps":false}]},{"n":"KESIA ALVES NONATO","c":"44.252.497/0002-91","d":[{"nome":"KELLY ALVES MARTINS","nasc":"05/03/2010","cpf":"999.999.999-99","grau":"03 - Filho(a) ou enteado(a)","sf":true,"ir":true,"irAte":"04/03/2032","ps":false},{"nome":"DAVI LUCCA ALVES DA SILVA","nasc":"25/06/2020","cpf":"586.318.408-66","grau":"03 - Filho(a) ou enteado(a)","sf":true,"sfAte":"25/06/2034","ir":true,"irAte":"24/06/2042","ps":false},{"nome":"MAYTE ALVES DA SILVA","nasc":"02/08/2024","cpf":"047.942.448-94","grau":"03 - Filho(a) ou enteado(a)","sf":true,"sfAte":"02/08/2038","ir":true,"irAte":"01/08/2046","ps":false}]},{"n":"MARTA MARIA DA COSTA BELO","c":"44.252.497/0002-91","d":[{"nome":"Lorenzo da Costa Gomes","nasc":"20/05/2022","cpf":"602.905.808-89","grau":"03 - Filho(a) ou enteado(a)","sf":true,"ir":true,"ps":false}]}];
   var GRAUS = ['01 - Cônjuge', '02 - Companheiro(a) com filho ou união estável', '03 - Filho(a) ou enteado(a)', '04 - Filho(a) ou enteado(a) universitário(a) até 24 anos', '06 - Irmão(ã), neto(a) ou bisneto(a) com guarda judicial', '09 - Pais, avós e bisavós', '10 - Menor pobre com guarda judicial', '11 - Pessoa absolutamente incapaz (tutela/curatela)', '12 - Ex-cônjuge com pensão alimentícia', '99 - Agregado/Outros'];
   function el(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -30653,7 +30727,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     return res;
   }
   function semear() {
-    if (!SEED.length) return; var c = DB.go(KC) || {}; if (c.semeado || !DB.g('funcionarios').length) return;
+    var c = DB.go(KC) || {}; if (c.semeado || !DB.g('funcionarios').length) return;
     var r = aplicar(SEED, 'Domínio 11/12/2026');
     DB.so(KC, Object.assign({}, c, { semeado: new Date().toISOString(), resultado: { add: r.add, upd: r.upd, fora: r.fora } }));
     if (r.add && typeof toast === 'function') toast('👨‍👩‍👧 ' + r.add + ' dependente(s) incluído(s) no cadastro dos funcionários.');
@@ -30840,7 +30914,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   var ORIG = '';
   // campo antigo de texto "Conta bancária" (f.conta) fica escondido: a aba 🏦 é a única opção.
   function esconderAntigo() { var o = el('fconta'), g = o && o.closest('.form-group'); if (g) g.style.display = 'none'; }
-  function daTexto(t) {                       // "IT: AG: 0000 C/C: 00000-0"
+  function daTexto(t) {                       // "IT: AG: 7646 C/C: 86897-1"
     var m = String(t || '').match(/AG\D{0,4}(\d{3,5})\D+?C\s*\/?\s*C\D{0,4}(\d{3,12})\s*-?\s*([0-9xX])?/i);
     if (!m) return null;
     var it = /^\s*(IT|ITA)/i.test(String(t));
@@ -30902,165 +30976,6 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   var _rd = window.rdFunc;
   if (_rd) window.rdFunc = function () { try { semear(); } catch (e) {} return _rd.apply(this, arguments); };
   setTimeout(function () { injetar(); esconderAntigo(); try { semear(); } catch (e) {} }, 9500);
-})();
-</script>
-<script>
-/* ═══════ PESQUISA DOS GERENTES — envio individual do link pelo WhatsApp, usando o cadastro ═══════
-   • O link é o MESMO para todos: o sistema registra só para quem foi ENVIADO, nunca quem respondeu nem o que respondeu.
-   • As respostas ficam no Google Forms / planilha do RH, fora do sistema.
-   'pesq-ger-cfg' (objeto): { link, prazo:'AAAA-MM-DD', msg, lem }
-   'pesq-ger-env' (lista):  [{ id:pk, em:ISO, lem:ISO }]
-   Nada do cadastro é alterado. */
-(function () {
-  var KC = 'pesq-ger-cfg', KE = 'pesq-ger-env';
-  if (window.RT) {
-    if (RT.LIST && RT.LIST.indexOf(KE) === -1) RT.LIST.push(KE);
-    if (RT.OBJ && RT.OBJ.indexOf(KC) === -1) RT.OBJ.push(KC);
-    [KC, KE].forEach(function (k) { if (RT.ALL && RT.ALL.indexOf(k) === -1) RT.ALL.push(k); });
-  }
-  var MSG = 'Olá, {primeiro_nome}! Aqui é {rh} da *BIN Embalagens*. 😊\n\n' +
-    'Queremos saber como está o dia a dia na sua loja e preparamos uma pesquisa rápida sobre a gestão. Sua opinião vai ajudar a melhorar o ambiente de trabalho de todos.\n\n' +
-    '🔒 *É sigilosa:* somente o RH tem acesso às respostas. Seu gerente não vê o que você respondeu, e a diretoria recebe só o resultado geral, sem nomes.\n' +
-    '👤 Você escolhe se quer se identificar ou não. O link é o mesmo para todos.\n' +
-    '⏱️ Leva cerca de 6 minutos.\n\n' +
-    'Responda até *{prazo}*:\n{link}\n\n' +
-    'Responda uma única vez, com calma e sozinho(a). Qualquer dúvida, me chame aqui. Obrigada!';
-  var LEM = 'Olá, {primeiro_nome}! Passando para lembrar da pesquisa sobre a gestão da sua loja, que vai até *{prazo}*.\n\n' +
-    'Este lembrete vai para todos, porque a pesquisa é sigilosa e não sabemos quem já respondeu. Se você já respondeu, muito obrigada, pode desconsiderar. 😊\n\n' +
-    'Se ainda não, são cerca de 6 minutos:\n{link}';
-  function el(id) { return document.getElementById(id); }
-  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
-  function dig(s) { return String(s || '').replace(/\D/g, ''); }
-  function nrm(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim(); }
-  function br(s) { var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; }
-  function dataHora(s) { var d = new Date(s); return s && !isNaN(d) ? d.toLocaleDateString('pt-BR') : ''; }
-  function primeiro(n) { var s = String(n || '').trim().split(/\s+/)[0] || ''; return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase(); }
-  function cfg() { return DB.go(KC) || {}; }
-  function telDe(t) { var d = dig(t).replace(/^0+/, '').replace(/^55(?=\d{10,11}$)/, ''); return d.length === 10 || d.length === 11 ? d : ''; }
-  function telFmt(d) { return d.length === 11 ? '(' + d.slice(0, 2) + ') ' + d.slice(2, 7) + '-' + d.slice(7) : '(' + d.slice(0, 2) + ') ' + d.slice(2, 6) + '-' + d.slice(6); }
-  function quemRh() { var n = (DB.go('assdig-cfg') || {}).rhNome || (DB.go('rh-ass-cfg') || {}).nome || ''; return n ? n + ', do RH' : 'o RH'; }
-  function linkOk(u) { return /^https:\/\/(forms\.gle\/|docs\.google\.com\/forms\/)\S+$/.test(u) && !/\/edit(\b|$)/.test(u); }
-  function ehGerente(car) { var c = nrm(car); return /\bgerente\b/.test(c) && !/sub\s*-?\s*gerente/.test(c); }
-  // lojas que participam: L1/L3, L2, L4, L5, L8, L9 e L10
-  function lojaPart(d) { return /^(LOJA|L)\s*0?(1|2|3|4|5|8|9|10)(?!\d)/i.test(d); }
-
-  function pessoas() {
-    var E = {}; DB.g(KE).forEach(function (x) { E[x.id] = x; });
-    var L = [];
-    function add(pk, f, g) {
-      var dep = (window.rhDeptoDe ? rhDeptoDe(f) : f.dep) || '', car = f.car || f.cargo || '';
-      L.push({ pk: pk, n: f.n, g: g, dep: dep || 'SEM LOJA NO CADASTRO', car: car, tel: telDe(f.tel), ger: ehGerente(car), env: E[pk] || null });
-    }
-    DB.g('funcionarios').forEach(function (f) { if (f && f.n && !f._ext && !/deslig/i.test(f.st || '')) add(f.id, f, 'CLT'); });
-    DB.g('colab-ext').forEach(function (c) { if (c && c.n && !/deslig|inativ/i.test(c.st || '')) add('x:' + c.id, c, c.tipo === 'agencia' ? 'Agência' : 'Sem registro'); });
-    return L.sort(function (a, b) { return a.dep.localeCompare(b.dep, 'pt-BR', { numeric: true }) || a.n.localeCompare(b.n, 'pt-BR'); });
-  }
-  function modoLem() { return el('pg-modo').value === 'lem'; }
-  function feito(p) { return !!(p.env && (modoLem() ? p.env.lem : p.env.em)); }
-  function filtrados() {
-    var loja = el('pg-loja').value, st = el('pg-st').value, q = nrm(el('pg-q').value), ger = el('pg-ger').checked;
-    return pessoas().filter(function (p) {
-      if (p.ger && !ger) return false;
-      if (loja === '*' ? !lojaPart(p.dep) : (loja && p.dep !== loja)) return false;
-      if (q && nrm(p.n).indexOf(q) === -1) return false;
-      if (st === 'falta' && (feito(p) || !p.tel)) return false;
-      if (st === 'ok' && !feito(p)) return false;
-      if (st === 'semtel' && p.tel) return false;
-      return true;
-    });
-  }
-  function texto(p) {
-    var c = cfg(), t = modoLem() ? (c.lem || LEM) : (c.msg || MSG);
-    return t.replace(/\{primeiro_nome\}/g, function () { return primeiro(p.n); }).replace(/\{rh\}/g, quemRh)
-      .replace(/\{prazo\}/g, br(c.prazo)).replace(/\{link\}/g, function () { return c.link || ''; });
-  }
-  function pronto() {
-    var c = cfg();
-    if (!linkOk(c.link || '')) { alert('Cole o link da pesquisa no campo 1.\n\nÉ o "LINK PARA O WHATSAPP" que apareceu quando a pesquisa foi criada (começa com https://forms.gle/ ou https://docs.google.com/forms/). Não use o link de edição.'); el('pg-link').focus(); return false; }
-    if (!c.prazo) { alert('Informe até quando a pesquisa pode ser respondida.'); el('pg-prazo').focus(); return false; }
-    if (c.prazo < new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)) { alert('O prazo informado já passou. Escolha outra data.'); el('pg-prazo').focus(); return false; }
-    return true;
-  }
-  function marca(pk) {
-    var L = DB.g(KE), x = L.find(function (y) { return y.id === pk; }), ag = new Date().toISOString();
-    if (!x) { x = { id: pk }; L.push(x); }
-    if (modoLem()) x.lem = ag; else x.em = ag;
-    DB.s(KE, L);
-  }
-
-  function injetar() {
-    if (el('modal-pesqger')) return;
-    var lb = 'display:block;font-weight:700;font-size:13px;margin:0 0 4px;';
-    document.body.insertAdjacentHTML('beforeend', '<div class="modal-bg" id="modal-pesqger"><div class="modal" style="max-width:1000px;">' +
-      '<div class="modal-header"><span class="modal-title">📊 Pesquisa dos gerentes: envio pelo WhatsApp</span><button class="modal-close" onclick="rhPgFechar()">×</button></div>' +
-      '<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:8px;">' +
-        '<div style="flex:3;min-width:260px;"><label style="' + lb + '" for="pg-link">1. Link da pesquisa</label><input id="pg-link" type="url" placeholder="https://forms.gle/..." onchange="rhPgCfg()" style="width:100%;box-sizing:border-box;"></div>' +
-        '<div style="flex:1;min-width:150px;"><label style="' + lb + '" for="pg-prazo">2. Responder até</label><input id="pg-prazo" type="date" onchange="rhPgCfg()" style="width:100%;box-sizing:border-box;"></div>' +
-        '<div style="flex:1;min-width:170px;"><label style="' + lb + '" for="pg-modo">3. O que enviar</label><select id="pg-modo" onchange="rhPgModo()" style="width:100%;"><option value="conv">Convite</option><option value="lem">Lembrete (para todos)</option></select></div></div>' +
-      '<details style="margin-bottom:8px;"><summary style="cursor:pointer;font-size:13px;">✏️ Ver ou mudar a mensagem</summary>' +
-        '<textarea id="pg-msg" onchange="rhPgMsg()" style="width:100%;box-sizing:border-box;height:230px;margin-top:6px;font-size:13px;font-family:inherit;"></textarea>' +
-        '<div style="font-size:12px;color:var(--gray-600);">O sistema troca sozinho: {primeiro_nome}, {rh}, {prazo} e {link}. <button type="button" class="btn btn-outline btn-sm" onclick="rhPgMsgPadrao()">↩ Voltar ao texto padrão</button></div></details>' +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px;"><select id="pg-loja" onchange="rhPgRender()" aria-label="Loja"></select>' +
-        '<select id="pg-st" onchange="rhPgRender()" aria-label="Situação"><option value="">Todos</option><option value="falta">Falta enviar</option><option value="ok">Já enviados</option><option value="semtel">Sem WhatsApp no cadastro</option></select>' +
-        '<input id="pg-q" type="search" placeholder="🔍 Buscar nome" oninput="rhPgRender()" style="flex:1;min-width:140px;">' +
-        '<label style="font-size:12.5px;display:flex;gap:5px;align-items:center;"><input type="checkbox" id="pg-ger" onchange="rhPgRender()" style="width:auto;"> Mostrar gerentes</label></div>' +
-      '<div id="pg-resumo" style="font-size:13px;margin-bottom:6px;"></div>' +
-      '<div style="max-height:40vh;overflow:auto;border:1.5px solid var(--gray-200);border-radius:var(--radius-sm);"><table id="pg-tab" style="font-size:12.5px;width:100%;"></table></div>' +
-      '<div style="font-size:12px;color:var(--gray-600);margin-top:8px;line-height:1.45;">🔒 O sistema registra só para quem o link foi <b>enviado</b>. Ele não sabe quem respondeu nem o que respondeu.</div>' +
-      '<div class="modal-footer" style="flex-wrap:wrap;gap:8px;"><button class="btn btn-outline" onclick="rhPgFechar()">Fechar</button>' +
-        '<button class="btn btn-primary" id="pg-prox" style="background:#1f8a4c;border-color:#1f8a4c;" onclick="rhPgProximo()">💬 Enviar para o próximo</button></div></div></div>');
-  }
-  function lojas() {
-    var atual = el('pg-loja').value, D = {}; pessoas().forEach(function (p) { D[p.dep] = 1; });
-    var K = Object.keys(D).sort(function (a, b) { return a.localeCompare(b, 'pt-BR', { numeric: true }); }), tem = K.some(lojaPart);
-    el('pg-loja').innerHTML = (tem ? '<option value="*">Lojas da pesquisa</option>' : '') + '<option value="">Todos os departamentos</option>' + K.map(function (d) { return '<option value="' + esc(d) + '">' + esc(d) + '</option>'; }).join('');
-    if (atual && (K.indexOf(atual) !== -1 || (atual === '*' && tem))) el('pg-loja').value = atual;
-  }
-  function campoMsg() { var c = cfg(); el('pg-msg').value = modoLem() ? (c.lem || LEM) : (c.msg || MSG); }
-  function render() {
-    var F = filtrados(), T = F.length, ok = F.filter(feito).length, sem = F.filter(function (p) { return !p.tel; }).length;
-    el('pg-resumo').innerHTML = '<b>' + T + '</b> pessoa(s) na lista · <b>' + ok + '</b> já enviada(s)' + (sem ? ' · <b style="color:#b71c1c;">' + sem + ' sem WhatsApp válido</b>' : '');
-    el('pg-tab').innerHTML = '<thead><tr><th>Nome</th><th>Loja</th><th>Cargo</th><th>WhatsApp</th><th>Situação</th><th></th></tr></thead><tbody>' + (F.map(function (p) {
-      var quando = p.env ? (modoLem() ? p.env.lem : p.env.em) : '';
-      return '<tr><td><b>' + esc(p.n) + '</b>' + (p.g !== 'CLT' ? ' <small>(' + esc(p.g) + ')</small>' : '') + '</td><td>' + esc(p.dep) + '</td><td>' + esc(p.car) + '</td><td>' + (p.tel ? telFmt(p.tel) : '<span style="color:#b71c1c;">corrigir no cadastro</span>') + '</td><td>' +
-        (quando ? '✅ Enviado em ' + dataHora(quando) + ' <button type="button" class="btn btn-outline btn-sm" title="Use se a mensagem não foi enviada de verdade" data-pk="' + esc(p.pk) + '" onclick="rhPgDesfazer(this.dataset.pk)">↩ Desfazer</button>' : '⚪ Não enviado') + '</td>' +
-        '<td style="text-align:right;">' + (p.tel ? '<button type="button" class="btn btn-outline btn-sm" data-pk="' + esc(p.pk) + '" onclick="rhPgEnviar(this.dataset.pk)">💬 ' + (quando ? 'Reenviar' : 'Enviar') + '</button>' : '') + '</td></tr>';
-    }).join('') || '<tr><td colspan="6" style="text-align:center;padding:18px;">Ninguém neste filtro.</td></tr>') + '</tbody>';
-    var falta = F.filter(function (p) { return p.tel && !feito(p); }), b = el('pg-prox');
-    b.disabled = !falta.length; b.textContent = falta.length ? '💬 Enviar para ' + primeiro(falta[0].n) + ' (faltam ' + falta.length + ')' : '✅ Todos desta lista receberam';
-  }
-  window.rhPgRender = render;
-  window.rhPgAbrir = function () {
-    injetar(); var c = cfg(); el('pg-link').value = c.link || ''; el('pg-prazo').value = c.prazo || '';
-    lojas(); campoMsg(); render(); el('modal-pesqger').classList.add('open');
-  };
-  window.rhPgFechar = function () { el('modal-pesqger').classList.remove('open'); };
-  window.rhPgModo = function () { campoMsg(); render(); };
-  window.rhPgCfg = function () { DB.so(KC, Object.assign({}, cfg(), { link: el('pg-link').value.trim(), prazo: el('pg-prazo').value })); };
-  window.rhPgMsg = function () {
-    var t = el('pg-msg').value, o = {}; o[modoLem() ? 'lem' : 'msg'] = t.trim() ? t : '';
-    if (t.trim() && t.indexOf('{link}') === -1) alert('Atenção: o texto está sem {link}, então a mensagem vai sair sem o endereço da pesquisa.');
-    DB.so(KC, Object.assign({}, cfg(), o)); campoMsg();
-  };
-  window.rhPgMsgPadrao = function () { var o = {}; o[modoLem() ? 'lem' : 'msg'] = ''; DB.so(KC, Object.assign({}, cfg(), o)); campoMsg(); };
-  window.rhPgEnviar = function (pk) {
-    if (!pronto()) return; var p = pessoas().find(function (x) { return x.pk === pk; }); if (!p || !p.tel) return;
-    window.open('https://wa.me/55' + p.tel + '?text=' + encodeURIComponent(texto(p)), '_blank');
-    marca(pk); render();
-  };
-  window.rhPgProximo = function () { var p = filtrados().find(function (x) { return x.tel && !feito(x); }); if (p) rhPgEnviar(p.pk); };
-  window.rhPgDesfazer = function (pk) {
-    var L = DB.g(KE), x = L.find(function (y) { return y.id === pk; }); if (!x) return;
-    if (modoLem()) delete x.lem; else delete x.em;
-    DB.s(KE, L); render();
-  };
-  function menu() {
-    if (document.querySelector('[data-pesqger]')) return;
-    var ref = document.querySelector('.nav-item[data-escmural]') || Array.prototype.find.call(document.querySelectorAll('.nav-item'), function (n) { return /nav\('documentos'/.test(n.getAttribute('onclick') || ''); }); if (!ref) return;
-    ref.insertAdjacentHTML('afterend', '<div class="nav-item" data-pesqger onclick="rhPgAbrir()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path><path d="M8 12V9M12 12V7M16 12v-2"></path></svg><span>Pesquisa dos gerentes</span></div>');
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(menu, 900); }); else setTimeout(menu, 900);
-  setTimeout(menu, 2800);
 })();
 </script>
 </body>
