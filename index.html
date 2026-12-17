@@ -24441,9 +24441,10 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     var porCpf = {}, porNome = {}, porId = {}, X = {};
     lista.forEach(function (p) { X[p.id] = { p: p, sal: p.sal || 0, mob: 0, livre: 0, bonus: 0, comp: 0, vtdep: 0, alim: 0, vtdin: 0, fer: 0, d13: 0, resc: p.resc || 0, sit: D.desl.indexOf(p) !== -1 ? 'Desligado em ' + br(p.dtDesl) : 'Ativo' }; var c = dg(p.cpf); if (c.length === 11) porCpf[c] = p.id; porNome[nm(p.n)] = p.id; porId[p.id] = p.id; });
     function achar(cpf, nome) { var c = dg(cpf); return (c.length === 11 && porCpf[c]) || porNome[nm(nome)] || null; }
-    // benefícios comprados: pedidos (Histórico de compras) com período começando no mês
+    // benefícios comprados: pedidos (Histórico de compras) com período começando no mês (menos os marcados para não considerar)
+    var IGN = rdrIgn();
     DB.g('flash-hist').forEach(function (hh) {
-      if (!ok(hh.de) || (D.empId && hh.empId && hh.empId !== D.empId)) return;
+      if (!ok(hh.de) || (D.empId && hh.empId && hh.empId !== D.empId) || IGN[hh.id]) return;
       (hh.linhas || []).forEach(function (l) {
         var id = achar(l.cpf, l.nome); if (!id) return; var x = X[id];
         var t = typeof window.histLinhaTot === 'function' ? histLinhaTot(l) : { mob: +l.mob || 0, livre: +l.livre || 0, alim: +l.alim || 0 };
@@ -24504,12 +24505,39 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     if (ant) s.value = ant;
     rdrPrevia(); el('modal-reldir').classList.add('open');
   };
+  // pedidos que o RH marcou para NÃO entrar no relatório (refeitos/teste) — não apaga o pedido
+  var K_IGN = 'rdr-ign';
+  if (window.RT && RT.LIST && RT.LIST.indexOf(K_IGN) === -1) { RT.LIST.push(K_IGN); if (RT.ALL && RT.ALL.indexOf(K_IGN) === -1) RT.ALL.push(K_IGN); }
+  function rdrIgn() {
+    var L = DB.g(K_IGN) || [];
+    if (!L.some(function (x) { return x.id === '__seed1'; })) {   // 1ª vez: pedido de 11/11 a 05/12/2026 (BIN Guarulhos Centro) foi refeito, não comprado
+      L = L.concat([{ id: '__seed1', em: new Date().toISOString() }]);
+      if (DB.g('flash-hist').some(function (h) { return h.id === 'mwdh232gxjv2'; }) && !L.some(function (x) { return x.id === 'mwdh232gxjv2'; })) L.push({ id: 'mwdh232gxjv2', em: new Date().toISOString(), motivo: 'pedido refeito (não comprado)' });
+      DB.s(K_IGN, L);
+    }
+    var o = {}; L.forEach(function (x) { if (x.id.indexOf('__') !== 0) o[x.id] = 1; }); return o;
+  }
+  window.rdrIgnToggle = function (id, considerar) {
+    var L = (DB.g(K_IGN) || []).filter(function (x) { return x.id !== id; });
+    if (!considerar) L.push({ id: id, em: new Date().toISOString() });
+    DB.s(K_IGN, L); rdrPrevia();
+  };
+  function pedidosDoMes(D) {
+    var dm = function (s) { var m = /^(\d{4})-(\d{2})/.exec(s || ''); return m && +m[1] === D.a && +m[2] - 1 === D.m; };
+    return DB.g('flash-hist').filter(function (h) { return dm(h.de) && !(D.empId && h.empId && h.empId !== D.empId); }).sort(function (a, b) { return String(a.de + a.empNome).localeCompare(String(b.de + b.empNome)); });
+  }
   window.rdrPrevia = function () {
     lojasOpts();
     var D = sel(), c = function (ic, t, v, s) { return '<div style="flex:1;min-width:130px;background:var(--gray-50);border-radius:var(--radius-sm);padding:10px;"><div style="font-size:12px;color:var(--gray-600);">' + ic + ' ' + t + '</div><div style="font-size:20px;font-weight:700;">' + v + '</div>' + (s ? '<div style="font-size:11.5px;color:var(--gray-600);">' + s + '</div>' : '') + '</div>'; };
     el('rdr-previa').innerHTML = '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
       c('👥', 'Funcionários', D.ativos.length, 'Salários R$ ' + brl(D.folha)) + c('🟢', 'Admitidos', D.adm.length, '') + c('🏖️', 'Férias no mês', D.fer.length, D.ferPago ? 'Pago R$ ' + brl(D.ferPago) : '') + c('🔴', 'Desligados', D.desl.length, D.rescPago ? 'Rescisões R$ ' + brl(D.rescPago) : '') + c('💰', 'Despesas do mês', 'R$ ' + brl(D.desp.T.tot), 'Benefícios R$ ' + brl(D.desp.T.ben) + (D.desp.T.d13 ? ' · 13º R$ ' + brl(D.desp.T.d13) : '')) + '</div>' +
-      '<div style="font-size:12px;color:var(--gray-600);margin-top:6px;">' + MES[D.m].charAt(0).toUpperCase() + MES[D.m].slice(1) + '/' + D.a + (D.loja ? ' · loja <strong>' + esc(D.loja) + '</strong>' : '') + ' · funcionários ativos no fim do mês. Despesas: salário, benefícios comprados (pedidos com período iniciando no mês), VT em dinheiro, férias, 13º e rescisões.</div>';
+      '<div style="font-size:12px;color:var(--gray-600);margin-top:6px;">' + MES[D.m].charAt(0).toUpperCase() + MES[D.m].slice(1) + '/' + D.a + (D.loja ? ' · loja <strong>' + esc(D.loja) + '</strong>' : '') + ' · funcionários ativos no fim do mês. Despesas: salário, benefícios comprados (pedidos com período iniciando no mês), VT em dinheiro, férias, 13º e rescisões.</div>' +
+      (function () {
+        var PD = pedidosDoMes(D), IG = rdrIgn(); if (!PD.length) return '';
+        return '<details style="margin-top:8px;"' + (PD.some(function (h) { return IG[h.id]; }) ? ' open' : '') + '><summary style="cursor:pointer;font-size:12.5px;font-weight:600;">📦 Pedidos de benefícios do mês (' + PD.filter(function (h) { return !IG[h.id]; }).length + ' de ' + PD.length + ' considerados)</summary>' +
+          '<div style="font-size:11.5px;color:var(--gray-600);margin:4px 0;">Desmarque o pedido que foi refeito ou não foi comprado, para não somar em dobro. O pedido não é apagado.</div>' +
+          PD.map(function (h) { var ig = !!IG[h.id], br2 = function (x) { return String(x || '').slice(0, 10).split('-').reverse().join('/'); }; return '<label style="display:flex;gap:6px;align-items:center;font-size:12.5px;text-transform:none;margin:2px 0;cursor:pointer;' + (ig ? 'color:var(--gray-500);text-decoration:line-through;' : '') + '"><input type="checkbox" style="width:auto;"' + (ig ? '' : ' checked') + ' onchange="rdrIgnToggle(\'' + esc(h.id) + '\', this.checked)"> ' + esc(h.empNome || '') + ' · ' + br2(h.de) + ' a ' + br2(h.ate) + ' · ' + (h.linhas || []).length + ' pessoa(s)' + (h.geradoEm ? ' · gerado em ' + br2(h.geradoEm) : '') + '</label>'; }).join('') + '</details>';
+      })();
   };
   function titulo(D) { var e = D.empId ? emp(D.empId) : null; return { mes: MES[D.m].charAt(0).toUpperCase() + MES[D.m].slice(1) + '/' + D.a, emp: (e ? e.razao + (e.cnpj ? ' · CNPJ ' + e.cnpj : '') : 'Todas as empresas') + (D.loja ? ' · Loja ' + D.loja : ''), arq: 'Relatorio_Diretoria_' + String(D.m + 1).padStart(2, '0') + '-' + D.a + (e ? '_' + String(e.razao || '').replace(/[^\wÀ-ÿ]+/g, '_') : '') + (D.loja ? '_' + String(D.loja).replace(/[^\wÀ-ÿ]+/g, '_') : '') }; }
   function registrar(D, fmt) { try { var h = DB.g(K_HIST); h.push({ id: Date.now().toString(36), em: new Date().toISOString(), mes: D.m, ano: D.a, emp: D.empId || '', fmt: fmt, n: D.ativos.length, adm: D.adm.length, fer: D.fer.length, desl: D.desl.length, folha: D.folha }); DB.s(K_HIST, h.slice(-36)); } catch (e) {} }
