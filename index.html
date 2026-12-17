@@ -31015,6 +31015,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   var NOTA = 'De 0 a 10, que nota você dá para a gestão do(a) seu(sua) gerente?';
   var INTRO = 'Olá! Queremos ouvir você sobre a gestão da sua loja. São perguntas rápidas (cerca de 5 minutos). Responda com sinceridade: não existe resposta certa ou errada.';
   var MSG = 'Olá! 👋 Aqui é o RH da *BIN Embalagens*.\n\nEstamos fazendo a *Pesquisa de Clima — Avaliação da Gestão* e queremos ouvir você sobre a gestão da sua loja. Leva cerca de 5 minutos.\n\n🔒 *É sigilosa:* somente o RH tem acesso às respostas. Seu gerente *não vê* o que você respondeu, e você escolhe se quer se identificar ou não.\n\n👉 Responda pelo link: {link}\n{prazo}\nObrigado pela participação! 💚';
+  var MSG_IND = 'Olá, {nome}! 👋 Aqui é o RH da *BIN Embalagens*.\n\nEstamos fazendo a *Pesquisa de Clima — Avaliação da Gestão* e queremos muito ouvir você sobre a gestão da sua loja. Leva cerca de 5 minutos.\n\n🔒 *É sigilosa:* somente o RH tem acesso às respostas. Seu gerente *não vê* o que você respondeu, e você escolhe se quer se identificar ou não.\n\n👉 Responda pelo link: {link}\n{prazo}\nObrigado pela participação! 💚';
   var NOMES = { 1: 'L1 – Pimentas', 2: 'L2 – Guaianases', 4: 'L4 – São Matheus', 5: 'L5 – Itaim', 8: 'L8 – Taboão', 9: 'L9 – Tiradentes', 10: 'L10 – São Miguel' };
   var GER_PADRAO = { 1: 'Maisa', 2: 'Hellen', 4: 'Lenita', 5: 'Marta', 8: 'Thayna', 9: 'Hellen', 10: 'Janilly' };
   var JUNTO = { 3: 1 };
@@ -31037,11 +31038,20 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     });
     return out;
   }
-  function pessoasLoja(l) {
-    var n = 0; (DB.g('funcionarios') || []).forEach(function (f) { if (!f._ext && f.st !== 'Desligado' && l.deps.indexOf(f.dep) !== -1) n++; });
-    (DB.g('colab-ext') || []).forEach(function (c) { if ((c.st || 'Ativo') === 'Ativo' && l.deps.indexOf(c.dep) !== -1) n++; });
-    return n;
+  // quem responde: funcionários ativos da loja, menos o(a) gerente (que é quem está sendo avaliado)
+  function ehGerente(car) { return /gerente/i.test(car || '') && !/sub/i.test(car || ''); }
+  function pessoasLoja(l) { return pessoasDe(l).length; }
+  function pessoasDe(l) {
+    var out = [];
+    (DB.g('funcionarios') || []).forEach(function (f) { if (!f._ext && f.st !== 'Desligado' && l.deps.indexOf(f.dep) !== -1 && !ehGerente(f.car)) out.push({ pk: f.id, n: f.n || '', tel: f.tel || '', car: f.car || '', g: 'CLT' }); });
+    (DB.g('colab-ext') || []).forEach(function (c) { if ((c.st || 'Ativo') === 'Ativo' && l.deps.indexOf(c.dep) !== -1 && !ehGerente(c.car)) out.push({ pk: 'x:' + c.id, n: c.n || '', tel: c.tel || '', car: c.car || '', g: c.tipo === 'agencia' ? 'Agência' : 'Sem registro' }); });
+    return out.sort(function (a, b) { return a.n.localeCompare(b.n, 'pt-BR'); });
   }
+  function telWa(t) { var d = String(t || '').replace(/\D/g, '').replace(/^0+/, ''); if (d.length === 12 || d.length === 13) d = d.replace(/^55/, ''); return d.length === 10 || d.length === 11 ? '55' + d : ''; }
+  function primeiro(n) { var s = String(n || '').trim().split(/\s+/)[0] || ''; return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase(); }
+  function todosInd(p) { var out = []; lojasOn(p).forEach(function (l) { pessoasDe(l).forEach(function (x) { x.l = l; out.push(x); }); }); return out; }
+  function msgInd(p, x) { return String(p.msgInd || MSG_IND).replace(/\{nome\}/g, primeiro(x.n)).replace(/\{link\}/g, link(p, x.l)).replace(/\{loja\}/g, x.l.nome).replace(/\{prazo\}/g, p.fim ? '📅 Responda até ' + br(p.fim) + '.\n' : ''); }
+  var FLI = '', SOPEND = false, FILA = null;
   function nova() {
     return { id: rid(12), titulo: 'Pesquisa de Clima — Avaliação da Gestão ' + new Date().getFullYear(), intro: INTRO, fim: '', ativa: true, criada: new Date().toISOString(),
       lojas: lojasPadrao(), blocos: BLOCOS.map(function (b, i) { return { id: 'b' + (i + 1), t: b[0], qs: b[1].map(function (t, j) { return { id: 'b' + (i + 1) + 'q' + (j + 1), t: t }; }) }; }),
@@ -31098,6 +31108,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     else if (ABA === 'env') c.innerHTML = telaEnv(p);
     else if (ABA === 'res') c.innerHTML = telaRes(p);
     else c.innerHTML = telaCom(p);
+    if (ABA === 'env' && FILA) filaMostra();
   }
 
   // ── ⚙️ configuração ──
@@ -31108,7 +31119,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       '<div class="form-group"><label>Responder até (opcional)</label><input type="date" id="cl-fim" value="' + esc(p.fim || '') + '"></div>' +
       '<div class="form-group"><label>Situação</label><select id="cl-ativa"><option value="1"' + (p.ativa ? ' selected' : '') + '>Recebendo respostas</option><option value="0"' + (!p.ativa ? ' selected' : '') + '>Encerrada (não aceita mais respostas)</option></select></div></div>' +
       '<div class="sec">🏬 Lojas e gerentes avaliados</div><div style="font-size:12px;color:var(--gray-600);margin-bottom:6px;">O funcionário escolhe a loja dele na pesquisa (ou já vem escolhida pelo link da loja). Gerente que cuida de mais de uma loja aparece somado no quadro por gerente.</div>' +
-      '<table class="cl"><tr><th>Avaliar</th><th>Nome que aparece na pesquisa</th><th>Gerente</th><th>Departamentos</th><th>Funcionários ativos</th></tr>' +
+      '<table class="cl"><tr><th>Avaliar</th><th>Nome que aparece na pesquisa</th><th>Gerente</th><th>Departamentos</th><th>Funcionários ativos (sem o gerente)</th></tr>' +
       p.lojas.map(function (l, i) {
         var deps = (DB.g('departamentos') || []).filter(function (d) { return l.deps.indexOf(d.id) !== -1; }).map(function (d) { return d.nome; }).join(' + ');
         return '<tr><td><input type="checkbox" class="cl-lon" data-i="' + i + '"' + (l.on ? ' checked' : '') + ' style="width:auto;"></td><td class="l"><input class="cl-lnm" data-i="' + i + '" value="' + esc(l.nome) + '"></td><td class="l"><input class="cl-lger" data-i="' + i + '" value="' + esc(l.ger) + '" placeholder="nome do gerente"></td><td>' + esc(deps) + '</td><td>' + pessoasLoja(l) + '</td></tr>';
@@ -31184,8 +31195,51 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
         var n = l ? (p.resps || []).filter(function (r) { return r.l === l.id; }).length : (p.resps || []).length;
         return '<tr><td class="l"><b>' + (l ? esc(l.nome) : '🌐 Link geral (a pessoa escolhe a loja)') + '</b></td><td>' + (l ? esc(l.ger) : '') + '</td><td class="l" style="font-size:11.5px;word-break:break-all;">' + esc(link(p, l)) + '</td><td>' + n + (l ? ' de ' + pessoasLoja(l) : '') + '</td>' +
           '<td style="white-space:nowrap;"><button class="btn btn-outline btn-sm" title="Abrir o WhatsApp com a mensagem" onclick="rhClimaWhats(' + (i - 1) + ')">💬 WhatsApp</button> <button class="btn btn-outline btn-sm" title="Copiar a mensagem" onclick="rhClimaCopiar(' + (i - 1) + ')">📋</button></td></tr>';
-      }).join('') + '</table><div id="cl-cp" style="font-size:12.5px;margin-top:6px;color:#1b5e20;"></div>';
+      }).join('') + '</table><div id="cl-cp" style="font-size:12.5px;margin-top:6px;color:#1b5e20;"></div>' + telaInd(p);
   }
+  function telaInd(p) {
+    var T = todosInd(p), env = p.env || {}, ls = lojasOn(p);
+    var V = T.filter(function (x) { return (!FLI || x.l.id === FLI) && (!SOPEND || !env[x.pk]); });
+    var nEnv = T.filter(function (x) { return env[x.pk]; }).length, semTel = T.filter(function (x) { return !telWa(x.tel); }).length;
+    var pend = V.filter(function (x) { return !env[x.pk] && telWa(x.tel); }).length;
+    return '<div class="sec" style="margin-top:18px;">👤 Enviar para cada funcionário (WhatsApp individual)</div>' +
+      '<div style="font-size:12.5px;color:var(--gray-600);margin-bottom:8px;line-height:1.5;">Cada pessoa recebe a mensagem no WhatsApp dela, com o link da loja (o mesmo para todos da loja — assim as respostas continuam sem identificação). O sistema marca para quem o RH já enviou; <b>não mostra quem respondeu</b>.</div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;"><div class="k"><span>Funcionários das lojas</span><b>' + T.length + '</b></div><div class="k"><span>📨 Enviados</span><b style="color:#1b5e20;">' + nEnv + '</b></div><div class="k"><span>⏳ Falta enviar</span><b style="color:#b26a00;">' + (T.length - nEnv) + '</b></div><div class="k"><span>📵 Sem celular no cadastro</span><b style="color:#b71c1c;">' + semTel + '</b></div><div class="k"><span>Respostas recebidas</span><b>' + (p.resps || []).length + '</b></div></div>' +
+      '<details style="margin-bottom:8px;"><summary style="cursor:pointer;font-size:12.5px;">✏️ Mensagem individual ({nome} = primeiro nome · {link} · {prazo} · {loja})</summary><textarea rows="9" style="width:100%;box-sizing:border-box;margin-top:6px;" oninput="rhClimaMsgInd(this.value)">' + esc(p.msgInd || MSG_IND) + '</textarea></details>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px;"><select onchange="rhClimaFLI(this.value)"><option value="">Todas as lojas</option>' + ls.map(function (l) { return '<option value="' + esc(l.id) + '"' + (l.id === FLI ? ' selected' : '') + '>' + esc(l.nome) + '</option>'; }).join('') + '</select>' +
+      '<label style="display:flex;gap:5px;align-items:center;font-size:12.5px;text-transform:none;"><input type="checkbox" style="width:auto;"' + (SOPEND ? ' checked' : '') + ' onchange="rhClimaSoPend(this.checked)"> Só quem falta enviar</label>' +
+      '<button class="btn btn-primary btn-sm" onclick="rhClimaFila()"' + (pend ? '' : ' disabled') + '>📲 Enviar para todos da lista, um por um (' + pend + ')</button></div>' +
+      '<div id="cl-fila"></div>' +
+      '<div style="max-height:420px;overflow:auto;"><table class="cl"><tr><th>Funcionário</th><th>Vínculo</th><th>Loja</th><th>Celular</th><th>Situação</th><th></th></tr>' +
+      (V.length ? V.map(function (x) {
+        var e = env[x.pk], t = telWa(x.tel);
+        return '<tr' + (e ? ' style="background:#f1f8e9;"' : '') + '><td class="l"><b>' + esc(x.n) + '</b><div style="font-size:11px;color:var(--gray-500);">' + esc(x.car) + '</div></td><td>' + esc(x.g) + '</td><td>' + esc(x.l.nome) + '</td><td style="white-space:nowrap;">' + (t ? esc(window.rhAdTelFmt ? rhAdTelFmt(x.tel) : x.tel) : '<span style="color:#b71c1c;">📵 sem celular</span>') + '</td>' +
+          '<td style="white-space:nowrap;">' + (e ? '📨 Enviado ' + brh(e.em) + (e.n > 1 ? ' (' + e.n + 'x)' : '') : '⏳ Não enviado') + '</td>' +
+          '<td style="white-space:nowrap;">' + (t ? '<button class="btn btn-outline btn-sm" onclick="rhClimaInd(\'' + esc(x.pk) + '\')">💬 ' + (e ? 'Reenviar' : 'Enviar') + '</button>' : '') + (e ? ' <button class="btn-icon" title="Desmarcar envio" onclick="rhClimaDesm(\'' + esc(x.pk) + '\')">↺</button>' : '') + '</td></tr>';
+      }).join('') : '<tr><td colspan="6">Ninguém nesta lista.</td></tr>') + '</table></div>';
+  }
+  window.rhClimaMsgInd = function (v) { mudar(function (x) { x.msgInd = v; }); };
+  window.rhClimaFLI = function (v) { FLI = v; render(); };
+  window.rhClimaSoPend = function (v) { SOPEND = v; render(); };
+  function marcar(pk, tel) { mudar(function (x) { x.env = x.env || {}; var a = x.env[pk]; x.env[pk] = { em: new Date().toISOString(), tel: String(tel || '').replace(/\D/g, ''), n: (a && a.n || 0) + 1 }; }); }
+  function abrirWa(p, x) { window.open('https://wa.me/' + telWa(x.tel) + '?text=' + encodeURIComponent(msgInd(p, x)), '_blank'); marcar(x.pk, x.tel); }
+  window.rhClimaInd = function (pk) { var p = P(), x = todosInd(p).find(function (y) { return y.pk === pk; }); if (!x || !telWa(x.tel)) return; abrirWa(p, x); render(); };
+  window.rhClimaDesm = function (pk) { mudar(function (x) { if (x.env) delete x.env[pk]; }); render(); };
+  window.rhClimaFila = function () {
+    var p = P(), env = p.env || {};
+    FILA = todosInd(p).filter(function (x) { return (!FLI || x.l.id === FLI) && !env[x.pk] && telWa(x.tel); }).map(function (x) { return x.pk; });
+    filaMostra();
+  };
+  function filaMostra() {
+    var box = el('cl-fila'); if (!box) return; var p = P();
+    if (!FILA || !FILA.length) { FILA = null; box.innerHTML = ''; return; }
+    var x = todosInd(p).find(function (y) { return y.pk === FILA[0]; }); if (!x) { FILA.shift(); return filaMostra(); }
+    box.innerHTML = '<div style="border:2px solid #1f8a4c;border-radius:10px;padding:10px 12px;margin:6px 0 10px;background:#f6fbf6;display:flex;gap:10px;align-items:center;flex-wrap:wrap;"><div style="flex:1;min-width:220px;"><div style="font-size:11.5px;color:var(--gray-600);">Próximo da fila · faltam ' + FILA.length + '</div><b>' + esc(x.n) + '</b> · ' + esc(x.l.nome) + ' · ' + esc(window.rhAdTelFmt ? rhAdTelFmt(x.tel) : x.tel) + '</div>' +
+      '<button class="btn btn-primary btn-sm" onclick="rhClimaFilaEnv()">💬 Abrir WhatsApp de ' + esc(primeiro(x.n)) + '</button><button class="btn btn-outline btn-sm" onclick="rhClimaFilaPular()">Pular</button><button class="btn btn-outline btn-sm" onclick="rhClimaFilaParar()">Parar</button></div>';
+  }
+  window.rhClimaFilaEnv = function () { var p = P(), x = todosInd(p).find(function (y) { return y.pk === FILA[0]; }); FILA.shift(); if (x) abrirWa(p, x); render(); };
+  window.rhClimaFilaPular = function () { FILA.shift(); filaMostra(); };
+  window.rhClimaFilaParar = function () { FILA = null; filaMostra(); };
   window.rhClimaMsg = function (v) { mudar(function (x) { x.msg = v; }); };
   function lojaIdx(i) { var p = P(); return i < 0 ? null : lojasOn(p)[i]; }
   window.rhClimaWhats = function (i) { var p = P(); window.open('https://wa.me/?text=' + encodeURIComponent(msgDe(p, lojaIdx(i))), '_blank'); };
