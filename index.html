@@ -30978,5 +30978,388 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   setTimeout(function () { injetar(); esconderAntigo(); try { semear(); } catch (e) {} }, 9500);
 })();
 </script>
+<script>
+/* ═══════ 🗳️ PESQUISA DE CLIMA — avaliação dos gerentes pelos funcionários ═══════
+   • Lista 'clima-pesq' (sincronizada): pesquisas com perguntas, lojas/gerentes e as respostas já buscadas (resps).
+   • O funcionário responde pelo link do Apps Script (…/exec?clima=CÓDIGO&l=LOJA), enviado pelo WhatsApp.
+     Identificação opcional; sigiloso (só o RH acessa). As respostas ficam no Drive do RH (_sistema).
+   • Resultados por loja/gerente e por tema, comentários, relatório A4 para a diretoria e Excel.
+*/
+(function () {
+  var K = 'clima-pesq';
+  if (window.RT && RT.LIST && RT.LIST.indexOf(K) === -1) { RT.LIST.push(K); if (RT.ALL && RT.ALL.indexOf(K) === -1) RT.ALL.push(K); }
+  function el(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function L() { try { return DB.g(K) || []; } catch (e) { return []; } }
+  function salvar(lista) { DB.s(K, lista); }
+  function rid(n) { var a = new Uint8Array(n || 8), c = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; (window.crypto || window.msCrypto).getRandomValues(a); return Array.prototype.map.call(a, function (b) { return c[b % c.length]; }).join(''); }
+  function url() { var u = ''; try { u = (DB.go('assdig-cfg') || {}).url || ''; } catch (e) {} return u ? u.replace(/\?.*$/, '') : ''; }
+  function br(s) { var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; }
+  function brh(s) { if (!s) return ''; var d = new Date(s); return isNaN(d) ? '' : d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }
+  function n1(v) { return v == null || isNaN(v) ? '—' : (Math.round(v * 10) / 10).toFixed(1).replace('.', ','); }
+  function pc(v) { return v == null || isNaN(v) ? '—' : Math.round(v) + '%'; }
+  function hoje() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+
+  // ── modelo padrão de perguntas (escala 1 a 5 + "não sei") ──
+  var BLOCOS = [
+    ['🤝 Relacionamento com a equipe', ['Meu gerente me trata com respeito e educação.', 'Meu gerente trata todos da equipe de forma justa, sem favoritismo.', 'Sinto que posso falar com meu gerente quando tenho um problema ou uma dúvida.']],
+    ['🛍️ Atendimento aos clientes', ['Meu gerente dá exemplo de bom atendimento aos clientes.', 'Meu gerente resolve reclamações e problemas de clientes com calma e educação.', 'Meu gerente orienta a equipe sobre como atender bem o cliente.']],
+    ['💬 Comunicação', ['Meu gerente explica com clareza o que espera do meu trabalho.', 'Recebo a tempo as informações importantes (metas, mudanças, escalas, avisos).', 'Meu gerente escuta as opiniões e sugestões da equipe.']],
+    ['🔁 Feedback e reconhecimento', ['Recebo retorno do meu gerente sobre o meu trabalho (o que está bom e o que melhorar).', 'Quando preciso ser corrigido(a), meu gerente faz isso com respeito e em particular.', 'Meu gerente reconhece e valoriza quando faço um bom trabalho.']],
+    ['🔥 Motivação e clima da equipe', ['Meu gerente motiva a equipe a buscar os resultados e as metas da loja.', 'O ambiente de trabalho na minha loja é bom.', 'Meu gerente incentiva a união e a colaboração entre os colegas.']],
+    ['⭐ Comprometimento e exemplo', ['Meu gerente cumpre o que promete.', 'Meu gerente é pontual, presente e dá exemplo de comprometimento.', 'Meu gerente segue e faz cumprir as regras e políticas da empresa.']],
+    ['📋 Organização do trabalho', ['As escalas, folgas e tarefas são organizadas de forma justa e com antecedência.', 'Meu gerente ajuda a resolver os problemas do dia a dia da loja.']],
+    ['📈 Desenvolvimento', ['Meu gerente me ensina e me ajuda a aprender coisas novas.', 'Meu gerente me incentiva a participar de treinamentos e a me desenvolver.', 'Sinto que tenho oportunidade de crescer na BIN Embalagens.']]
+  ];
+  var ABERTAS = [['bom', 'O que o seu gerente faz de melhor?'], ['mel', 'O que o seu gerente poderia melhorar?'], ['sug', 'Tem alguma sugestão ou algo mais que queira contar ao RH?']];
+  var NOTA = 'De 0 a 10, que nota você dá para a gestão do(a) seu(sua) gerente?';
+  var INTRO = 'Olá! Queremos ouvir você sobre a gestão da sua loja. São perguntas rápidas (cerca de 5 minutos). Responda com sinceridade: não existe resposta certa ou errada.';
+  var MSG = 'Olá! 👋 Aqui é o RH da *BIN Embalagens*.\n\nEstamos fazendo a *Pesquisa de Clima — Avaliação da Gestão* e queremos ouvir você sobre a gestão da sua loja. Leva cerca de 5 minutos.\n\n🔒 *É sigilosa:* somente o RH tem acesso às respostas. Seu gerente *não vê* o que você respondeu, e você escolhe se quer se identificar ou não.\n\n👉 Responda pelo link: {link}\n{prazo}\nObrigado pela participação! 💚';
+  var NOMES = { 1: 'L1 – Pimentas', 2: 'L2 – Guaianases', 4: 'L4 – São Matheus', 5: 'L5 – Itaim', 8: 'L8 – Taboão', 9: 'L9 – Tiradentes', 10: 'L10 – São Miguel' };
+  var GER_PADRAO = { 1: 'Maisa', 2: 'Hellen', 4: 'Lenita', 5: 'Marta', 8: 'Thayna', 9: 'Hellen', 10: 'Janilly' };
+  var JUNTO = { 3: 1 };
+  function cod(nome) { var m = /^\s*L\s*0*(\d+)\b/i.exec(nome || ''); return m ? +m[1] : null; }
+  function gerenteDe(d) {
+    try { var r = (DB.g('loja-gerente') || []).find(function (x) { return x.id === d.id; }); if (r && r.nome) return r.nome; } catch (e) {}
+    var c = cod(d.nome); if (c && GER_PADRAO[c]) return GER_PADRAO[c];
+    var f = DB.g('funcionarios').find(function (x) { return x.dep === d.id && x.st !== 'Desligado' && /gerente/i.test(x.car || '') && !/sub/i.test(x.car || ''); });
+    return f ? String(f.n || '').split(' ')[0] : '';
+  }
+  function lojasPadrao() {
+    var D = DB.g('departamentos') || [], out = [], porCod = {};
+    D.forEach(function (d) { var c = cod(d.nome); if (c != null) porCod[c] = d; });
+    D.slice().sort(function (a, b) { var ca = cod(a.nome), cb = cod(b.nome); if (ca != null && cb != null) return ca - cb; if (ca != null) return -1; if (cb != null) return 1; return String(a.nome).localeCompare(String(b.nome), 'pt-BR'); }).forEach(function (d) {
+      var c = cod(d.nome); if (c != null && JUNTO[c] != null && porCod[JUNTO[c]]) return;
+      var deps = [d.id], nome = (c != null && NOMES[c]) || d.nome;
+      Object.keys(JUNTO).forEach(function (k) { if (JUNTO[k] === c && porCod[k]) { deps.push(porCod[k].id); nome += ' + L' + k; } });
+      var g = gerenteDe(d);
+      out.push({ id: 'lj' + (c != null ? c : rid(4)), nome: nome, ger: g, deps: deps, on: !!(c != null && g) });
+    });
+    return out;
+  }
+  function pessoasLoja(l) {
+    var n = 0; (DB.g('funcionarios') || []).forEach(function (f) { if (!f._ext && f.st !== 'Desligado' && l.deps.indexOf(f.dep) !== -1) n++; });
+    (DB.g('colab-ext') || []).forEach(function (c) { if ((c.st || 'Ativo') === 'Ativo' && l.deps.indexOf(c.dep) !== -1) n++; });
+    return n;
+  }
+  function nova() {
+    return { id: rid(12), titulo: 'Pesquisa de Clima — Avaliação da Gestão ' + new Date().getFullYear(), intro: INTRO, fim: '', ativa: true, criada: new Date().toISOString(),
+      lojas: lojasPadrao(), blocos: BLOCOS.map(function (b, i) { return { id: 'b' + (i + 1), t: b[0], qs: b[1].map(function (t, j) { return { id: 'b' + (i + 1) + 'q' + (j + 1), t: t }; }) }; }),
+      abertas: ABERTAS.map(function (a) { return { id: a[0], t: a[1] }; }), nota: NOTA, msg: MSG, resps: [], publicada: '', buscadoEm: '' };
+  }
+
+  // ── estado ──
+  var ATUAL = '', ABA = 'cfg', FL = '', NOMESV = false;
+  function P() { return L().find(function (p) { return p.id === ATUAL; }); }
+  function mudar(fn) { var lista = L(); lista.forEach(function (p) { if (p.id === ATUAL) fn(p); }); salvar(lista); }
+  function lojasOn(p) { return (p.lojas || []).filter(function (l) { return l.on; }); }
+  function link(p, l) { var u = url(); return u ? u + '?clima=' + p.id + (l ? '&l=' + encodeURIComponent(l.id) : '') : ''; }
+
+  function injetar() {
+    if (el('modal-clima')) return;
+    var st = document.createElement('style');
+    st.textContent = '#modal-clima .ab{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px;border-bottom:1px solid var(--gray-200,#e5e5e5);padding-bottom:8px}#modal-clima .ab button{border:1px solid var(--gray-200,#ddd);background:#fff;border-radius:18px;padding:6px 14px;font-size:13px;cursor:pointer;font-family:inherit}' +
+      '#modal-clima .ab button.on{border-color:#7a1215;color:#7a1215;font-weight:700;background:#fbf3f3}#modal-clima .k{flex:1;min-width:130px;border:1px solid var(--gray-200,#e5e5e5);border-radius:9px;padding:8px 10px}#modal-clima .k span{display:block;font-size:11.5px;color:var(--gray-600,#666)}#modal-clima .k b{font-size:20px}' +
+      '#modal-clima table.cl{width:100%;border-collapse:collapse;font-size:12.5px}#modal-clima table.cl th{background:#f6f1e7;padding:6px;border:1px solid #e8e0cf;font-size:11.5px}#modal-clima table.cl td{padding:5px 7px;border:1px solid #eee;text-align:center}#modal-clima table.cl td.l{text-align:left}' +
+      '#modal-clima .sec{font-weight:700;color:#7a1215;margin:14px 0 6px;font-size:13.5px}#modal-clima textarea{font-family:inherit;font-size:13px}';
+    document.head.appendChild(st);
+    document.body.insertAdjacentHTML('beforeend', '<div class="modal-bg" id="modal-clima"><div class="modal" style="max-width:1250px;width:97vw;">' +
+      '<div class="modal-header"><span class="modal-title">🗳️ Pesquisa de Clima — avaliação dos gerentes</span><button class="modal-close" onclick="closeModal(\'modal-clima\')">×</button></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><select id="cl-sel" onchange="rhClimaTrocar(this.value)" style="min-width:320px;"></select>' +
+      '<button class="btn btn-outline btn-sm" onclick="rhClimaNova()">➕ Nova pesquisa</button><span id="cl-st" style="font-size:12.5px;"></span></div>' +
+      '<div class="ab" id="cl-ab"></div><div id="cl-corpo"></div></div></div>');
+  }
+  window.rhClimaAbrir = function () {
+    injetar();
+    var lista = L();
+    if (!lista.length) { var p = nova(); salvar([p]); lista = [p]; }
+    if (!ATUAL || !lista.some(function (p) { return p.id === ATUAL; })) ATUAL = lista[lista.length - 1].id;
+    if (typeof openModal === 'function') openModal('modal-clima'); else el('modal-clima').classList.add('open');
+    render();
+  };
+  window.rhClimaNova = function () {
+    var lista = L(), p = nova();
+    if (lista.length) { var ult = lista[lista.length - 1]; p.blocos = JSON.parse(JSON.stringify(ult.blocos)); p.abertas = JSON.parse(JSON.stringify(ult.abertas)); p.nota = ult.nota; p.intro = ult.intro; p.msg = ult.msg || MSG; }
+    lista.push(p); salvar(lista); ATUAL = p.id; ABA = 'cfg'; render();
+  };
+  window.rhClimaTrocar = function (id) { ATUAL = id; FL = ''; render(); };
+  window.rhClimaAba = function (a) { ABA = a; render(); };
+
+  function render() {
+    var p = P(); if (!p) return;
+    el('cl-sel').innerHTML = L().slice().reverse().map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === p.id ? ' selected' : '') + '>' + esc(x.titulo) + ' · ' + (x.resps || []).length + ' resposta(s)</option>'; }).join('');
+    var ativa = p.ativa && !(p.fim && p.fim < hoje());
+    el('cl-st').innerHTML = (p.publicada ? (ativa ? '<b style="color:#1b5e20;">🟢 Recebendo respostas</b>' : '<b style="color:#b71c1c;">🔴 Encerrada</b>') + ' · publicada em ' + brh(p.publicada) : '<b style="color:#b26a00;">⚪ Ainda não publicada</b>') +
+      (p.buscadoEm ? ' · respostas buscadas em ' + brh(p.buscadoEm) : '');
+    el('cl-ab').innerHTML = [['cfg', '⚙️ Perguntas e lojas'], ['env', '📲 Enviar pelo WhatsApp'], ['res', '📊 Resultados'], ['com', '💬 Comentários']].map(function (a) { return '<button class="' + (ABA === a[0] ? 'on' : '') + '" onclick="rhClimaAba(\'' + a[0] + '\')">' + a[1] + '</button>'; }).join('') +
+      '<span style="flex:1"></span><button class="btn btn-outline btn-sm" onclick="rhClimaBuscar()">🔄 Buscar respostas</button><button class="btn btn-outline btn-sm" onclick="rhClimaRelatorio()">🖨️ Relatório para a diretoria</button><button class="btn btn-outline btn-sm" onclick="rhClimaExcel()">⬇️ Excel</button>';
+    var c = el('cl-corpo');
+    if (ABA === 'cfg') c.innerHTML = telaCfg(p);
+    else if (ABA === 'env') c.innerHTML = telaEnv(p);
+    else if (ABA === 'res') c.innerHTML = telaRes(p);
+    else c.innerHTML = telaCom(p);
+  }
+
+  // ── ⚙️ configuração ──
+  function telaCfg(p) {
+    var temResp = (p.resps || []).length;
+    return '<div class="form-grid"><div class="form-group form-full"><label>Título</label><input id="cl-tit" value="' + esc(p.titulo) + '"></div>' +
+      '<div class="form-group form-full"><label>Texto de abertura (aparece no topo da pesquisa)</label><textarea id="cl-intro" rows="3">' + esc(p.intro) + '</textarea></div>' +
+      '<div class="form-group"><label>Responder até (opcional)</label><input type="date" id="cl-fim" value="' + esc(p.fim || '') + '"></div>' +
+      '<div class="form-group"><label>Situação</label><select id="cl-ativa"><option value="1"' + (p.ativa ? ' selected' : '') + '>Recebendo respostas</option><option value="0"' + (!p.ativa ? ' selected' : '') + '>Encerrada (não aceita mais respostas)</option></select></div></div>' +
+      '<div class="sec">🏬 Lojas e gerentes avaliados</div><div style="font-size:12px;color:var(--gray-600);margin-bottom:6px;">O funcionário escolhe a loja dele na pesquisa (ou já vem escolhida pelo link da loja). Gerente que cuida de mais de uma loja aparece somado no quadro por gerente.</div>' +
+      '<table class="cl"><tr><th>Avaliar</th><th>Nome que aparece na pesquisa</th><th>Gerente</th><th>Departamentos</th><th>Funcionários ativos</th></tr>' +
+      p.lojas.map(function (l, i) {
+        var deps = (DB.g('departamentos') || []).filter(function (d) { return l.deps.indexOf(d.id) !== -1; }).map(function (d) { return d.nome; }).join(' + ');
+        return '<tr><td><input type="checkbox" class="cl-lon" data-i="' + i + '"' + (l.on ? ' checked' : '') + ' style="width:auto;"></td><td class="l"><input class="cl-lnm" data-i="' + i + '" value="' + esc(l.nome) + '"></td><td class="l"><input class="cl-lger" data-i="' + i + '" value="' + esc(l.ger) + '" placeholder="nome do gerente"></td><td>' + esc(deps) + '</td><td>' + pessoasLoja(l) + '</td></tr>';
+      }).join('') + '</table>' +
+      '<div class="sec">❓ Perguntas (escala: 😠 Discordo totalmente · 🙁 Discordo · 😐 Às vezes · 🙂 Concordo · 😄 Concordo totalmente · Não sei)</div>' +
+      (temResp ? '<div style="background:#fff8e1;border-left:3px solid #f9a825;border-radius:6px;padding:7px 10px;font-size:12.5px;margin-bottom:8px;">⚠️ Esta pesquisa já tem respostas. Corrigir o texto de uma pergunta é seguro; incluir ou tirar perguntas no meio da pesquisa deixa os resultados incompletos. Para uma pesquisa nova (ex.: próximo semestre), use ➕ Nova pesquisa — ela copia estas perguntas.</div>' : '') +
+      '<div style="font-size:12px;color:var(--gray-600);margin-bottom:6px;">Uma pergunta por linha. Dá para mudar o nome do tema, as perguntas, incluir ou tirar temas.</div>' +
+      '<div id="cl-blocos">' + p.blocos.map(function (b, i) { return blocoHtml(b, i); }).join('') + '</div>' +
+      '<button class="btn btn-outline btn-sm" onclick="rhClimaMaisBloco()">+ Tema</button>' +
+      '<div class="form-grid" style="margin-top:12px;"><div class="form-group form-full"><label>Pergunta da nota geral (0 a 10) — deixe em branco para não usar</label><input id="cl-nota" value="' + esc(p.nota || '') + '"></div>' +
+      '<div class="form-group form-full"><label>Perguntas abertas, opcionais para o funcionário (uma por linha)</label><textarea id="cl-abertas" rows="3">' + esc(p.abertas.map(function (a) { return a.t; }).join('\n')) + '</textarea></div></div>' +
+      '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;"><button class="btn btn-primary" onclick="rhClimaSalvar(true)">💾 Salvar e publicar</button><button class="btn btn-outline" onclick="rhClimaSalvar(false)">Salvar sem publicar</button>' +
+      '<button class="btn btn-outline" onclick="rhClimaVer()">👁️ Ver como o funcionário</button><span style="flex:1"></span><button class="btn btn-outline btn-sm" style="color:#b71c1c;" onclick="rhClimaExcluir()">🗑️ Excluir pesquisa</button></div>' +
+      '<div id="cl-msg" style="font-size:12.5px;margin-top:8px;"></div>';
+  }
+  function blocoHtml(b, i) {
+    return '<div class="cl-bl" data-id="' + esc(b.id) + '" style="border:1px solid var(--gray-200,#e5e5e5);border-radius:8px;padding:8px 10px;margin-bottom:8px;"><div style="display:flex;gap:6px;align-items:center;margin-bottom:4px;"><input class="cl-bt" value="' + esc(b.t) + '" style="font-weight:700;flex:1;"><button class="btn-icon danger" title="Tirar este tema" onclick="this.closest(\'.cl-bl\').remove()">✕</button></div>' +
+      '<textarea class="cl-bq" rows="' + Math.max(2, b.qs.length) + '" style="width:100%;box-sizing:border-box;">' + esc(b.qs.map(function (q) { return q.t; }).join('\n')) + '</textarea></div>';
+  }
+  window.rhClimaMaisBloco = function () { el('cl-blocos').insertAdjacentHTML('beforeend', blocoHtml({ id: 'b' + rid(4), t: 'Novo tema', qs: [] }, 0)); };
+  function lerCfg(p) {
+    p.titulo = el('cl-tit').value.trim() || p.titulo; p.intro = el('cl-intro').value.trim(); p.fim = el('cl-fim').value; p.ativa = el('cl-ativa').value === '1';
+    document.querySelectorAll('#cl-corpo .cl-lon').forEach(function (c) { p.lojas[+c.dataset.i].on = c.checked; });
+    document.querySelectorAll('#cl-corpo .cl-lnm').forEach(function (c) { p.lojas[+c.dataset.i].nome = c.value.trim() || p.lojas[+c.dataset.i].nome; });
+    document.querySelectorAll('#cl-corpo .cl-lger').forEach(function (c) { p.lojas[+c.dataset.i].ger = c.value.trim(); });
+    var antes = {}; p.blocos.forEach(function (b) { antes[b.id] = b; });
+    p.blocos = Array.prototype.map.call(document.querySelectorAll('#cl-blocos .cl-bl'), function (d) {
+      var id = d.dataset.id, ant = antes[id] || { qs: [] }, linhas = d.querySelector('.cl-bq').value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+      var usados = {};
+      var qs = linhas.map(function (t, j) {
+        var mesmo = ant.qs.find(function (q) { return q.t === t && !usados[q.id]; }) || (ant.qs[j] && !usados[ant.qs[j].id] && !linhas.some(function (x) { return x === ant.qs[j].t; }) ? ant.qs[j] : null);
+        var qid = mesmo ? mesmo.id : id + 'q' + rid(4); usados[qid] = 1; return { id: qid, t: t };
+      });
+      return { id: id, t: d.querySelector('.cl-bt').value.trim() || 'Tema', qs: qs };
+    }).filter(function (b) { return b.qs.length; });
+    p.nota = el('cl-nota').value.trim();
+    var ab = el('cl-abertas').value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean), ida = ['bom', 'mel', 'sug'];
+    p.abertas = ab.map(function (t, i) { var a = p.abertas.find(function (x) { return x.t === t; }); return { id: a ? a.id : (p.abertas[i] ? p.abertas[i].id : (ida[i] && !p.abertas.some(function (x) { return x.id === ida[i]; }) ? ida[i] : 'a' + rid(4))), t: t }; });
+  }
+  window.rhClimaSalvar = function (publicar) {
+    var p = P(); if (!p) return; lerCfg(p);
+    var msg = el('cl-msg');
+    if (!lojasOn(p).length) { msg.innerHTML = '<span style="color:#c00;">Marque pelo menos uma loja.</span>'; return; }
+    if (!p.blocos.length) { msg.innerHTML = '<span style="color:#c00;">Inclua pelo menos uma pergunta.</span>'; return; }
+    mudar(function (x) { Object.assign(x, p); });
+    if (!publicar) { msg.innerHTML = '✅ Salvo.'; render(); return; }
+    if (!url() || !window.rhAdCall) { msg.innerHTML = '<span style="color:#c00;">Para publicar, configure o Apps Script em Gerar Documentos ▸ 📲 Assinaturas digitais ▸ ⚙️ Configuração.</span>'; return; }
+    msg.innerHTML = '⏳ Publicando…';
+    rhAdCall({ acao: 'climaPublicar', pesq: { id: p.id, titulo: p.titulo, intro: p.intro, fim: p.fim, ativa: p.ativa, lojas: lojasOn(p).map(function (l) { return { id: l.id, nome: l.nome, ger: l.ger }; }), blocos: p.blocos, abertas: p.abertas, nota: p.nota } })
+      .then(function () { mudar(function (x) { x.publicada = new Date().toISOString(); }); ABA = 'env'; render(); if (typeof toast === 'function') try { toast('🗳️ Pesquisa publicada'); } catch (e) {} })
+      .catch(function (e) { msg.innerHTML = '<span style="color:#c00;">❌ ' + esc(e.message || e) + (/desconhecida/i.test(String(e.message)) ? ' — atualize o código do Apps Script e publique uma nova versão.' : '') + '</span>'; });
+  };
+  window.rhClimaVer = function () { var p = P(); if (!p.publicada || !url()) { alert('Publique a pesquisa primeiro (💾 Salvar e publicar).'); return; } window.open(link(p), '_blank'); };
+  window.rhClimaExcluir = function () {
+    var p = P(); if (!p) return;
+    if (!confirm('Excluir a pesquisa “' + p.titulo + '” e as ' + (p.resps || []).length + ' resposta(s) guardadas no sistema?\n(As respostas continuam no Drive do RH, na pasta _sistema.)')) return;
+    salvar(L().filter(function (x) { return x.id !== p.id; })); ATUAL = ''; var l = L(); if (l.length) { ATUAL = l[l.length - 1].id; render(); } else closeModal('modal-clima');
+  };
+
+  // ── 📲 envio ──
+  function msgDe(p, l) {
+    return String(p.msg || MSG).replace(/\{link\}/g, link(p, l)).replace(/\{loja\}/g, l ? l.nome : '').replace(/\{prazo\}/g, p.fim ? '📅 Responda até ' + br(p.fim) + '.\n' : '');
+  }
+  function telaEnv(p) {
+    if (!url()) return '<p>Para enviar, configure o Apps Script em <b>Gerar Documentos ▸ 📲 Assinaturas digitais ▸ ⚙️ Configuração</b>.</p>';
+    if (!p.publicada) return '<p>A pesquisa ainda não foi publicada. Vá em <b>⚙️ Perguntas e lojas</b> e clique em <b>💾 Salvar e publicar</b>.</p>';
+    var ls = lojasOn(p);
+    return '<div style="background:#f1f8e9;border:1px solid #c5e1a5;border-radius:8px;padding:10px 12px;font-size:12.5px;line-height:1.55;margin-bottom:10px;"><b>Como enviar:</b> use o link da loja no grupo de WhatsApp da loja (a pesquisa já abre com a loja escolhida) ou o link geral numa lista de transmissão. 💬 abre o WhatsApp para você escolher o grupo ou contato. ' +
+      'O link é o mesmo para todos — por isso dá para responder sem se identificar.</div>' +
+      '<div class="form-group"><label>Mensagem ({link} = link da pesquisa · {prazo} = data limite)</label><textarea id="cl-msgtxt" rows="9" style="width:100%;box-sizing:border-box;" oninput="rhClimaMsg(this.value)">' + esc(p.msg || MSG) + '</textarea></div>' +
+      '<table class="cl"><tr><th>Para</th><th>Gerente</th><th>Link</th><th>Respostas</th><th></th></tr>' +
+      [null].concat(ls).map(function (l, i) {
+        var n = l ? (p.resps || []).filter(function (r) { return r.l === l.id; }).length : (p.resps || []).length;
+        return '<tr><td class="l"><b>' + (l ? esc(l.nome) : '🌐 Link geral (a pessoa escolhe a loja)') + '</b></td><td>' + (l ? esc(l.ger) : '') + '</td><td class="l" style="font-size:11.5px;word-break:break-all;">' + esc(link(p, l)) + '</td><td>' + n + (l ? ' de ' + pessoasLoja(l) : '') + '</td>' +
+          '<td style="white-space:nowrap;"><button class="btn btn-outline btn-sm" title="Abrir o WhatsApp com a mensagem" onclick="rhClimaWhats(' + (i - 1) + ')">💬 WhatsApp</button> <button class="btn btn-outline btn-sm" title="Copiar a mensagem" onclick="rhClimaCopiar(' + (i - 1) + ')">📋</button></td></tr>';
+      }).join('') + '</table><div id="cl-cp" style="font-size:12.5px;margin-top:6px;color:#1b5e20;"></div>';
+  }
+  window.rhClimaMsg = function (v) { mudar(function (x) { x.msg = v; }); };
+  function lojaIdx(i) { var p = P(); return i < 0 ? null : lojasOn(p)[i]; }
+  window.rhClimaWhats = function (i) { var p = P(); window.open('https://wa.me/?text=' + encodeURIComponent(msgDe(p, lojaIdx(i))), '_blank'); };
+  window.rhClimaCopiar = function (i) {
+    var p = P(), t = msgDe(p, lojaIdx(i)), ok = function () { el('cl-cp').textContent = '✔ Mensagem copiada — cole no WhatsApp.'; };
+    if (navigator.clipboard) navigator.clipboard.writeText(t).then(ok, function () { prompt('Copie a mensagem:', t); }); else prompt('Copie a mensagem:', t);
+  };
+
+  // ── 🔄 respostas ──
+  window.rhClimaBuscar = function () {
+    var p = P(); if (!p) return;
+    if (!url() || !window.rhAdCall) { alert('Configure o Apps Script em 📲 Assinaturas digitais ▸ ⚙️ Configuração.'); return; }
+    if (!p.publicada) { alert('A pesquisa ainda não foi publicada.'); return; }
+    el('cl-st').innerHTML = '⏳ Buscando respostas…';
+    rhAdCall({ acao: 'climaRespostas', id: p.id }).then(function (j) {
+      var R = j.respostas || [];
+      mudar(function (x) { var ja = {}; (x.resps || []).forEach(function (r) { ja[r.id] = 1; }); x.resps = (x.resps || []).concat(R.filter(function (r) { return r && r.id && !ja[r.id]; })); x.buscadoEm = new Date().toISOString(); });
+      if (ABA === 'cfg' || ABA === 'env') ABA = 'res'; render();
+    }).catch(function (e) { el('cl-st').innerHTML = '<span style="color:#c00;">❌ ' + esc(e.message || e) + '</span>'; });
+  };
+
+  // ── 📊 cálculo ──
+  function calc(p, lojaIds) {
+    var R = (p.resps || []).filter(function (r) { return !lojaIds || lojaIds.indexOf(r.l) !== -1; });
+    var q = {}, b = {}, tot = { s: 0, n: 0, fav: 0 }, notas = [];
+    p.blocos.forEach(function (bl) { b[bl.id] = { s: 0, n: 0, fav: 0 }; bl.qs.forEach(function (x) { q[x.id] = { s: 0, n: 0, fav: 0, d: [0, 0, 0, 0, 0, 0], b: bl.id }; }); });
+    R.forEach(function (r) {
+      Object.keys(r.resp || {}).forEach(function (k) {
+        var v = +r.resp[k], Q = q[k]; if (!Q) return; Q.d[v] = (Q.d[v] || 0) + 1; if (v < 1 || v > 5) return;
+        [Q, b[Q.b], tot].forEach(function (o) { o.s += v; o.n++; if (v >= 4) o.fav++; });
+      });
+      if (r.nota != null && !isNaN(r.nota)) notas.push(+r.nota);
+    });
+    function fin(o) { o.m = o.n ? o.s / o.n : null; o.f = o.n ? o.fav * 100 / o.n : null; o.idx = o.m == null ? null : (o.m - 1) * 25; return o; }
+    Object.keys(q).forEach(function (k) { fin(q[k]); }); Object.keys(b).forEach(function (k) { fin(b[k]); }); fin(tot);
+    var nm = notas.length ? notas.reduce(function (a, c) { return a + c; }, 0) / notas.length : null;
+    var prom = notas.filter(function (n) { return n >= 9; }).length, det = notas.filter(function (n) { return n <= 6; }).length;
+    return { n: R.length, ident: R.filter(function (r) { return r.ident; }).length, q: q, b: b, tot: tot, nota: nm, nNotas: notas.length, nps: notas.length ? Math.round((prom - det) * 100 / notas.length) : null, R: R };
+  }
+  function cor(m) { return m == null ? '#f5f5f5' : m >= 4.2 ? '#c8e6c9' : m >= 3.6 ? '#e8f5e9' : m >= 3 ? '#fff8e1' : '#ffcdd2'; }
+  function corTxt(m) { return m == null ? '#999' : m >= 4.2 ? '#1b5e20' : m >= 3.6 ? '#2e7d32' : m >= 3 ? '#8d6e00' : '#b71c1c'; }
+  function cel(m, extra) { return '<td style="background:' + cor(m) + ';color:' + corTxt(m) + ';font-weight:700;">' + n1(m) + (extra || '') + '</td>'; }
+  function porGerente(p) {
+    var G = {}; lojasOn(p).forEach(function (l) { var g = (l.ger || '(sem gerente)').trim(); (G[g] = G[g] || { ger: g, lojas: [] }).lojas.push(l); });
+    return Object.keys(G).map(function (k) { var x = G[k]; x.c = calc(p, x.lojas.map(function (l) { return l.id; })); x.pessoas = x.lojas.reduce(function (a, l) { return a + pessoasLoja(l); }, 0); return x; });
+  }
+  function fortes(p, c, n) {
+    var Q = []; p.blocos.forEach(function (b) { b.qs.forEach(function (x) { if (c.q[x.id].n) Q.push({ t: x.t, m: c.q[x.id].m, f: c.q[x.id].f }); }); });
+    Q.sort(function (a, b) { return b.m - a.m; });
+    return { mais: Q.slice(0, n), menos: Q.slice(-n).reverse().filter(function (x) { return Q.length > n || x.m < 4; }) };
+  }
+  function telaRes(p) {
+    var c = calc(p), ls = lojasOn(p);
+    if (!c.n && !(p.resps || []).length) return '<p style="color:var(--gray-600);">Nenhuma resposta ainda. Clique em <b>🔄 Buscar respostas</b> para trazer as respostas que já chegaram.</p>';
+    var pessoas = ls.reduce(function (a, l) { return a + pessoasLoja(l); }, 0);
+    var h = '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">' +
+      '<div class="k"><span>Respostas</span><b>' + c.n + '</b></div><div class="k"><span>Adesão (respostas ÷ funcionários das lojas)</span><b>' + pc(pessoas ? c.n * 100 / pessoas : null) + '</b></div>' +
+      '<div class="k"><span>Se identificaram</span><b>' + c.ident + '</b> <small>(' + pc(c.n ? c.ident * 100 / c.n : null) + ')</small></div>' +
+      '<div class="k"><span>Média geral (1 a 5)</span><b style="color:' + corTxt(c.tot.m) + '">' + n1(c.tot.m) + '</b></div><div class="k"><span>Respostas favoráveis (concordo)</span><b>' + pc(c.tot.f) + '</b></div>' +
+      (p.nota ? '<div class="k"><span>Nota média do gerente (0 a 10)</span><b>' + n1(c.nota) + '</b></div>' : '') + '</div>';
+    // lojas × temas
+    h += '<div class="sec">Por loja e tema (média de 1 a 5)</div><div style="overflow:auto;"><table class="cl"><tr><th>Loja</th><th>Gerente</th><th>Respostas</th>' + p.blocos.map(function (b) { return '<th>' + esc(b.t) + '</th>'; }).join('') + '<th>Média geral</th><th>% favorável</th>' + (p.nota ? '<th>Nota 0–10</th>' : '') + '</tr>' +
+      ls.map(function (l) {
+        var x = calc(p, [l.id]), pes = pessoasLoja(l);
+        return '<tr style="cursor:pointer;" onclick="rhClimaFiltro(\'' + esc(l.id) + '\')"><td class="l"><b>' + esc(l.nome) + '</b>' + (x.n && x.n < 3 ? '<div style="font-size:10.5px;color:#b26a00;">⚠️ poucas respostas</div>' : '') + '</td><td>' + esc(l.ger) + '</td><td>' + x.n + (pes ? ' de ' + pes : '') + '</td>' +
+          p.blocos.map(function (b) { return cel(x.b[b.id].m); }).join('') + cel(x.tot.m) + '<td>' + pc(x.tot.f) + '</td>' + (p.nota ? '<td>' + n1(x.nota) + '</td>' : '') + '</tr>';
+      }).join('') +
+      '<tr style="background:#faf6ec;"><td class="l"><b>TODAS AS LOJAS</b></td><td></td><td>' + c.n + '</td>' + p.blocos.map(function (b) { return cel(c.b[b.id].m); }).join('') + cel(c.tot.m) + '<td>' + pc(c.tot.f) + '</td>' + (p.nota ? '<td>' + n1(c.nota) + '</td>' : '') + '</tr></table></div>' +
+      '<div style="font-size:11.5px;color:var(--gray-600);margin-top:4px;">Cores: <span style="background:#c8e6c9;padding:0 6px;">4,2 ou mais</span> <span style="background:#e8f5e9;padding:0 6px;">3,6 a 4,1</span> <span style="background:#fff8e1;padding:0 6px;">3,0 a 3,5</span> <span style="background:#ffcdd2;padding:0 6px;">abaixo de 3,0</span> · "Não sei" não entra na média · clique na loja para ver o detalhe.</div>';
+    var G = porGerente(p);
+    if (G.some(function (g) { return g.lojas.length > 1; })) {
+      h += '<div class="sec">Por gerente</div><table class="cl"><tr><th>Gerente</th><th>Lojas</th><th>Respostas</th><th>Média geral</th><th>% favorável</th>' + (p.nota ? '<th>Nota 0–10</th>' : '') + '</tr>' +
+        G.sort(function (a, b) { return (b.c.tot.m || 0) - (a.c.tot.m || 0); }).map(function (g) { return '<tr><td class="l"><b>' + esc(g.ger) + '</b></td><td>' + esc(g.lojas.map(function (l) { return l.nome; }).join(', ')) + '</td><td>' + g.c.n + ' de ' + g.pessoas + '</td>' + cel(g.c.tot.m) + '<td>' + pc(g.c.tot.f) + '</td>' + (p.nota ? '<td>' + n1(g.c.nota) + '</td>' : '') + '</tr>'; }).join('') + '</table>';
+    }
+    // detalhe por pergunta
+    var sel = FL ? ls.find(function (l) { return l.id === FL; }) : null, d = sel ? calc(p, [sel.id]) : c;
+    h += '<div class="sec">Detalhe por pergunta — <select onchange="rhClimaFiltro(this.value)" style="font-size:12.5px;"><option value="">Todas as lojas</option>' + ls.map(function (l) { return '<option value="' + esc(l.id) + '"' + (l.id === FL ? ' selected' : '') + '>' + esc(l.nome) + ' (' + esc(l.ger) + ')</option>'; }).join('') + '</select> · ' + d.n + ' resposta(s)</div>' +
+      '<table class="cl"><tr><th>Pergunta</th><th>Média</th><th>% favorável</th><th style="width:240px;">😠 · 🙁 · 😐 · 🙂 · 😄</th><th>Não sei</th></tr>' +
+      p.blocos.map(function (b) {
+        return '<tr><td class="l" colspan="5" style="background:#faf6ec;font-weight:700;">' + esc(b.t) + ' — média ' + n1(d.b[b.id].m) + '</td></tr>' + b.qs.map(function (x) {
+          var Q = d.q[x.id], tt = Q.d[1] + Q.d[2] + Q.d[3] + Q.d[4] + Q.d[5], cores = ['', '#e53935', '#ff8a65', '#ffd54f', '#81c784', '#2e7d32'];
+          var bar = tt ? '<div style="display:flex;height:14px;border-radius:4px;overflow:hidden;">' + [1, 2, 3, 4, 5].map(function (v) { return Q.d[v] ? '<div title="' + Q.d[v] + '" style="width:' + (Q.d[v] * 100 / tt) + '%;background:' + cores[v] + ';"></div>' : ''; }).join('') + '</div>' : '';
+          return '<tr><td class="l">' + esc(x.t) + '</td>' + cel(Q.m) + '<td>' + pc(Q.f) + '</td><td>' + bar + '</td><td>' + (Q.d[0] || 0) + '</td></tr>';
+        }).join('');
+      }).join('') + '</table>';
+    var fo = fortes(p, d, 3);
+    if (d.n) h += '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;"><div style="flex:1;min-width:280px;border:1px solid #c8e6c9;border-radius:8px;padding:8px 10px;"><b style="color:#1b5e20;">👍 Pontos fortes</b><ol style="margin:6px 0 0 18px;padding:0;font-size:12.5px;">' + fo.mais.map(function (x) { return '<li>' + esc(x.t) + ' <b>(' + n1(x.m) + ')</b></li>'; }).join('') + '</ol></div>' +
+      '<div style="flex:1;min-width:280px;border:1px solid #ffcdd2;border-radius:8px;padding:8px 10px;"><b style="color:#b71c1c;">⚠️ Pontos de atenção</b><ol style="margin:6px 0 0 18px;padding:0;font-size:12.5px;">' + fo.menos.map(function (x) { return '<li>' + esc(x.t) + ' <b>(' + n1(x.m) + ')</b></li>'; }).join('') + '</ol></div></div>';
+    return h;
+  }
+  window.rhClimaFiltro = function (v) { FL = v; if (ABA !== 'res' && ABA !== 'com') ABA = 'res'; render(); };
+
+  // ── 💬 comentários ──
+  function comentarios(p, lojaId) {
+    var lo = {}; lojasOn(p).concat(p.lojas).forEach(function (l) { lo[l.id] = l; });
+    var out = []; (p.resps || []).forEach(function (r) { if (lojaId && r.l !== lojaId) return; p.abertas.forEach(function (a) { var t = (r.txt || {})[a.id]; if (t) out.push({ l: lo[r.l] ? lo[r.l].nome : r.l, ger: lo[r.l] ? lo[r.l].ger : '', a: a, t: t, nome: r.ident ? r.nome : '', em: r.em }); }); });
+    return out;
+  }
+  function telaCom(p) {
+    var ls = lojasOn(p), C = comentarios(p, FL);
+    var h = '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px;"><select onchange="rhClimaFiltro(this.value)"><option value="">Todas as lojas</option>' + ls.map(function (l) { return '<option value="' + esc(l.id) + '"' + (l.id === FL ? ' selected' : '') + '>' + esc(l.nome) + '</option>'; }).join('') + '</select>' +
+      '<label style="display:flex;gap:6px;align-items:center;font-size:12.5px;text-transform:none;"><input type="checkbox" style="width:auto;"' + (NOMESV ? ' checked' : '') + ' onchange="rhClimaNomes(this.checked)"> Mostrar o nome de quem se identificou (só para o RH)</label><span style="font-size:12.5px;color:var(--gray-600);">' + C.length + ' comentário(s)</span></div>';
+    if (!C.length) return h + '<p style="color:var(--gray-600);">Nenhum comentário' + (FL ? ' nesta loja' : '') + '.</p>';
+    return h + p.abertas.map(function (a) {
+      var X = C.filter(function (c) { return c.a.id === a.id; }); if (!X.length) return '';
+      return '<div class="sec">' + esc(a.t) + ' (' + X.length + ')</div>' + X.map(function (c) { return '<div style="border-left:3px solid #e0d6c2;padding:5px 10px;margin:5px 0;font-size:13px;line-height:1.45;"><div style="font-size:11px;color:var(--gray-500);">' + esc(c.l) + (c.ger ? ' · gerente ' + esc(c.ger) : '') + (NOMESV && c.nome ? ' · <b style="color:#7a1215;">' + esc(c.nome) + '</b>' : '') + '</div>' + esc(c.t).replace(/\n/g, '<br>') + '</div>'; }).join('');
+    }).join('');
+  }
+  window.rhClimaNomes = function (v) { NOMESV = v; render(); };
+
+  // ── 🖨️ relatório para a diretoria ──
+  window.rhClimaRelatorio = function () {
+    var p = P(); if (!p) return; var c = calc(p), ls = lojasOn(p);
+    if (!c.n) { alert('Ainda não há respostas. Clique em 🔄 Buscar respostas.'); return; }
+    var comNomes = false;
+    var pessoas = ls.reduce(function (a, l) { return a + pessoasLoja(l); }, 0);
+    var logo = typeof LOGO_MODELO_DOC_B64 !== 'undefined' ? '<img src="' + LOGO_MODELO_DOC_B64 + '" style="height:46px;">' : '';
+    var css = '@page{size:A4 landscape;margin:10mm}body{font-family:Arial,sans-serif;color:#222;font-size:9.5pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}h1{font-size:16pt;color:#7a1215;margin:0}h2{font-size:11pt;color:#7a1215;margin:14px 0 5px;text-transform:uppercase;border-bottom:1.5px solid #e6dcc3;padding-bottom:2px}' +
+      '.m{color:#666;margin:2px 0 8px}.ks{display:flex;gap:8px}.k{flex:1;border:1px solid #e6dcc3;border-radius:6px;padding:6px 8px}.k span{display:block;font-size:8pt;color:#666}.k b{font-size:14pt}table{width:100%;border-collapse:collapse;margin-top:3px}th{background:#f3ece0;font-size:8pt;padding:4px;border:1px solid #ddd}td{padding:3px 5px;border:1px solid #e5e5e5;text-align:center}td.l{text-align:left}' +
+      '.pg{page-break-before:always}.cols{display:flex;gap:10px}.cols>div{flex:1}.cm{border-left:3px solid #e0d6c2;padding:3px 8px;margin:3px 0;font-size:9pt}.av{font-size:8pt;color:#666;margin-top:8px}';
+    var cab = '<div style="display:flex;justify-content:space-between;align-items:center;">' + '<div><h1>' + esc(p.titulo) + '</h1><div class="m">Relatório para a diretoria · emitido em ' + new Date().toLocaleDateString('pt-BR') + (p.publicada ? ' · pesquisa aberta em ' + br(p.publicada.slice(0, 10)) : '') + (p.fim ? ' até ' + br(p.fim) : '') + '</div></div>' + logo + '</div>';
+    var h = cab + '<div class="ks"><div class="k"><span>Respostas</span><b>' + c.n + '</b></div><div class="k"><span>Adesão</span><b>' + pc(pessoas ? c.n * 100 / pessoas : null) + '</b></div><div class="k"><span>Média geral (1 a 5)</span><b>' + n1(c.tot.m) + '</b></div><div class="k"><span>Respostas favoráveis</span><b>' + pc(c.tot.f) + '</b></div>' + (p.nota ? '<div class="k"><span>Nota média dos gerentes (0–10)</span><b>' + n1(c.nota) + '</b></div>' : '') + '<div class="k"><span>Anônimas / identificadas</span><b>' + (c.n - c.ident) + ' / ' + c.ident + '</b></div></div>';
+    h += '<h2>Resultado por loja e tema (média de 1 a 5)</h2><table><tr><th>Loja</th><th>Gerente</th><th>Resp.</th>' + p.blocos.map(function (b) { return '<th>' + esc(b.t.replace(/^[^\wÀ-ú]+\s*/, '')) + '</th>'; }).join('') + '<th>Média</th><th>% fav.</th>' + (p.nota ? '<th>Nota</th>' : '') + '</tr>' +
+      ls.slice().sort(function (a, b) { return (calc(p, [b.id]).tot.m || 0) - (calc(p, [a.id]).tot.m || 0); }).map(function (l) { var x = calc(p, [l.id]); return '<tr><td class="l"><b>' + esc(l.nome) + '</b>' + (x.n && x.n < 3 ? ' ⚠️' : '') + '</td><td>' + esc(l.ger) + '</td><td>' + x.n + '/' + pessoasLoja(l) + '</td>' + p.blocos.map(function (b) { return cel(x.b[b.id].m); }).join('') + cel(x.tot.m) + '<td>' + pc(x.tot.f) + '</td>' + (p.nota ? '<td>' + n1(x.nota) + '</td>' : '') + '</tr>'; }).join('') +
+      '<tr style="background:#faf6ec;"><td class="l"><b>GERAL</b></td><td></td><td>' + c.n + '</td>' + p.blocos.map(function (b) { return cel(c.b[b.id].m); }).join('') + cel(c.tot.m) + '<td>' + pc(c.tot.f) + '</td>' + (p.nota ? '<td>' + n1(c.nota) + '</td>' : '') + '</tr></table>' +
+      '<div class="av">Escala: 1 Discordo totalmente · 2 Discordo · 3 Às vezes · 4 Concordo · 5 Concordo totalmente ("Não sei" não entra na média). % favorável = respostas 4 e 5. Cores: verde 4,2 ou mais · verde-claro 3,6 a 4,1 · amarelo 3,0 a 3,5 · vermelho abaixo de 3,0. ⚠️ = menos de 3 respostas (ler com cuidado).</div>';
+    var G = porGerente(p);
+    if (G.some(function (g) { return g.lojas.length > 1; })) h += '<h2>Por gerente</h2><table><tr><th>Gerente</th><th>Lojas</th><th>Respostas</th><th>Média</th><th>% fav.</th>' + (p.nota ? '<th>Nota</th>' : '') + '</tr>' + G.sort(function (a, b) { return (b.c.tot.m || 0) - (a.c.tot.m || 0); }).map(function (g) { return '<tr><td class="l"><b>' + esc(g.ger) + '</b></td><td>' + esc(g.lojas.map(function (l) { return l.nome; }).join(', ')) + '</td><td>' + g.c.n + '/' + g.pessoas + '</td>' + cel(g.c.tot.m) + '<td>' + pc(g.c.tot.f) + '</td>' + (p.nota ? '<td>' + n1(g.c.nota) + '</td>' : '') + '</tr>'; }).join('') + '</table>';
+    var fo = fortes(p, c, 5);
+    h += '<div class="cols"><div><h2>👍 Pontos fortes (geral)</h2><ol>' + fo.mais.map(function (x) { return '<li>' + esc(x.t) + ' <b>(' + n1(x.m) + ' · ' + pc(x.f) + ')</b></li>'; }).join('') + '</ol></div><div><h2>⚠️ Pontos de atenção (geral)</h2><ol>' + fo.menos.map(function (x) { return '<li>' + esc(x.t) + ' <b>(' + n1(x.m) + ' · ' + pc(x.f) + ')</b></li>'; }).join('') + '</ol></div></div>';
+    // uma página por loja
+    ls.forEach(function (l) {
+      var x = calc(p, [l.id]); if (!x.n) return; var f = fortes(p, x, 3), C = comentarios(p, l.id);
+      h += '<div class="pg">' + '<h1 style="font-size:13pt;">' + esc(l.nome) + ' — gerente ' + esc(l.ger || '—') + '</h1><div class="m">' + x.n + ' resposta(s) de ' + pessoasLoja(l) + ' funcionários · média ' + n1(x.tot.m) + ' · ' + pc(x.tot.f) + ' favorável' + (p.nota ? ' · nota ' + n1(x.nota) : '') + (x.n < 3 ? ' · ⚠️ poucas respostas' : '') + '</div>' +
+        '<table><tr><th style="text-align:left;">Pergunta</th><th>Média</th><th>% fav.</th><th>Geral</th></tr>' + p.blocos.map(function (b) { return '<tr><td class="l" colspan="4" style="background:#faf6ec;"><b>' + esc(b.t) + ' — ' + n1(x.b[b.id].m) + '</b></td></tr>' + b.qs.map(function (q) { return '<tr><td class="l">' + esc(q.t) + '</td>' + cel(x.q[q.id].m) + '<td>' + pc(x.q[q.id].f) + '</td><td>' + n1(c.q[q.id].m) + '</td></tr>'; }).join(''); }).join('') + '</table>' +
+        '<div class="cols"><div><h2>👍 Pontos fortes</h2><ol>' + f.mais.map(function (z) { return '<li>' + esc(z.t) + ' (' + n1(z.m) + ')</li>'; }).join('') + '</ol></div><div><h2>⚠️ Pontos de atenção</h2><ol>' + f.menos.map(function (z) { return '<li>' + esc(z.t) + ' (' + n1(z.m) + ')</li>'; }).join('') + '</ol></div></div>' +
+        (C.length ? '<h2>Comentários dos funcionários</h2>' + p.abertas.map(function (a) { var X = C.filter(function (k) { return k.a.id === a.id; }); return X.length ? '<div style="font-weight:700;margin-top:6px;">' + esc(a.t) + '</div>' + X.map(function (k) { return '<div class="cm">' + esc(k.t).replace(/\n/g, '<br>') + (comNomes && k.nome ? ' — <i>' + esc(k.nome) + '</i>' : '') + '</div>'; }).join('') : ''; }).join('') : '') + '</div>';
+    });
+    h += '<div class="av">🔒 Pesquisa sigilosa: as respostas individuais ficam somente com o RH. Este relatório não mostra o nome de quem respondeu.</div>';
+    var html = '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>' + esc(p.titulo) + '</title><style>' + css + '</style></head><body>' + h + '</body></html>';
+    if (window.rhCertImpr) rhCertImpr(html); else if (typeof _abrirDocSimples === 'function') _abrirDocSimples(html, p.titulo);
+  };
+
+  // ── ⬇️ Excel ──
+  window.rhClimaExcel = function () {
+    var p = P(); if (!p) return; if (typeof XLSX === 'undefined') { alert('Biblioteca do Excel não carregou.'); return; }
+    var c = calc(p), ls = lojasOn(p), wb = XLSX.utils.book_new(), r2 = function (v) { return v == null ? '' : Math.round(v * 100) / 100; };
+    var a1 = [['Loja', 'Gerente', 'Respostas', 'Funcionários'].concat(p.blocos.map(function (b) { return b.t.replace(/^[^\wÀ-ú]+\s*/, ''); })).concat(['Média geral', '% favorável']).concat(p.nota ? ['Nota 0-10'] : [])];
+    ls.forEach(function (l) { var x = calc(p, [l.id]); a1.push([l.nome, l.ger, x.n, pessoasLoja(l)].concat(p.blocos.map(function (b) { return r2(x.b[b.id].m); })).concat([r2(x.tot.m), r2(x.tot.f)]).concat(p.nota ? [r2(x.nota)] : [])); });
+    a1.push(['GERAL', '', c.n, ''].concat(p.blocos.map(function (b) { return r2(c.b[b.id].m); })).concat([r2(c.tot.m), r2(c.tot.f)]).concat(p.nota ? [r2(c.nota)] : []));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(a1), 'Por loja');
+    var a2 = [['Tema', 'Pergunta', 'Média geral', '% favorável'].concat(ls.map(function (l) { return l.nome; }))];
+    var cl = ls.map(function (l) { return calc(p, [l.id]); });
+    p.blocos.forEach(function (b) { b.qs.forEach(function (q) { a2.push([b.t.replace(/^[^\wÀ-ú]+\s*/, ''), q.t, r2(c.q[q.id].m), r2(c.q[q.id].f)].concat(cl.map(function (x) { return r2(x.q[q.id].m); }))); }); });
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(a2), 'Por pergunta');
+    var a3 = [['Loja', 'Gerente', 'Pergunta', 'Comentário']]; comentarios(p).forEach(function (k) { a3.push([k.l, k.ger, k.a.t, k.t]); });
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(a3), 'Comentários');
+    var lo = {}; p.lojas.forEach(function (l) { lo[l.id] = l; });
+    var qs = []; p.blocos.forEach(function (b) { b.qs.forEach(function (q) { qs.push(q); }); });
+    var a4 = [['Data', 'Loja', 'Gerente', 'Identificada?'].concat(qs.map(function (q) { return q.t; })).concat(p.nota ? ['Nota 0-10'] : [])];
+    (p.resps || []).slice().sort(function () { return Math.random() - 0.5; }).forEach(function (r) { a4.push([String(r.em || '').slice(0, 10).split('-').reverse().join('/'), lo[r.l] ? lo[r.l].nome : r.l, lo[r.l] ? lo[r.l].ger : '', r.ident ? 'Sim' : 'Não'].concat(qs.map(function (q) { var v = (r.resp || {})[q.id]; return v === 0 ? 'Não sei' : v == null ? '' : v; })).concat(p.nota ? [r.nota == null ? '' : r.nota] : [])); });
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(a4), 'Respostas (sem nome)');
+    XLSX.writeFile(wb, (p.titulo || 'Pesquisa de clima').replace(/[\\\/:*?"<>|]+/g, '-') + '.xlsx');
+  };
+
+  // ── item no menu lateral (depois de Indicadores) ──
+  function menu() {
+    if (document.querySelector('[data-clima]')) return;
+    var ref = document.querySelector('.nav-item[data-indic]') || document.querySelector('.nav-item[data-escmural]') || document.querySelector('.nav-item[data-holerite]'); if (!ref) return;
+    ref.insertAdjacentHTML('afterend', '<div class="nav-item" data-clima onclick="rhClimaAbrir()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3 8-8"></path><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"></path></svg><span>Pesquisa de Clima</span></div>');
+  }
+  setTimeout(menu, 1500); setTimeout(menu, 3500);
+})();
+</script>
+
 </body>
 </html>
