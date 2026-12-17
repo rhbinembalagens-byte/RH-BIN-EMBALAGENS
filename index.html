@@ -24431,7 +24431,8 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   // ── despesas do mês por colaborador: salário, benefícios comprados (por coluna), VT em dinheiro, férias, 13º e rescisão ──
   function dg(s) { return String(s || '').replace(/\D/g, ''); }
   function nm(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z ]/g, ' ').replace(/\s+/g, ' ').trim(); }
-  var BCOL = [['mob', 'Mobilidade'], ['livre', 'Livre'], ['bonus', 'Bônus'], ['comp', 'Comp. Salário'], ['vtdep', 'VT Depósito'], ['alim', 'Alimentação + Refeição'], ['vtdin', 'VT Dinheiro']];
+  var BCOL = [['mob', 'Mobilidade'], ['livre', 'Livre'], ['bonus', 'Bônus'], ['vtdep', 'VT Depósito'],  // Comp. Salário fora do relatório (pedido do RH)
+    ['alim', 'Alimentação + Refeição'], ['vtdin', 'VT Dinheiro']];
   function ferPagoTxt(r, xl) { if (r.pago) return xl ? r.pago : 'R$ ' + brl(r.pago); if (r.pagoFora) return r.pagoFora === 'ant' ? 'Pago no mês anterior (' + br(r.pagoEm) + ')' : 'Pago em ' + br(r.pagoEm); return xl ? '' : '—'; }
   window.rdrFerPagoTxt = ferPagoTxt;
   function despesas(D) {
@@ -25663,7 +25664,8 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     unif: { g: 'doc', ic: '👕', t: 'TERMO DE RECEBIMENTO E RESPONSABILIDADE DE UNIFORME', n: 'Termo de Recebimento de Uniforme', d: 'Itens, tamanhos e quantidades (das entregas do Estoque de Uniformes) · unidade' },
     regint: { g: 'doc', ic: '📘', t: 'RECIBO DE ENTREGA DO REGULAMENTO INTERNO', n: 'Recibo do Regulamento Interno', d: 'Recebimento e ciência do Regulamento Interno (RH 81)' },
     contasal: { g: 'doc', ic: '🏦', t: 'SOLICITAÇÃO DE ABERTURA DE CONTA-SALÁRIO', n: 'Carta de Abertura de Conta-Salário', d: 'Carta ao banco com os dados do colaborador e carimbo do CNPJ da empresa' },
-    aditec141: { g: 'doc', ic: '📑', t: 'TERMO ADITIVO AO CONTRATO DE TRABALHO', n: 'Aditivo – Jornada 5x2 (EC 141/2026)', d: 'Adequação à EC 141/2026 e ao Acordo Coletivo: fim da 6x1, 5 dias de trabalho e 2 de descanso, sem redução de salário' }
+    aditec141: { g: 'doc', ic: '📑', t: 'TERMO ADITIVO AO CONTRATO DE TRABALHO', n: 'Aditivo – Jornada 5x2 (EC 141/2026)', d: 'Adequação à EC 141/2026 e ao Acordo Coletivo: fim da 6x1, 5 dias de trabalho e 2 de descanso, sem redução de salário' },
+    temporario: { g: 'doc', ic: '🤝', t: 'CONTRATO INDIVIDUAL DE TRABALHO DE MÃO DE OBRA TEMPORÁRIA', n: 'Contrato de Trabalho Temporário (Agência)', d: 'Lei nº 6.019/1974 · empresa de trabalho temporário × cliente (tomadora) · até 180 + 90 dias' }
   };
   function ehCtr(m) { return !MODELOS[m].g; }
   var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -25732,6 +25734,11 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       '<div style="display:grid;grid-template-columns:1fr 90px 90px 120px 30px;gap:6px;font-size:11px;font-weight:700;color:var(--gray-600);margin-bottom:4px;"><span>ITEM</span><span>TAMANHO</span><span>QUANTIDADE</span><span>VALOR UNIT. (R$)</span><span></span></div><div id="ct-tu-itens"></div><datalist id="ct-tu-dl"></datalist>' +
       '<div style="font-size:11.5px;color:var(--gray-500);margin-top:4px;">Quem entrega (empregador – nome e cargo) = campo <b>Representante da empresa</b>; data de entrega = <b>Data da assinatura</b>.</div></div>' +
       '<div class="ct-v-contasal"><div class="ct-sec">Conta-salário</div><div class="form-grid">' + campo('ct-cs-banco', 'Banco') + campo('ct-cs-ag', 'Agência (opcional)') + '</div></div>' +
+      '<div class="ct-v-tp"><div class="ct-sec">Contrato de trabalho temporário — empresa de trabalho temporário (agência)</div><div class="form-grid">' +
+        campo('ct-tp-razao', 'Razão social da agência', null, 'form-full') + campo('ct-tp-cnpj', 'CNPJ da agência') + campo('ct-tp-cid', 'Cidade – UF da agência') + campo('ct-tp-end', 'Endereço da agência', null, 'form-full') +
+        campo('ct-tp-mot', 'Motivo da contratação temporária', '<select id="ct-tp-mot"><option>ACRÉSCIMO EXTRAORDINÁRIO DE SERVIÇOS</option><option>SUBSTITUIÇÃO TRANSITÓRIA DE PESSOAL PERMANENTE</option><option>DEMANDA COMPLEMENTAR DE SERVIÇOS</option></select>') +
+        campo('ct-tp-fim', 'Data de término (opcional)', '<input type="date" id="ct-tp-fim">') + campo('ct-tp-vias', 'Número de vias', '<select id="ct-tp-vias"><option value="2">2 (duas)</option><option value="3" selected>3 (três)</option></select>') +
+        '<div class="form-group form-full" style="font-size:12px;color:var(--gray-600);">Cliente (tomadora) = empresa do colaborador escolhida acima. Salário: o do cadastro (para Agência, o valor combinado). Os dados da agência ficam guardados para os próximos.</div></div></div>' +
       '<div class="ct-v-ec141"><div class="ct-sec">Aditivo – Acordo Coletivo (EC 141/2026)</div><div class="form-grid">' +
         campo('ct-ec-sind', 'Sindicato do Acordo Coletivo', null, 'form-full') + campo('ct-ec-scnpj', 'CNPJ do sindicato') + campo('ct-ec-data', 'Data do aditivo (assinatura)', '<input type="date" id="ct-ec-data">') +
         campo('ct-ec-vi', 'Vigência do acordo — início', '<input type="date" id="ct-ec-vi">') + campo('ct-ec-vf', 'Vigência do acordo — fim', '<input type="date" id="ct-ec-vf">') +
@@ -25781,7 +25788,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     ctrModelo();
   };
   window.ctrMultiTodos = function (g) { document.querySelectorAll('.ct-mchk').forEach(function (c) { c.checked = g === 'doc' ? !!MODELOS[c.value].g : false; }); ctrModelo(); };
-  var VIS = { ctr: ['padrao', 'hibrido', 'motorista'], local: ['padrao', 'hibrido', 'motorista'], jor: ['padrao', 'hibrido', 'motorista', 'comp', 'prorhe', 'ficha'], sal: ['padrao', 'hibrido', 'motorista', 'prorhe', 'ficha', 'cargo', 'contasal'], contasal: ['contasal'], ec141: ['aditec141'],
+  var VIS = { ctr: ['padrao', 'hibrido', 'motorista'], local: ['padrao', 'hibrido', 'motorista'], jor: ['padrao', 'hibrido', 'motorista', 'comp', 'prorhe', 'ficha'], sal: ['padrao', 'hibrido', 'motorista', 'prorhe', 'ficha', 'cargo', 'contasal'], contasal: ['contasal'], ec141: ['aditec141'], tp: ['temporario'],
     hor: ['comp', 'prorhe'], prorhe: ['prorhe'], rep: ['comp', 'prorhe', 'cargo', 'unif', 'regint', 'aditec141'], lgpd: ['lgpd'], comp: ['vt', 'ir', 'ficha', 'imagem', 'lgpd'], ficha: ['ficha'], deps: ['ir', 'ficha'], sind: ['oposicao'], cargo: ['cargo'], vt: ['vt'], unif: ['unif'] };
   window.ctrModelo = function () {
     var m = mod(), MS = mods(), tem = function (L) { return MS.some(function (x) { return L.indexOf(x) !== -1; }); };
@@ -25893,6 +25900,8 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     sv('ct-ec-sind', EC.sind || 'SINDICATO DOS EMPREGADOS NO COMÉRCIO DE GUARULHOS'); sv('ct-ec-scnpj', EC.scnpj || '49.088.818/0001-05'); sv('ct-ec-data', EC.data || hoje());
     sv('ct-ec-vi', EC.vi || '2026-12-16'); sv('ct-ec-vf', EC.vf || '2027-08-31'); sv('ct-ec-hor', (EC.hor || 'Das 08:00h às 18:00h – com 01:12h de intervalo para almoço – 4 dias\nDas 10:00h às 17:48h – com 01:12h de intervalo para almoço – 1 dia OU\nDas 08:12h às 16:00h – com 01:12h de intervalo para almoço – 1 dia').replace(/com uma hora de intervalo/g, 'com 01:12h de intervalo para almoço'));
     if (el('ct-ec-folga')) el('ct-ec-folga').checked = EC.folga !== false;
+    var TP = {}; try { TP = JSON.parse(ls('rh_ctr_tp') || '{}'); } catch (e) {}
+    if (el('ct-tp-razao')) { sv('ct-tp-razao', TP.razao || 'NOVA GESTÃO CONSULTORIA EM RECURSOS HUMANOS LTDA'); sv('ct-tp-cnpj', TP.cnpj || '41.846.086/0001-55'); sv('ct-tp-end', TP.end || 'Rua João Bueno, 264 – Jd. Barbosa – CEP 07114-420'); sv('ct-tp-cid', TP.cid || 'Guarulhos – SP'); if (TP.mot) sv('ct-tp-mot', TP.mot); if (TP.vias) sv('ct-tp-vias', TP.vias); sv('ct-tp-fim', ''); }
     if (m) { var r = document.querySelector('input[name="ct-mod"][value="' + m + '"]'); if (r) r.checked = true; }
     el('ct-f-func').innerHTML = ''; ctrFiltro('ini'); ctrModelo(); ctrLocal(); ctrDatas();
     if (E.length === 1) { el('ct-f-emp').value = E[0].id; ctrFiltro('emp'); }
@@ -26186,6 +26195,26 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       s += P('<b>CLÁUSULA SEXTA – DAS DEMAIS CONDIÇÕES.</b> Permanecem inalteradas todas as demais cláusulas e condições do contrato de trabalho que não conflitem com o presente termo aditivo.');
       s += P('E, por estarem de pleno acordo, as partes assinam o presente termo aditivo, inclusive por meio eletrônico, para que produza seus efeitos legais.');
       s += '<div class="nb">' + P(locE, 'c dt') + ass2([d.nome ? esc(d.nome) + '<br>EMPREGADO(A)' : 'EMPREGADO(A)', (window.rhAssEmp ? rhAssEmp({ b: 2 }) : '') + (d.rep ? esc(d.rep) + '<br>' : '') + (d.eRazao ? esc(d.eRazao) : 'EMPREGADORA') + '<br>EMPREGADORA']) + '</div>';
+    } else if (M === 'temporario') {
+      var TPd = d.tp || {}, salT = String(d.sal || TPd.sal || '').replace(/^R\$\s*/, ''), vias = TPd.vias === '2' ? '02 (duas)' : '03 (três)';
+      var ag = c(TPd.razao, 'EMPRESA DE TRABALHO TEMPORÁRIO');
+      s += P('Lei nº 6.019/1974 · Decreto nº 10.060/2019', 'c sub');
+      s += '<div class="sec">IDENTIFICAÇÃO DO TRABALHADOR</div>' + linhaDados([[['Trabalhador(a)', d.nome, 2], ['CPF', d.cpf]], [['Endereço', endEmp(d).replace(/<[^>]+>/g, ''), 2], ['Data de nascimento', br(d.nas)]], [['CTPS/Série', ctps], ['PIS', d.pis], ['Função', d.cargo]], [['Salário', salT ? 'R$ ' + salT + ' por mês' : ''], ['Data de início', br(d.ini)], ['Data de término', TPd.fim ? br(TPd.fim) : '']]]);
+      s += '<div class="sec">IDENTIFICAÇÃO DO CLIENTE (TOMADORA)</div>' + linhaDados([[['Cliente', d.eRazao, 2], ['CNPJ', d.eCnpj]], [['Endereço', [d.eEnd, d.eCid].filter(Boolean).join(' – '), 3]]]);
+      s += P('Pelo presente instrumento particular de prestação de trabalho temporário, entre ' + ag + ', estabelecida à ' + c(TPd.end) + ', em ' + c(TPd.cid) + ', inscrita no CNPJ sob o nº ' + c(TPd.cnpj) + ', doravante simplesmente <b>“EMPRESA”</b>, e o(a) Sr.(a) ' + c(d.nome) + ', doravante denominado(a) simplesmente <b>“TRABALHADOR”</b>, têm entre si justo e contratado as cláusulas e condições a seguir:');
+      s += P('<b>1 –</b> A “EMPRESA” contrata temporariamente o “TRABALHADOR” para prestação de serviços no “CLIENTE” ' + c(d.eRazao) + ', a partir ' + (d.ini ? 'de <b>' + br(d.ini) + '</b>' : 'da data de assinatura deste contrato') + '.');
+      s += P('<b>2 –</b> O “TRABALHADOR” receberá, a título de remuneração, o salário mencionado acima' + (salT ? ' (R$ ' + esc(salT) + (d.salExt ? ' – ' + esc(d.salExt) : '') + ' por mês)' : '') + '.');
+      s += P('<b>3 –</b> A jornada de trabalho do “TRABALHADOR” será a mesma do “CLIENTE”, empresa tomadora de mão de obra temporária, onde estiverem sendo prestados os serviços.');
+      s += P('<b>4 –</b> O “TRABALHADOR” assume, neste ato, o compromisso de aceitar as condições estabelecidas pela “EMPRESA”, devendo prestar seu serviço no local de trabalho do “CLIENTE”, comprometendo-se a cumprir todos os horários e normas fixados pelo “CLIENTE”.');
+      s += P('<b>5 –</b> O “TRABALHADOR” concorda, quando solicitado, em trabalhar em horas extras, bem como em período noturno e em turnos de revezamento de horário, podendo também ser transferido para outro “CLIENTE” da “EMPRESA”.');
+      s += P('<b>6 –</b> A duração do presente contrato será de acordo com os serviços a serem executados' + (TPd.fim ? ', com término previsto para <b>' + br(TPd.fim) + '</b>' : ', não havendo duração pré-fixada') + '. Entretanto, o contrato de trabalho temporário não poderá exceder o prazo de 180 (cento e oitenta) dias, consecutivos ou não, podendo ser prorrogado por até 90 (noventa) dias, consecutivos ou não, desde que mantidas as condições que ensejaram a contratação, nos termos do art. 10, §§ 1º e 2º, da Lei nº 6.019/1974.');
+      s += P('<b>7 –</b> O presente contrato vigorará enquanto perdurar a necessidade de serviços ou o motivo justificador da contratação: <b>' + esc(TPd.mot || 'ACRÉSCIMO EXTRAORDINÁRIO DE SERVIÇOS') + '</b>.');
+      s += P('<b>8 –</b> Ficam assegurados ao “TRABALHADOR” os direitos estabelecidos no art. 12 da Lei nº 6.019/1974 e no art. 7º da Constituição Federal, que são:');
+      s += '<ol type="A" style="margin:0 0 6pt 18pt;padding:0;">' + ['Remuneração equivalente à percebida pelos empregados da mesma categoria da empresa “CLIENTE”, calculada à base horária, garantida em qualquer hipótese a percepção do salário mínimo da categoria;', 'Férias proporcionais, no caso de dispensa sem justa causa ou término do contrato, acrescidas do terço constitucional;', 'Repouso semanal remunerado;', 'Fundo de Garantia do Tempo de Serviço (FGTS);', '13º salário, nos casos e formas previstos em lei;', 'Adicional por trabalho noturno de, no mínimo, 20% (vinte por cento), quando ocorrer;', 'Jornada máxima de 44 (quarenta e quatro) horas semanais, observada a legislação vigente;', 'Acréscimo mínimo de 50% (cinquenta por cento) por hora extraordinária efetivamente trabalhada;', 'Vale-transporte.'].map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ol>';
+      s += P('<b>9 –</b> O “TRABALHADOR” concorda e autoriza a “EMPRESA” a descontar de seus vencimentos a importância relativa a danos e/ou prejuízos causados ao “CLIENTE” e por ele praticados em razão de negligência, imprudência, imperícia ou dolo (art. 462, § 1º, da CLT).');
+      s += P('<b>10 –</b> Caracterizam a rescisão deste contrato por justa causa os atos e circunstâncias mencionados nos arts. 482 e 483 da CLT que vierem a ocorrer entre o “TRABALHADOR” e a “EMPRESA” ou entre o “TRABALHADOR” e o “CLIENTE”.');
+      s += P('E por estarem justos e contratados, assinam o presente contrato em ' + vias + ' vias de igual teor, inclusive por meio eletrônico.');
+      s += '<div class="nb">' + P(local, 'c dt') + ass2([(TPd.razao ? esc(TPd.razao) : 'EMPRESA DE TRABALHO TEMPORÁRIO') + '<br>EMPRESA', d.nome ? esc(d.nome) + '<br>TRABALHADOR(A)' : 'TRABALHADOR(A)']) + '</div>';
     } else if (M === 'regint') {
       s += P('Código: <b>RH 81</b> &nbsp;·&nbsp; Versão 05 &nbsp;·&nbsp; Revisão 03/03/2026', 'c sub');
       s += linhaDados([[['Empresa', d.eRazao, 2], ['CNPJ', d.eCnpj]], [['Colaborador(a)', d.nome, 2], ['CPF', d.cpf]], [['Função', d.cargo], ['CTPS', ctps], ['Admissão', br(d.ini)]]]);
@@ -26280,6 +26309,15 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     }
     return o;
   }
+  // contrato temporário: dados da agência (guardados para os próximos) + salário combinado do cadastro de Agência
+  function tpColetar() {
+    if (!el('ct-tp-razao')) return null;
+    var o = { razao: v('ct-tp-razao').toUpperCase(), cnpj: v('ct-tp-cnpj'), end: v('ct-tp-end'), cid: v('ct-tp-cid'), mot: v('ct-tp-mot'), vias: v('ct-tp-vias') };
+    ls('rh_ctr_tp', JSON.stringify(o));
+    o.fim = v('ct-tp-fim'); o.sal = '';
+    try { var id = v('ct-f-func'); if (id.indexOf('x:') === 0) { var cx = (DB.g('colab-ext') || []).find(function (x) { return x.id === id.slice(2); }); var n = cx ? parseFloat(String(cx.valor || '').replace(/[^\d.,-]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')) : 0; if (n > 0) o.sal = n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); if (cx && !o.fim && cx.fimPrev) o.fim = cx.fimPrev; } } catch (e) {}
+    return o;
+  }
   function coletar() {
     return {
       mod: mod(), fid: v('ct-f-func'), nome: v('ct-nome').toUpperCase(), cpf: v('ct-cpf'), ctps: v('ct-ctps'), end: v('ct-end'), cargo: v('ct-cargo').toUpperCase(), cnh: v('ct-cnh'), cnhCat: v('ct-cnhcat'), cnhVal: v('ct-cnhval'),
@@ -26290,7 +26328,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       cid: (function (c) { if (c) ls('rh_ctr_cid', c); return c; })(v('ct-cid')), data: v('ct-data'), prorr: el('ct-prorr').checked, menor: el('ct-menor').checked,
       rep: v('ct-rep'), eTel: v('ct-e-tel'), eMail: v('ct-e-mail'), prazo: v('ct-prazo'), prorExt: v('ct-prorext'), sind: v('ct-sind').toUpperCase(), csBanco: (function (b) { if (b) ls('rh_ctr_csbanco', b); return b; })(v('ct-cs-banco')), csAg: (function (a) { ls('rh_ctr_csag', a); return a; })(v('ct-cs-ag')), cargoK: v('ct-cargok'), gestor: v('ct-gestor').toUpperCase(),
       rg: v('ct-rg'), rgEm: v('ct-rgem'), nas: v('ct-nas'), ec: v('ct-ec'), rua: v('ct-rua'), num: v('ct-num'), compl: v('ct-compl'), bairro: v('ct-bairro'), cidade: v('ct-cidade'), uf: v('ct-uf'), cep: v('ct-cep'),
-      sexo: v('ct-sexo'), cor: v('ct-cor'), escol: v('ct-escol'), defic: v('ct-defic'), natural: v('ct-natural'), nacion: v('ct-nacion'), pai: v('ct-pai'), mae: v('ct-mae'), titulo: v('ct-titulo'), pis: v('ct-pis'), tel: v('ct-tel'), telRes: v('ct-telres'), mat: v('ct-mat'), cbo: v('ct-cbo'), banco: v('ct-banco'), deps: (el('ct-deps') || {}).value || '', vt: vtColetar(), tu: tuColetar(), capa: el('ct-capa') ? el('ct-capa').checked : true, ec: ecColetar()
+      sexo: v('ct-sexo'), cor: v('ct-cor'), escol: v('ct-escol'), defic: v('ct-defic'), natural: v('ct-natural'), nacion: v('ct-nacion'), pai: v('ct-pai'), mae: v('ct-mae'), titulo: v('ct-titulo'), pis: v('ct-pis'), tel: v('ct-tel'), telRes: v('ct-telres'), mat: v('ct-mat'), cbo: v('ct-cbo'), banco: v('ct-banco'), deps: (el('ct-deps') || {}).value || '', vt: vtColetar(), tu: tuColetar(), capa: el('ct-capa') ? el('ct-capa').checked : true, ec: ecColetar(), tp: tpColetar()
     };
   }
   // vários documentos do mesmo funcionário num só arquivo (cada um começa em página nova, com a logo)
