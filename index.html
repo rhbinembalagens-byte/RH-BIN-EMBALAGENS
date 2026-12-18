@@ -29976,8 +29976,8 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     if (!Object.keys(ex).length) return;
     var OBS = 'Jornada de 42h semanais, escala 5x2.\nFolga: domingo e o dia fixo da tabela.\nO ajuste de 2h acontece uma vez por semana, sempre no mesmo dia.\nNinguém sai mais cedo no sábado.';
     var U = [
-      ['Loja 2', 'L2', [['João Victor', 'x:mv9y751eakid', { 5: 'S2', 6: 'F' }], ['Hellen Faria', 'f:mv8jjdze2z9l', { 6: 'F' }], ['Fabiana', 'f:mv9os77jc6vx', { 1: 'F' }], ['Kauane', 'f:mv9os77jetnr', { 2: 'S2', 3: 'F' }],
-        ['Stephanie', '', { 4: 'F', 5: 'E2' }], ['Vitória', 'f:mv9os77jrc9m', { 2: 'S2', 3: 'F' }], ['Ingrid', 'f:mv8jjdzekbb3', { 1: 'E2', 6: 'F' }]]],
+      ['Loja 2', 'L2', [['João Victor', 'x:mv9y751eakid', { 5: 'S2', 6: 'F' }], ['Hellen Faria', 'f:mv8jjdze2z9l', { 1: 'F', 6: 'E2' }], ['Fabiana', 'f:mv9os77jc6vx', { 1: 'F', 6: 'S2' }], ['Kauane', 'f:mv9os77jetnr', { 2: 'S2', 3: 'F' }],
+        ['Stephanie', '', { 3: 'E2', 4: 'F' }], ['Vitória', 'f:mv9os77jrc9m', { 2: 'S2', 3: 'F' }], ['Ingrid', 'f:mv8jjdzekbb3', { 5: 'E2', 6: 'F' }]]],
       ['Loja 4', 'L4', [['Icaro Bruno', 'f:mv9os77jgb2l', { 1: 'F' }], ['Cintia', 'f:mv9os77kzgdz', { 1: 'S2', 2: 'F' }], ['Karina', 'f:mv9os77kdsev', { 2: 'S2', 3: 'F' }], ['João', 'f:mv9os77kdzty', { 3: 'S2', 4: 'F' }], ['Maria', 'f:mv9os77kghi9', { 4: 'S2', 5: 'F' }]]],
       ['Loja 5', 'L5', [['Marta', 'f:mv9os77krm5s', { 1: 'F', 2: 'E2' }], ['Cibele', 'x:mvi0riawyj70', { 1: 'S2', 2: 'F' }], ['Mikaela', 'f:mx4nyggahl2j', { 3: 'F', 4: 'E2' }], ['Geovana', '', { 4: 'F', 5: 'E2' }],
         ['Guilherme', 'f:mv9os77kux8h', { 3: 'S2', 4: 'F' }], ['André', 'f:mv9os77j9gzp', { 5: 'F', 6: 'E2' }]]],
@@ -29993,11 +29993,25 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     });
     salvar(L); DB.so(KC, Object.assign({}, DB.go(KC) || {}, { semeado2: new Date().toISOString() }));
   }
+  // ── correção da Loja 2 (folha do RH, 18/12/2026): Hellen folga seg e entra 10h no sáb; Fabiana sai 16h no sáb;
+  //    Stephanie entra 10h na quarta; Ingrid entra 10h na sexta — uma vez ──
+  function semear3() {
+    var c = DB.go(KC) || {}; if (c.semeado3 || !c.semeado2) return;
+    var NOVO = { 'Hellen Faria': { 1: 'F', 6: 'E2' }, 'Fabiana': { 1: 'F', 6: 'S2' }, 'Stephanie': { 3: 'E2', 4: 'F' }, 'Ingrid': { 5: 'E2', 6: 'F' }, 'João Victor': { 5: 'S2', 6: 'F' }, 'Kauane': { 2: 'S2', 3: 'F' }, 'Vitória': { 2: 'S2', 3: 'F' } };
+    var L = lista(), mud = false;
+    L.forEach(function (e) {
+      if (e.nome !== 'Loja 2' || e.vigDe !== '2026-12-16') return;
+      (e.membros || []).forEach(function (m) { var n = NOVO[m.nome]; if (!n) return; var b = { 1: '', 2: '', 3: '', 4: '', 5: '', 6: '' }; Object.keys(n).forEach(function (k) { b[k] = n[k]; }); m.base = b; mud = true; });
+      e.obs = String(e.obs || '').replace(/\n?Ninguém sai mais cedo no sábado\.?/, '').trim();
+    });
+    if (mud) salvar(L);
+    DB.so(KC, Object.assign({}, DB.go(KC) || {}, { semeado3: new Date().toISOString() }));
+  }
   // dias de trabalho de uma pessoa pela Escala do mural (escalas marcadas "📦 pedido de benefícios")
   // retorna { dias, fora:[[de,ate],…] } — os trechos "fora" seguem a escala do cadastro; ou null se a pessoa não está em nenhuma
   var _s2 = false;
   function diasMural(p, de, ate) {
-    if (!_s2) { _s2 = true; try { semear2(); } catch (x) {} }
+    if (!_s2) { _s2 = true; try { semear2(); semear3(); } catch (x) {} }
     if (!p || !p.id || !de || !ate || ate < de) return null;
     var ks = ['f:' + p.id, 'x:' + p.id], e = null, m = null;
     lista().some(function (x) { if (!x.benef) return false; if (x.vigDe && x.vigDe > ate) return false; if (x.vigAte && x.vigAte < de) return false; var mm = (x.membros || []).find(function (y) { return y.pk && ks.indexOf(y.pk) !== -1; }); if (mm) { e = x; m = mm; return true; } return false; });
@@ -30049,7 +30063,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   }
   window.rhEscmAbrir = function () {
     try { semear(); } catch (x) { console.error(x); }
-    try { semear2(); } catch (x) { console.error(x); }
+    try { semear2(); semear3(); } catch (x) { console.error(x); }
     injetar();
     if (ANO == null) { var h = new Date(); ANO = h.getFullYear(); MESI = h.getMonth(); }
     var L = lista(); if (!SEL || !L.some(function (x) { return x.id === SEL; })) SEL = L.length ? L[0].id : '';
