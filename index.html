@@ -30007,11 +30007,29 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     if (mud) salvar(L);
     DB.so(KC, Object.assign({}, DB.go(KC) || {}, { semeado3: new Date().toISOString() }));
   }
+  // ── Administrativo (18/12/2026): seg a qui 08h–18h, sex 08h–16h, sáb e dom folga, 01:12h de almoço — uma vez ──
+  function semear4() {
+    var c = DB.go(KC) || {}; if (c.semeado4 || !c.semeado2) return;
+    var dep = (DB.g('departamentos') || []).find(function (d) { return /^\s*administrativo\s*$/i.test(d.nome || ''); }); if (!dep) return;
+    var L = lista();
+    if (!L.some(function (e) { return e.nome === 'Administrativo'; })) {
+      var P = [];
+      DB.g('funcionarios').forEach(function (f) { if (!f._ext && f.st !== 'Desligado' && f.dep === dep.id) P.push({ pk: 'f:' + f.id, n: f.n }); });
+      DB.g('colab-ext').forEach(function (x) { if ((x.st || 'Ativo') === 'Ativo' && x.dep === dep.id) P.push({ pk: 'x:' + x.id, n: x.n }); });
+      P.sort(function (a, b) { return String(a.n).localeCompare(String(b.n), 'pt-BR'); });
+      L.push({ id: uidL(), nome: 'Administrativo', loja: dep.nome, horario: 'Seg a Qui 08h às 18h · Sex 08h às 16h · 01:12h de almoço', minimo: 0, fechado: [0], ferFecha: true, criado: new Date().toISOString(),
+        obs: 'Segunda a quinta: 08h00 às 18h00.\nSexta-feira: 08h00 às 16h00.\nIntervalo de almoço: 01:12h.\nSábado e domingo: folga.',
+        rod: { ativo: false, dia: 6, inicio: '2026-12-16', ordem: [] }, exc: {}, pub: {}, benef: true, vigDe: '2026-12-16', vigAte: '',
+        membros: P.map(function (p) { return { id: uidL(), nome: apelido(p.n), pk: p.pk, base: { 1: '', 2: '', 3: '', 4: '', 5: 'S2', 6: 'F' } }; }) });
+      salvar(L);
+    }
+    DB.so(KC, Object.assign({}, DB.go(KC) || {}, { semeado4: new Date().toISOString() }));
+  }
   // dias de trabalho de uma pessoa pela Escala do mural (escalas marcadas "📦 pedido de benefícios")
   // retorna { dias, fora:[[de,ate],…] } — os trechos "fora" seguem a escala do cadastro; ou null se a pessoa não está em nenhuma
   var _s2 = false;
   function diasMural(p, de, ate) {
-    if (!_s2) { _s2 = true; try { semear2(); semear3(); } catch (x) {} }
+    if (!_s2) { _s2 = true; try { semear2(); semear3(); semear4(); } catch (x) {} }
     if (!p || !p.id || !de || !ate || ate < de) return null;
     var ks = ['f:' + p.id, 'x:' + p.id], e = null, m = null;
     lista().some(function (x) { if (!x.benef) return false; if (x.vigDe && x.vigDe > ate) return false; if (x.vigAte && x.vigAte < de) return false; var mm = (x.membros || []).find(function (y) { return y.pk && ks.indexOf(y.pk) !== -1; }); if (mm) { e = x; m = mm; return true; } return false; });
@@ -30063,7 +30081,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   }
   window.rhEscmAbrir = function () {
     try { semear(); } catch (x) { console.error(x); }
-    try { semear2(); semear3(); } catch (x) { console.error(x); }
+    try { semear2(); semear3(); semear4(); } catch (x) { console.error(x); }
     injetar();
     if (ANO == null) { var h = new Date(); ANO = h.getFullYear(); MESI = h.getMonth(); }
     var L = lista(); if (!SEL || !L.some(function (x) { return x.id === SEL; })) SEL = L.length ? L[0].id : '';
