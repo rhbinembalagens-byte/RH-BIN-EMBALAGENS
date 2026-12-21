@@ -31747,7 +31747,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       '<div class="form-group form-full"><label>Funcionário</label><select id="ap-func"></select></div>' +
       '<div class="form-group form-full"><label>Descrição do desconto</label><input id="ap-desc" placeholder="ex.: UNIFORME, EMPRÉSTIMO, FARMÁCIA" style="text-transform:uppercase;"></div>' +
       '<div class="form-group"><label>Valor total (R$)</label><input id="ap-total" placeholder="0,00" oninput="rhAdiParcPrev()"></div>' +
-      '<div class="form-group"><label>Nº de parcelas</label><input id="ap-n" type="number" min="1" max="24" value="2" oninput="rhAdiParcPrev()"></div>' +
+      '<div class="form-group"><label>Nº de parcelas</label><input id="ap-n" type="number" min="1" step="1" value="2" oninput="rhAdiParcPrev()"></div>' +
       '<div class="form-group"><label>1ª parcela no adiantamento de</label><input id="ap-ini" type="month" oninput="rhAdiParcPrev()"></div>' +
       '<div class="form-group" style="display:flex;align-items:flex-end;"><button class="btn btn-primary" onclick="rhAdiParcSalvar()">+ Lançar</button></div></div>' +
       '<div id="ap-prev" style="font-size:12.5px;color:#6a1b9a;margin-top:4px;"></div></div>' +
@@ -31764,13 +31764,13 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     if (typeof openModal === 'function') openModal('modal-adiparc'); else el('modal-adiparc').classList.add('open');
   };
   window.rhAdiParcPrev = function () {
-    var t = num(el('ap-total').value), n = Math.max(1, Math.min(24, parseInt(el('ap-n').value, 10) || 1)), ini = el('ap-ini').value;
+    var t = num(el('ap-total').value), n = Math.max(1, parseInt(el('ap-n').value, 10) || 1), ini = el('ap-ini').value;
     if (!(t > 0) || !ini) { el('ap-prev').innerHTML = ''; return; }
     var V = dividir(t, n);
     el('ap-prev').innerHTML = 'R$ ' + brl(t) + ' em ' + n + 'x: ' + V.map(function (v, i) { return compTxt(compAdd(ini, i)) + ' R$ ' + brl(v); }).join(' · ');
   };
   window.rhAdiParcSalvar = function () {
-    var pk = el('ap-func').value, desc = el('ap-desc').value.trim().toUpperCase(), t = num(el('ap-total').value), n = Math.max(1, Math.min(24, parseInt(el('ap-n').value, 10) || 1)), ini = el('ap-ini').value;
+    var pk = el('ap-func').value, desc = el('ap-desc').value.trim().toUpperCase(), t = num(el('ap-total').value), n = Math.max(1, parseInt(el('ap-n').value, 10) || 1), ini = el('ap-ini').value;
     if (!pk) { alert('Escolha o funcionário.'); return; }
     if (!desc) { alert('Informe a descrição do desconto.'); return; }
     if (!(t > 0)) { alert('Informe o valor total.'); return; }
