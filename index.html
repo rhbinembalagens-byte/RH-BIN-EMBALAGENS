@@ -20118,7 +20118,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   function pessoas() {
     var L = [];
     DB.g('funcionarios').forEach(function (f) { if (!f._ext && f.st !== 'Desligado') L.push({ pk: 'f:' + f.id, n: f.n || '', cpf: String(f.cpf || '').replace(/\D/g, ''), v: 'CLT' }); });
-    DB.g('colab-ext').forEach(function (c) { if (c.st !== 'Desligado' && c.st !== 'Inativo') L.push({ pk: 'x:' + c.id, n: c.n || '', cpf: String(c.cpf || '').replace(/\D/g, ''), v: c.tipo === 'agencia' ? 'Agência' : 'Sem registro' }); });
+    DB.g('colab-ext').forEach(function (c) { if ((c.st || 'Ativo') === 'Ativo') L.push({ pk: 'x:' + c.id, n: c.n || '', cpf: String(c.cpf || '').replace(/\D/g, ''), v: c.tipo === 'agencia' ? 'Agência' : 'Sem registro' }); });
     return L.sort(function (a, b) { return a.n.localeCompare(b.n); });
   }
   function difDig(a, b) { if (a.length !== b.length) return 99; var d = 0; for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) d++; return d; }
@@ -21347,7 +21347,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   function pessoas() {
     var P = [];
     DB.g('funcionarios').forEach(function (f) { if (!f._ext && f.st !== 'Desligado') P.push({ pk: 'f:' + f.id, n: f.n, cpf: f.cpf || '' }); });
-    DB.g('colab-ext').forEach(function (c) { if (c.st !== 'Encerrado') P.push({ pk: 'x:' + c.id, n: c.n, cpf: c.cpf || '' }); });
+    DB.g('colab-ext').forEach(function (c) { if ((c.st || 'Ativo') === 'Ativo') P.push({ pk: 'x:' + c.id, n: c.n, cpf: c.cpf || '' }); });
     return P;
   }
   function achar(nome, P) {
@@ -21912,7 +21912,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   function pessoas() {
     var P = [];
     DB.g('funcionarios').forEach(function (f) { if (!f._ext && f.st !== 'Desligado') P.push({ pk: 'f:' + f.id, n: f.n, cpf: dig(f.cpf), g: 'CLT' }); });
-    DB.g('colab-ext').forEach(function (c) { if (c.st !== 'Encerrado') P.push({ pk: 'x:' + c.id, n: c.n, cpf: dig(c.cpf), g: c.tipo === 'agencia' ? 'Agência' : 'Sem registro' }); });
+    DB.g('colab-ext').forEach(function (c) { if ((c.st || 'Ativo') === 'Ativo') P.push({ pk: 'x:' + c.id, n: c.n, cpf: dig(c.cpf), g: c.tipo === 'agencia' ? 'Agência' : 'Sem registro' }); });
     return P.sort(function (a, b) { return (a.n || '').localeCompare(b.n || ''); });
   }
   function achar(nome, cpf, P) {
@@ -22369,7 +22369,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   window.flExportarExt = function () {
     if (typeof window.flLinhaMes !== 'function') { alert('Abra os Lançamentos da folha novamente.'); return; }
     var mes = +el('fl-mes').value, ano = +el('fl-ano').value;
-    var ext = DB.g('colab-ext').filter(function (c) { return c.st !== 'Encerrado'; }).sort(function (a, b) { return (a.n || '').localeCompare(b.n || ''); });
+    var ext = DB.g('colab-ext').filter(function (c) { return window.rhExtNoMes ? rhExtNoMes(c, mes, ano) : c.st !== 'Encerrado'; }).sort(function (a, b) { return (a.n || '').localeCompare(b.n || ''); });
     var A = [aba('AGÊNCIA', 'RELAÇÃO DE LANÇAMENTOS DO MÊS – COLABORADORES DE AGÊNCIA', ext.filter(function (c) { return c.tipo === 'agencia'; }), mes, ano),
              aba('SEM REGISTRO', 'RELAÇÃO DE LANÇAMENTOS DO MÊS – COLABORADORES SEM REGISTRO', ext.filter(function (c) { return c.tipo !== 'agencia'; }), mes, ano)];
     var blob = xlsx(A), a = document.createElement('a');
@@ -22380,7 +22380,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   // um arquivo só para Agência ou só para Sem registro
   function baixar(blob, nome) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000); }
   function arqExt(tipo, mes, ano) {
-    var ext = DB.g('colab-ext').filter(function (c) { return c.st !== 'Encerrado' && (tipo === 'agencia' ? c.tipo === 'agencia' : c.tipo !== 'agencia'); }).sort(function (a, b) { return (a.n || '').localeCompare(b.n || ''); });
+    var ext = DB.g('colab-ext').filter(function (c) { return (window.rhExtNoMes ? rhExtNoMes(c, mes, ano) : c.st !== 'Encerrado') && (tipo === 'agencia' ? c.tipo === 'agencia' : c.tipo !== 'agencia'); }).sort(function (a, b) { return (a.n || '').localeCompare(b.n || ''); });
     var A = tipo === 'agencia' ? aba('AGÊNCIA', 'RELAÇÃO DE LANÇAMENTOS DO MÊS – COLABORADORES DE AGÊNCIA', ext, mes, ano) : aba('SEM REGISTRO', 'RELAÇÃO DE LANÇAMENTOS DO MÊS – COLABORADORES SEM REGISTRO', ext, mes, ano);
     baixar(xlsx([A]), String(mes + 1).padStart(2, '0') + '_' + ano + '_LANÇAMENTOS - ' + (tipo === 'agencia' ? 'AGÊNCIA' : 'SEM REGISTRO') + '.xlsx');
     return A.n;
@@ -22399,7 +22399,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     var m = el('fl-sep-menu'); if (!m) return; m.style.display = m.style.display === 'block' ? 'none' : 'block';
   };
   document.addEventListener('click', function (e) { var m = el('fl-sep-menu'); if (m && m.style.display === 'block' && !e.target.closest('#fl-sep-wrap')) m.style.display = 'none'; });
-  window.flExtXlsx = function (mes, ano) { var ext = DB.g('colab-ext').filter(function (c) { return c.st !== 'Encerrado'; }); return xlsx([aba('AGÊNCIA', 'T', ext.filter(function (c) { return c.tipo === 'agencia'; }), mes, ano), aba('SEM REGISTRO', 'T', ext.filter(function (c) { return c.tipo !== 'agencia'; }), mes, ano)]); };
+  window.flExtXlsx = function (mes, ano) { var ext = DB.g('colab-ext').filter(function (c) { return window.rhExtNoMes ? rhExtNoMes(c, mes, ano) : c.st !== 'Encerrado'; }); return xlsx([aba('AGÊNCIA', 'T', ext.filter(function (c) { return c.tipo === 'agencia'; }), mes, ano), aba('SEM REGISTRO', 'T', ext.filter(function (c) { return c.tipo !== 'agencia'; }), mes, ano)]); };
   var _ab = window.flAbrir;
   if (typeof _ab === 'function') {
     window.flAbrir = function () {
@@ -22463,7 +22463,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   window.openModal = function (id) {
     var r = _open.apply(this, arguments);
     if (id === 'modal-uni-out') {
-      var s = el('uof'), ext = DB.g('colab-ext').filter(function (c) { return c.st !== 'Encerrado'; }).sort(function (a, b) { return (a.n || '').localeCompare(b.n || ''); });
+      var s = el('uof'), ext = DB.g('colab-ext').filter(function (c) { return (c.st || 'Ativo') === 'Ativo'; }).sort(function (a, b) { return (a.n || '').localeCompare(b.n || ''); });
       if (s && ext.length && !s.querySelector('optgroup')) {
         var clt = Array.prototype.slice.call(s.options, 1).map(function (o) { return '<option value="' + esc(o.value) + '">' + esc(o.textContent) + '</option>'; }).join('');
         var grp = function (t, l) { return l.length ? '<optgroup label="' + t + '">' + l.map(function (c) { return '<option value="x:' + esc(c.id) + '">' + esc(c.n) + '</option>'; }).join('') + '</optgroup>' : ''; };
@@ -24381,8 +24381,8 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       return { id: f.id, fotoId: f.id, n: f.n || '', car: f.car || '', sal: num(f.sal), loja: depNome(f.dep), emp: f.emp, vinc: f.tip && f.tip !== 'CLT' ? 'CLT · ' + f.tip : 'CLT', adm: iso(f.adm), desl: f.st === 'Desligado', dtDesl: iso(f.dtDesl), mot: f.motDesl || '', cpf: f.cpf || '' };
     });
     if (incExt) DB.g('colab-ext').forEach(function (c) {
-      var fim = c.st === 'Encerrado' || c.st === 'Efetivado CLT';
-      L.push({ id: 'x:' + c.id, fotoId: c.id, n: c.n || '', car: c.car || '', sal: num(c.valor), loja: depNome(c.dep), emp: c.emp, vinc: c.tipo === 'agencia' ? 'Agência' + (c.agencia ? ' (' + c.agencia + ')' : '') : 'Sem registro', adm: iso(c.ini), desl: fim, dtDesl: iso(c.fimData), mot: c.st === 'Efetivado CLT' ? 'Efetivado CLT' : (c.motivo || c.obs || ''), cpf: c.cpf || '' });
+      var fim = c.st === 'Encerrado' || c.st === 'Efetivado' || c.st === 'Efetivado CLT';
+      L.push({ id: 'x:' + c.id, fotoId: c.id, n: c.n || '', car: c.car || '', sal: num(c.valor), loja: depNome(c.dep), emp: c.emp, vinc: c.tipo === 'agencia' ? 'Agência' + (c.agencia ? ' (' + c.agencia + ')' : '') : 'Sem registro', adm: iso(c.ini), desl: fim, dtDesl: iso(c.fimData), mot: (c.st === 'Efetivado' || c.st === 'Efetivado CLT') ? 'Efetivado CLT' : (c.motivo || c.obs || ''), cpf: c.cpf || '' });
     });
     return L;
   }
@@ -26935,7 +26935,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   function pessoas() {
     var P = [];
     (DB.g('funcionarios') || []).forEach(function (f) { if (f && f.n && !/deslig/i.test(f.st || '')) P.push({ pk: f.id, nome: f.n, cpf: f.cpf || '', tel: f.tel || '', email: String(f.email || '').trim().toLowerCase(), g: 'CLT' }); });
-    (DB.g('colab-ext') || []).forEach(function (c) { if (c && c.n && !/deslig|inativ/i.test(c.st || '')) P.push({ pk: 'x:' + c.id, nome: c.n, cpf: c.cpf || '', tel: c.tel || '', email: String(c.email || '').trim().toLowerCase(), g: c.tipo === 'agencia' ? 'Agência' : 'Sem registro' }); });
+    (DB.g('colab-ext') || []).forEach(function (c) { if (c && c.n && !/deslig|inativ|efetivado/i.test(c.st || '')) P.push({ pk: 'x:' + c.id, nome: c.n, cpf: c.cpf || '', tel: c.tel || '', email: String(c.email || '').trim().toLowerCase(), g: c.tipo === 'agencia' ? 'Agência' : 'Sem registro' }); });
     P.sort(function (a, b) { return a.nome.localeCompare(b.nome, 'pt-BR'); });
     return P;
   }
@@ -31808,6 +31808,60 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     if (!confirm('Excluir o desconto "' + x.desc + '" de ' + nomeDe(x.pk) + ' (R$ ' + brl(x.total) + ' em ' + x.n + 'x)?\nRecibos já gerados não mudam.')) return;
     DB.s(K, L().filter(function (y) { return y.id !== id; })); rhAdiParcLista(); posMudanca();
   };
+})();
+</script>
+
+<script>
+/* ═══════ Agência / Sem registro → CLT: lançamentos vão para o cadastro CLT ═══════
+   • rhExtNoMes(c, mes, ano): colaborador de agência/sem registro entra nos relatórios do mês se estiver Ativo,
+     ou se saiu (encerrado/efetivado) e ainda tem lançamento seu naquele mês.
+   • Quem foi efetivado CLT: os lançamentos da folha a partir do mês da efetivação passam para o cadastro CLT
+     (achado por cltId, CPF ou nome). Roda ao abrir o sistema e ao abrir os Lançamentos da folha. Não apaga nada.
+*/
+(function () {
+  function dig(s) { return String(s || '').replace(/\D/g, ''); }
+  function sem(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z ]/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function comp(m, a) { return (+a) * 12 + (+m); }
+  function temLanc(pk, mes, ano) { try { return (DB.g('folha-lanc') || []).some(function (l) { return l.pk === pk && +l.mes === +mes && +l.ano === +ano; }); } catch (e) { return false; } }
+  window.rhExtNoMes = function (c, mes, ano) {
+    if (!c) return false;
+    if ((c.st || 'Ativo') === 'Ativo') return true;
+    return temLanc('x:' + c.id, mes, ano);
+  };
+  function cltDe(c, F) {
+    if (c.cltId) { var a = F.find(function (f) { return f.id === c.cltId && !f._ext; }); if (a) return a; }
+    var d = dig(c.cpf); if (d.length === 11) { var b = F.find(function (f) { return !f._ext && dig(f.cpf) === d; }); if (b) return b; }
+    var n = sem(c.n); return F.find(function (f) { return !f._ext && sem(f.n) === n; }) || null;
+  }
+  function direcionar() {
+    var X = DB.g('colab-ext') || [], F = DB.g('funcionarios') || [], L = DB.g('folha-lanc') || [], mud = 0;
+    var mapa = {};
+    X.forEach(function (c) {
+      if (c.st !== 'Efetivado' && c.st !== 'Efetivado CLT') return;
+      var f = cltDe(c, F); if (!f) return;
+      var m = /^(\d{4})-(\d{2})/.exec(c.fimData || f.adm || ''); if (!m) return;
+      mapa['x:' + c.id] = { pk: 'f:' + f.id, nome: f.n, desde: comp(+m[2] - 1, +m[1]) };
+    });
+    if (!Object.keys(mapa).length) return 0;
+    var out = [];
+    L.forEach(function (l) {
+      var M = mapa[l.pk];
+      if (!M || comp(l.mes, l.ano) < M.desde) { out.push(l); return; }
+      // já existe o mesmo lançamento no CLT (ex.: reimportação)? então não duplica
+      var dup = L.some(function (o) { return o.pk === M.pk && o.tipo === l.tipo && +o.mes === +l.mes && +o.ano === +l.ano && String(o.desc || '') === String(l.desc || '') && String(o.valor) === String(l.valor) && String(o.data || '') === String(l.data || ''); });
+      mud++;
+      if (dup) return;
+      out.push(Object.assign({}, l, { pk: M.pk, nome: M.nome, movidoDe: l.pk, _ts: Date.now() }));
+    });
+    if (mud) DB.s('folha-lanc', out);
+    return mud;
+  }
+  window.rhDirecionarEfetivados = direcionar;
+  setTimeout(function () { try { var n = direcionar(); if (n && typeof toast === 'function') toast('🔁 ' + n + ' lançamento(s) de quem foi efetivado CLT passaram para o cadastro CLT'); } catch (e) {} }, 7000);
+  var _ab = window.flAbrir;
+  if (typeof _ab === 'function') window.flAbrir = function () { try { direcionar(); } catch (e) {} return _ab.apply(this, arguments); };
+  var _ef = window.cxEfetivar;
+  if (typeof _ef === 'function') window.cxEfetivar = function () { var r = _ef.apply(this, arguments); setTimeout(function () { try { direcionar(); } catch (e) {} }, 500); return r; };
 })();
 </script>
 
