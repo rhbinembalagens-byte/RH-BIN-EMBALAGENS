@@ -30025,11 +30025,76 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     }
     DB.so(KC, Object.assign({}, DB.go(KC) || {}, { semeado4: new Date().toISOString() }));
   }
+  // ── Loja 9 (18/12/2026): Lucas folga qua e sai 16h na ter (na 1ª semana entra 10h na qui 17/12);
+  //    Emelly folga sex e sai 16h na qui; Raquel folga seg e entra 10h na ter — uma vez ──
+  function semear5() {
+    var c = DB.go(KC) || {}; if (c.semeado5 || !c.semeado2) return;
+    var L = lista();
+    if (!L.some(function (e) { return e.nome === 'Loja 9'; })) {
+      var ex = {}; DB.g('funcionarios').forEach(function (f) { ex['f:' + f.id] = 1; });
+      var b = function (o) { var r = { 1: '', 2: '', 3: '', 4: '', 5: '', 6: '' }; Object.keys(o).forEach(function (k) { r[k] = o[k]; }); return r; };
+      var mL = { id: uidL(), nome: 'Lucas', pk: ex['f:mv9os77jsq3k'] ? 'f:mv9os77jsq3k' : '', base: b({ 2: 'S2', 3: 'F' }) };
+      var mE = { id: uidL(), nome: 'Emelly', pk: ex['f:mv9os77ky01j'] ? 'f:mv9os77ky01j' : '', base: b({ 4: 'S2', 5: 'F' }) };
+      var mR = { id: uidL(), nome: 'Raquel', pk: ex['f:mv9os77kkwi3'] ? 'f:mv9os77kkwi3' : '', base: b({ 1: 'F', 2: 'E2' }) };
+      var exc = { '2026-12-17': {} }; exc['2026-12-17'][mL.id] = 'E2';
+      L.push({ id: uidL(), nome: 'Loja 9', loja: 'L9', horario: '', minimo: 0, fechado: [0], ferFecha: true, criado: new Date().toISOString(),
+        obs: 'Jornada de 42h semanais, escala 5x2.\nFolga: domingo e o dia fixo da tabela.\nO ajuste de 2h acontece uma vez por semana, sempre no mesmo dia.\nNa semana de 16/12, o Lucas entra às 10h na quinta (17/12); a partir de 21/12 a escala fica fixa.',
+        rod: { ativo: false, dia: 6, inicio: '2026-12-16', ordem: [] }, membros: [mL, mE, mR], exc: exc, pub: {}, benef: true, vigDe: '2026-12-16', vigAte: '' });
+      salvar(L);
+    }
+    DB.so(KC, Object.assign({}, DB.go(KC) || {}, { semeado5: new Date().toISOString() }));
+  }
+  // ── 18/12/2026: Lenita, Itamaisa e Thayna com a escala da Hellen (folga seg, entra 10h no sáb);
+  //    Lays (Loja 2) com a escala do Lucas (folga qua, sai 16h na ter) — uma vez ──
+  function semear6() {
+    var c = DB.go(KC) || {}; if (c.semeado6 || !c.semeado2) return;
+    var ex = {}; DB.g('funcionarios').forEach(function (f) { ex['f:' + f.id] = 1; });
+    var b = function (o) { var r = { 1: '', 2: '', 3: '', 4: '', 5: '', 6: '' }; Object.keys(o).forEach(function (k) { r[k] = o[k]; }); return r; };
+    var L = lista(), mud = false;
+    if (!L.some(function (e) { return e.nome === 'Gerentes'; })) {
+      L.push({ id: uidL(), nome: 'Gerentes', loja: '', horario: '', minimo: 0, fechado: [0], ferFecha: true, criado: new Date().toISOString(),
+        obs: 'Jornada de 42h semanais, escala 5x2.\nFolga: domingo e segunda-feira.\nSábado: entrada às 10h.',
+        rod: { ativo: false, dia: 6, inicio: '2026-12-16', ordem: [] }, exc: {}, pub: {}, benef: true, vigDe: '2026-12-16', vigAte: '',
+        membros: [['Lenita', 'f:mv8jjdze71ja'], ['Itamaisa', 'f:mv8jjdzeqk6t'], ['Thayna', 'f:mv9os77ko2h5']].map(function (m) { return { id: uidL(), nome: m[0], pk: ex[m[1]] ? m[1] : '', base: b({ 1: 'F', 6: 'E2' }) }; }) });
+      mud = true;
+    }
+    L.forEach(function (e) {
+      if (e.nome !== 'Loja 2' || e.vigDe !== '2026-12-16') return;
+      if ((e.membros || []).some(function (m) { return m.pk === 'f:mv9os77jk90l' || m.nome === 'Lays'; })) return;
+      e.membros.push({ id: uidL(), nome: 'Lays', pk: ex['f:mv9os77jk90l'] ? 'f:mv9os77jk90l' : '', base: b({ 2: 'S2', 3: 'F' }) }); mud = true;
+    });
+    if (mud) salvar(L);
+    DB.so(KC, Object.assign({}, DB.go(KC) || {}, { semeado6: new Date().toISOString() }));
+  }
+  // ── 21/12/2026: Grazielly e Kailayne na Loja 5; Thaina na Loja 8 (nova); Icaro entra 10h na ter; Severino no Estoque — uma vez ──
+  function semear7() {
+    var c = DB.go(KC) || {}; if (c.semeado7 || !c.semeado2) return;
+    var ex = {}; DB.g('funcionarios').forEach(function (f) { ex['f:' + f.id] = 1; });
+    var b = function (o) { var r = { 1: '', 2: '', 3: '', 4: '', 5: '', 6: '' }; Object.keys(o).forEach(function (k) { r[k] = o[k]; }); return r; };
+    var pk = function (k) { return ex[k] ? k : ''; };
+    var L = lista(), mud = false;
+    var add = function (e, nome, k, base) { if ((e.membros || []).some(function (m) { return (k && m.pk === k) || m.nome === nome; })) return; e.membros.push({ id: uidL(), nome: nome, pk: pk(k), base: b(base) }); mud = true; };
+    L.forEach(function (e) {
+      if (e.vigDe !== '2026-12-16') return;
+      if (e.nome === 'Loja 4') (e.membros || []).forEach(function (m) { if (m.pk === 'f:mv9os77jgb2l' || m.nome === 'Icaro Bruno') { m.base = b({ 1: 'F', 2: 'E2' }); mud = true; } });
+      if (e.nome === 'Loja 5') { add(e, 'Grazielly', 'f:mv8jjdzeg2gn', { 5: 'S2', 6: 'F' }); add(e, 'Kailayne', 'f:mv9os77j2zne', { 1: 'S2', 2: 'F' }); }
+      if (e.nome === 'Estoque') add(e, 'Severino', 'f:mv8jjdzecnmz', { 5: 'S2', 6: 'F' });
+    });
+    if (!L.some(function (e) { return e.nome === 'Loja 8'; })) {
+      L.push({ id: uidL(), nome: 'Loja 8', loja: 'L8', horario: '', minimo: 0, fechado: [0], ferFecha: true, criado: new Date().toISOString(),
+        obs: 'Jornada de 42h semanais, escala 5x2.\nFolga: domingo e o dia fixo da tabela.\nO ajuste de 2h acontece uma vez por semana, sempre no mesmo dia.',
+        rod: { ativo: false, dia: 6, inicio: '2026-12-16', ordem: [] }, exc: {}, pub: {}, benef: true, vigDe: '2026-12-16', vigAte: '',
+        membros: [{ id: uidL(), nome: 'Thaina', pk: pk('f:mv9os77kelk8'), base: b({ 2: 'S2', 3: 'F' }) }] });
+      mud = true;
+    }
+    if (mud) salvar(L);
+    DB.so(KC, Object.assign({}, DB.go(KC) || {}, { semeado7: new Date().toISOString() }));
+  }
   // dias de trabalho de uma pessoa pela Escala do mural (escalas marcadas "📦 pedido de benefícios")
   // retorna { dias, fora:[[de,ate],…] } — os trechos "fora" seguem a escala do cadastro; ou null se a pessoa não está em nenhuma
   var _s2 = false;
   function diasMural(p, de, ate) {
-    if (!_s2) { _s2 = true; try { semear2(); semear3(); semear4(); } catch (x) {} }
+    if (!_s2) { _s2 = true; try { semear2(); semear3(); semear4(); semear5(); semear6(); semear7(); } catch (x) {} }
     if (!p || !p.id || !de || !ate || ate < de) return null;
     var ks = ['f:' + p.id, 'x:' + p.id], e = null, m = null;
     lista().some(function (x) { if (!x.benef) return false; if (x.vigDe && x.vigDe > ate) return false; if (x.vigAte && x.vigAte < de) return false; var mm = (x.membros || []).find(function (y) { return y.pk && ks.indexOf(y.pk) !== -1; }); if (mm) { e = x; m = mm; return true; } return false; });
@@ -30081,7 +30146,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   }
   window.rhEscmAbrir = function () {
     try { semear(); } catch (x) { console.error(x); }
-    try { semear2(); semear3(); semear4(); } catch (x) { console.error(x); }
+    try { semear2(); semear3(); semear4(); semear5(); semear6(); semear7(); } catch (x) { console.error(x); }
     injetar();
     if (ANO == null) { var h = new Date(); ANO = h.getFullYear(); MESI = h.getMonth(); }
     var L = lista(); if (!SEL || !L.some(function (x) { return x.id === SEL; })) SEL = L.length ? L[0].id : '';
@@ -31571,6 +31636,178 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     ref.insertAdjacentHTML('afterend', '<div class="nav-item" data-clima onclick="rhClimaAbrir()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3 8-8"></path><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"></path></svg><span>Pesquisa de Clima</span></div>');
   }
   setTimeout(menu, 1500); setTimeout(menu, 3500);
+})();
+</script>
+
+<script>
+/* ═══════ 🗂️ DESCONTOS PARCELADOS NO RECIBO DE ADIANTAMENTO ═══════
+   Lista 'adi-desc-parc' (sincronizada): { id, pk, nome, desc, total, n, ini:'AAAA-MM', parc:[{c:'AAAA-MM', v}], fim:'AAAA-MM' (encerrado a partir de), em }
+   No Recibo de Adiantamento (individual e por grupo) a parcela do mês entra sozinha no "(−) Desconto" quando o campo está vazio.
+*/
+(function () {
+  var K = 'adi-desc-parc';
+  if (window.RT && RT.LIST && RT.LIST.indexOf(K) === -1) { RT.LIST.push(K); if (RT.ALL && RT.ALL.indexOf(K) === -1) RT.ALL.push(K); }
+  var MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  function el(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function L() { try { return DB.g(K) || []; } catch (e) { return []; } }
+  function brl(v) { return (Math.round((+v || 0) * 100) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function num(s) { s = String(s == null ? '' : s).trim(); if (!s) return 0; if (/,/.test(s)) s = s.replace(/\./g, '').replace(',', '.'); var n = parseFloat(s.replace(/[^\d.-]/g, '')); return isNaN(n) ? 0 : n; }
+  function rid() { return 'adp' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function compAdd(c, k) { var a = +c.slice(0, 4), m = +c.slice(5, 7) - 1 + k; a += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return a + '-' + String(m + 1).padStart(2, '0'); }
+  function compTxt(c) { return c ? MES[+c.slice(5, 7) - 1].slice(0, 3) + '/' + c.slice(0, 4) : ''; }
+  function tipo() { return window.recTipoAtual ? window.recTipoAtual() : ''; }
+  function grupo() { var r = document.querySelector('input[name="rc-modo"]:checked'); return !!(r && r.value === 'grp'); }
+  function compRec() { var m = el('rc-mes'), a = el('rc-ano'); if (!m || m.value === '' || !a || !a.value.trim()) return ''; return a.value.trim() + '-' + String(+m.value + 1).padStart(2, '0'); }
+  function dividir(total, n) { var c = Math.round(total * 100), b = Math.floor(c / n), r = c - b * n, out = []; for (var i = 0; i < n; i++) out.push((b + (i < r ? 1 : 0)) / 100); return out; }
+  // parcelas de uma pessoa numa competência
+  function parcelasDe(pk, comp) {
+    var out = [];
+    L().forEach(function (x) {
+      if (x.pk !== pk) return;
+      (x.parc || []).forEach(function (p, i) { if (p.c === comp && !(x.fim && p.c >= x.fim)) out.push({ d: String(x.desc || 'DESCONTO').toUpperCase() + ' (' + (i + 1) + '/' + x.parc.length + ')', v: p.v }); });
+    });
+    return out;
+  }
+  window.rhAdiParcelas = parcelasDe;
+  function pessoas() {
+    var P = [];
+    DB.g('funcionarios').filter(function (f) { return f.st !== 'Desligado' && !f._ext; }).forEach(function (f) { P.push({ k: 'f:' + f.id, n: f.n, g: 'CLT' }); });
+    DB.g('colab-ext').filter(function (c) { return c.st === 'Ativo'; }).forEach(function (c) { P.push({ k: 'x:' + c.id, n: c.n, g: c.tipo === 'agencia' ? 'Agência' : 'Sem registro' }); });
+    return P.sort(function (a, b) { return String(a.n).localeCompare(String(b.n), 'pt-BR'); });
+  }
+  function nomeDe(pk) { var p = pessoas().find(function (x) { return x.k === pk; }); if (p) return p.n; var x = L().find(function (y) { return y.pk === pk; }); return x ? x.nome : pk; }
+  // recibo de adiantamento já gerado para a pessoa no mês?
+  function gerado(pk, comp) { try { return (DB.g('recibos-lanc') || []).some(function (x) { return x.tipo === 'rec_adi' && x.pk === pk && +x.ano === +comp.slice(0, 4) && +x.mes === +comp.slice(5, 7) - 1; }); } catch (e) { return false; } }
+
+  // ── aplica no recibo ──
+  function aplicarIndividual() {
+    if (tipo() !== 'rec_adi' || grupo()) return;
+    var dsc = el('rc-adi-desc'), dd = el('rc-adi-descd'); if (!dsc) return;
+    var comp = compRec(), pk = (el('rc-func') || {}).value, P = comp && pk ? parcelasDe(pk, comp) : [];
+    var soma = P.reduce(function (t, p) { return t + p.v; }, 0), txt = P.map(function (p) { return p.d; }).join(' + ');
+    if (dsc.value.trim() && !(dsc.dataset.parc === '1' && dsc.value === dsc.dataset.pv)) { dsc.dataset.parc = ''; info(P, false); return; }   // valor digitado à mão: não mexe
+    var antes = dsc.value + '|' + dd.value;
+    dsc.value = soma ? brl(soma) : ''; dd.value = soma ? txt : ''; dsc.dataset.parc = soma ? '1' : ''; dsc.dataset.pv = dsc.value;
+    info(P, true);
+    return antes !== dsc.value + '|' + dd.value;
+  }
+  function info(P, aplicado) {
+    var box = el('rc-parc-info'); if (!box) return;
+    if (!P.length) { box.innerHTML = ''; return; }
+    box.innerHTML = '🗂️ ' + (aplicado ? 'Desconto parcelado do mês: ' : 'Há desconto parcelado neste mês (o campo foi preenchido à mão): ') + P.map(function (p) { return esc(p.d) + ' R$ ' + brl(p.v); }).join(' + ');
+  }
+  function aplicarGrupo() {
+    if (tipo() !== 'rec_adi' || !grupo()) return;
+    var comp = compRec(); if (!comp) return;
+    document.querySelectorAll('#rc-gtab tbody tr[data-pk]').forEach(function (tr) {
+      var d = tr.querySelector('.g-dsc'), dd = tr.querySelector('.g-dscd'); if (!d) return;
+      var P = parcelasDe(tr.getAttribute('data-pk'), comp), soma = P.reduce(function (t, p) { return t + p.v; }, 0);
+      if (d.value.trim() && !(d.dataset.parc === '1' && d.value === d.dataset.pv)) return;
+      d.value = soma ? brl(soma) : ''; if (dd) dd.value = soma ? P.map(function (p) { return p.d; }).join(' + ') : ''; d.dataset.parc = soma ? '1' : ''; d.dataset.pv = d.value;
+      d.title = soma ? 'Desconto parcelado (🗂️ Descontos parcelados)' : '';
+    });
+  }
+  var _calc = window.recCalc;
+  if (typeof _calc === 'function') window.recCalc = function () {
+    try { aplicarIndividual(); } catch (e) {}
+    var r = _calc.apply(this, arguments);
+    // o rascunho do recibo pode limpar os campos ao trocar o mês: aplica de novo e recalcula
+    setTimeout(function () { try { if (aplicarIndividual()) _calc(); } catch (e) {} }, 60);
+    return r;
+  };
+  var _fm = window.recFuncMudou;
+  if (typeof _fm === 'function') window.recFuncMudou = function () { var d = el('rc-adi-desc'); if (d && d.dataset.parc === '1' && d.value === d.dataset.pv) { d.value = ''; el('rc-adi-descd').value = ''; d.dataset.parc = ''; } var r = _fm.apply(this, arguments); try { aplicarIndividual(); if (window.recCalc) _calc(); } catch (e) {} barra(); return r; };
+  var _gp = window.recGrupoPct;
+  if (typeof _gp === 'function') window.recGrupoPct = function (refazer) { if (refazer === true) { try { aplicarGrupo(); } catch (e) {} } return _gp.apply(this, arguments); };
+
+  // ── barra no recibo (só no Recibo de Adiantamento) ──
+  function barra() {
+    var m = el('modal-recibo'); if (!m) return;
+    var b = el('rc-parc-bar');
+    if (!b) {
+      var ref = el('rc-calc-info'); if (!ref) return;
+      ref.insertAdjacentHTML('afterend', '<div id="rc-parc-info" style="font-size:12px;color:#6a1b9a;margin-top:4px;"></div>');
+      var hdr = m.querySelector('.modal-header');
+      hdr.insertAdjacentHTML('afterend', '<div id="rc-parc-bar" style="display:none;background:#f3e5f5;border-radius:8px;padding:7px 10px;margin-bottom:10px;font-size:12.5px;align-items:center;gap:8px;flex-wrap:wrap;"><button class="btn btn-outline btn-sm" onclick="rhAdiParcAbrir()">🗂️ Descontos parcelados</button><span id="rc-parc-res"></span></div>');
+      b = el('rc-parc-bar');
+    }
+    var on = tipo() === 'rec_adi'; b.style.display = on ? 'flex' : 'none';
+    if (on) { var comp = compRec(), n = 0, t = 0; if (comp) L().forEach(function (x) { (x.parc || []).forEach(function (p) { if (p.c === comp && !(x.fim && p.c >= x.fim)) { n++; t += p.v; } }); }); el('rc-parc-res').innerHTML = comp ? (n ? n + ' parcela(s) a descontar em ' + compTxt(comp) + ' · R$ ' + brl(t) : 'Nenhuma parcela em ' + compTxt(comp)) : 'Escolha o mês de referência'; }
+  }
+  setInterval(function () { var m = el('modal-recibo'); if (m && m.classList.contains('open')) { try { barra(); } catch (e) {} } }, 1200);
+
+  // ── janela de cadastro ──
+  function injetar() {
+    if (el('modal-adiparc')) return;
+    document.body.insertAdjacentHTML('beforeend', '<div class="modal-bg" id="modal-adiparc" style="z-index:1200;"><div class="modal" style="max-width:860px;">' +
+      '<div class="modal-header"><span class="modal-title">🗂️ Descontos parcelados no adiantamento</span><button class="modal-close" onclick="closeModal(\'modal-adiparc\')">×</button></div>' +
+      '<div style="font-size:12.5px;color:var(--gray-600);margin-bottom:10px;line-height:1.5;">Lance o valor <b>total</b> e o número de parcelas: cada parcela entra sozinha no <b>(−) Desconto</b> do Recibo de Adiantamento do mês dela (individual e por grupo). Valor digitado à mão no recibo prevalece.</div>' +
+      '<div style="border:1px solid var(--gray-200,#e5e5e5);border-radius:8px;padding:10px 12px;margin-bottom:12px;"><div class="form-grid">' +
+      '<div class="form-group form-full"><label>Funcionário</label><select id="ap-func"></select></div>' +
+      '<div class="form-group form-full"><label>Descrição do desconto</label><input id="ap-desc" placeholder="ex.: UNIFORME, EMPRÉSTIMO, FARMÁCIA" style="text-transform:uppercase;"></div>' +
+      '<div class="form-group"><label>Valor total (R$)</label><input id="ap-total" placeholder="0,00" oninput="rhAdiParcPrev()"></div>' +
+      '<div class="form-group"><label>Nº de parcelas</label><input id="ap-n" type="number" min="1" max="24" value="2" oninput="rhAdiParcPrev()"></div>' +
+      '<div class="form-group"><label>1ª parcela no adiantamento de</label><input id="ap-ini" type="month" oninput="rhAdiParcPrev()"></div>' +
+      '<div class="form-group" style="display:flex;align-items:flex-end;"><button class="btn btn-primary" onclick="rhAdiParcSalvar()">+ Lançar</button></div></div>' +
+      '<div id="ap-prev" style="font-size:12.5px;color:#6a1b9a;margin-top:4px;"></div></div>' +
+      '<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px;"><input id="ap-busca" placeholder="🔎 Buscar funcionário ou descrição" oninput="rhAdiParcLista()" style="flex:1;"><label style="display:flex;gap:5px;align-items:center;font-size:12.5px;text-transform:none;white-space:nowrap;"><input type="checkbox" id="ap-enc" style="width:auto;" onchange="rhAdiParcLista()"> Mostrar encerrados</label></div>' +
+      '<div id="ap-lista" style="max-height:380px;overflow:auto;"></div></div></div>');
+  }
+  window.rhAdiParcAbrir = function () {
+    injetar();
+    var P = pessoas(), atual = (el('rc-func') || {}).value || '';
+    el('ap-func').innerHTML = '<option value="">— escolha —</option>' + ['CLT', 'Agência', 'Sem registro'].map(function (g) { var X = P.filter(function (p) { return p.g === g; }); return X.length ? '<optgroup label="' + g + '">' + X.map(function (p) { return '<option value="' + esc(p.k) + '"' + (p.k === atual ? ' selected' : '') + '>' + esc(p.n) + '</option>'; }).join('') + '</optgroup>' : ''; }).join('');
+    el('ap-ini').value = compRec() || new Date().toISOString().slice(0, 7);
+    el('ap-desc').value = ''; el('ap-total').value = ''; el('ap-n').value = 2;
+    rhAdiParcPrev(); rhAdiParcLista();
+    if (typeof openModal === 'function') openModal('modal-adiparc'); else el('modal-adiparc').classList.add('open');
+  };
+  window.rhAdiParcPrev = function () {
+    var t = num(el('ap-total').value), n = Math.max(1, Math.min(24, parseInt(el('ap-n').value, 10) || 1)), ini = el('ap-ini').value;
+    if (!(t > 0) || !ini) { el('ap-prev').innerHTML = ''; return; }
+    var V = dividir(t, n);
+    el('ap-prev').innerHTML = 'R$ ' + brl(t) + ' em ' + n + 'x: ' + V.map(function (v, i) { return compTxt(compAdd(ini, i)) + ' R$ ' + brl(v); }).join(' · ');
+  };
+  window.rhAdiParcSalvar = function () {
+    var pk = el('ap-func').value, desc = el('ap-desc').value.trim().toUpperCase(), t = num(el('ap-total').value), n = Math.max(1, Math.min(24, parseInt(el('ap-n').value, 10) || 1)), ini = el('ap-ini').value;
+    if (!pk) { alert('Escolha o funcionário.'); return; }
+    if (!desc) { alert('Informe a descrição do desconto.'); return; }
+    if (!(t > 0)) { alert('Informe o valor total.'); return; }
+    if (!ini) { alert('Informe o mês da 1ª parcela.'); return; }
+    var V = dividir(t, n), Ls = L();
+    Ls.push({ id: rid(), pk: pk, nome: nomeDe(pk), desc: desc, total: Math.round(t * 100) / 100, n: n, ini: ini, parc: V.map(function (v, i) { return { c: compAdd(ini, i), v: v }; }), em: new Date().toISOString() });
+    DB.s(K, Ls);
+    el('ap-desc').value = ''; el('ap-total').value = ''; rhAdiParcPrev(); rhAdiParcLista(); posMudanca();
+  };
+  function posMudanca() { try { if (el('modal-recibo') && el('modal-recibo').classList.contains('open') && tipo() === 'rec_adi') { if (grupo()) aplicarGrupo(); else aplicarIndividual(); if (window.recCalc) recCalc(); if (grupo() && window.recGrupoTotal) recGrupoTotal(); barra(); } } catch (e) {} }
+  window.rhAdiParcLista = function () {
+    var q = String((el('ap-busca') || {}).value || '').toLowerCase(), enc = (el('ap-enc') || {}).checked, hoje = new Date().toISOString().slice(0, 7);
+    var X = L().map(function (x) { x._nm = nomeDe(x.pk); return x; }).filter(function (x) {
+      var ult = (x.parc || []).length ? x.parc[x.parc.length - 1].c : '', acabou = x.fim || ult < hoje;
+      return (enc || !acabou) && (!q || (x._nm + ' ' + x.desc).toLowerCase().indexOf(q) !== -1);
+    }).sort(function (a, b) { return String(a._nm).localeCompare(String(b._nm), 'pt-BR') || String(a.ini).localeCompare(String(b.ini)); });
+    if (!X.length) { el('ap-lista').innerHTML = '<div style="padding:16px;text-align:center;color:var(--gray-500);">Nenhum desconto parcelado' + (enc ? '' : ' em andamento') + '.</div>'; return; }
+    el('ap-lista').innerHTML = '<table class="table" style="width:100%;font-size:12.5px;"><thead><tr><th>Funcionário</th><th>Desconto</th><th>Total</th><th>Parcelas</th><th></th></tr></thead><tbody>' + X.map(function (x) {
+      var ps = (x.parc || []).map(function (p, i) {
+        var off = x.fim && p.c >= x.fim, ok = !off && gerado(x.pk, p.c);
+        return '<span title="' + (off ? 'encerrado' : ok ? 'recibo de adiantamento gerado' : 'a descontar') + '" style="display:inline-block;margin:1px 3px 1px 0;padding:1px 6px;border-radius:10px;font-size:11px;' + (off ? 'background:#eee;color:#999;text-decoration:line-through;' : ok ? 'background:#e8f5e9;color:#1b5e20;' : 'background:#f3e5f5;color:#6a1b9a;') + '">' + (i + 1) + '/' + x.parc.length + ' ' + compTxt(p.c) + ' R$ ' + brl(p.v) + (ok ? ' ✓' : '') + '</span>';
+      }).join('');
+      return '<tr><td><b>' + esc(x._nm) + '</b></td><td>' + esc(x.desc) + (x.fim ? '<div style="font-size:11px;color:#b71c1c;">encerrado a partir de ' + compTxt(x.fim) + '</div>' : '') + '</td><td style="white-space:nowrap;">R$ ' + brl(x.total) + '</td><td>' + ps + '</td>' +
+        '<td style="white-space:nowrap;">' + (x.fim ? '' : '<button class="btn-icon" title="Encerrar (não descontar as próximas)" onclick="rhAdiParcEncerrar(\'' + x.id + '\')">⏹</button> ') + '<button class="btn-icon danger" title="Excluir o lançamento" onclick="rhAdiParcExcluir(\'' + x.id + '\')">🗑</button></td></tr>';
+    }).join('') + '</tbody></table>';
+  };
+  window.rhAdiParcEncerrar = function (id) {
+    var x = L().find(function (y) { return y.id === id; }); if (!x) return;
+    var c = prompt('Encerrar a partir de qual mês? (as parcelas deste mês em diante não serão descontadas)\nFormato AAAA-MM', compRec() || new Date().toISOString().slice(0, 7));
+    if (!c) return; if (!/^\d{4}-\d{2}$/.test(c.trim())) { alert('Use o formato AAAA-MM, ex.: 2027-02'); return; }
+    DB.s(K, L().map(function (y) { if (y.id === id) y.fim = c.trim(); return y; })); rhAdiParcLista(); posMudanca();
+  };
+  window.rhAdiParcExcluir = function (id) {
+    var x = L().find(function (y) { return y.id === id; }); if (!x) return;
+    if (!confirm('Excluir o desconto "' + x.desc + '" de ' + nomeDe(x.pk) + ' (R$ ' + brl(x.total) + ' em ' + x.n + 'x)?\nRecibos já gerados não mudam.')) return;
+    DB.s(K, L().filter(function (y) { return y.id !== id; })); rhAdiParcLista(); posMudanca();
+  };
 })();
 </script>
 
