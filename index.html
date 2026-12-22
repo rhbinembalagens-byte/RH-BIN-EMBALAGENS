@@ -15037,6 +15037,14 @@ function abrirManual() {
         <li><strong>📥 Importar avaliação (planilha):</strong> escolha a planilha de avaliação (aba <em>Notas</em>, notas de 1 a 3 por avaliadora). O sistema calcula como a planilha: % = (média − 1) ÷ 2; tema só conta com todas as notas; limites da aba Início (aprendizagem 80%, aplicação 75%). Confira a quem cada linha pertence no cadastro e clique em ✅ Gravar. As observações das avaliadoras não são importadas.</li>
         <li>A avaliação da <em>Trilha de Treinamentos – Gerência</em> (planilha de 22/12/2026) já vem lançada para Hellen, Lenita, Itamaisa, Janilly, Marta, Emelly, Thayna, Martha e Michael. Bruno Ícaro ainda não tem notas.</li>
         <li>O 🏅 Certificado de conclusão continua igual — basta deixar marcado <em>Certificado de conclusão</em>.</li>
+      </ul>`],
+    ['s33', '33. 🏢 Aniversário de Empresa e 🎁 Vale-presente por tempo de casa', `
+      <ul>
+        <li>Em <strong>Funcionários › 🏢 Aniversário de Empresa</strong> o tempo de casa conta pelo <strong>início considerado</strong> (começo real do trabalho), como na planilha do vale-presente. Para quem não tem ajuste, vale a <em>data de início</em> do cadastro (ou a admissão) — <strong>novos funcionários entram sozinhos</strong>. "Todas as empresas" agora inclui Agência e Sem registro. As opções antigas (pela admissão / pela data de início) continuam no seletor.</li>
+        <li>O número vermelho na aba mostra quantos fazem aniversário de empresa no mês, e o <strong>Dashboard</strong> traz o alerta <em>🏢 Aniversário de empresa em (mês)</em> com nome, dia e anos — quem completa marco aparece com 🎁 e o valor. Clicar no alerta abre a lista do mês.</li>
+        <li><strong>🎁 Vale-presente:</strong> <em>Quem recebe</em> (data de referência, total confirmado, a confirmar, próximo marco, Excel), <em>Marcos do ano</em> (quem completa 3, 6 ou 10 anos no ano) e <em>Regra</em> (3 anos R$ 100 · 6 anos R$ 200 · 10 anos R$ 350, editável). Cada pessoa recebe a maior faixa completada, sem somar.</li>
+        <li><strong>✏️ Ajuste por pessoa:</strong> início considerado, situação (Confirmado, Confirmar, Empresário(a), Não entra) e observação. Use para quem saiu e voltou: menos de 1 ano fora mantém o início original; 1 ano ou mais conta do retorno. "↺ Usar o cadastro" desfaz o ajuste. O cadastro do funcionário não é alterado.</li>
+        <li>Os inícios, situações e observações da planilha <em>Vale-presente por tempo de casa</em> (22/12/2026) já vêm lançados. Quem tem cargo de empresário(a) fica fora do vale automaticamente.</li>
       </ul>`]
   ];
   var html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -15060,7 +15068,7 @@ td{padding:8px 14px;border-bottom:1px solid #eee;vertical-align:top;}
 @media print{body{background:#fff;}.btn-print,.indice{display:none;}.sec{box-shadow:none;border:1px solid #eee;page-break-inside:avoid;}
 .topo,th,.sec h2{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
 </style></head><body>
-<div class="topo"><div><h1>📘 Manual do Sistema de RH</h1><p>${emp} · Guia de uso · Versão 5.1 · atualizado em 22/12/2026</p></div>
+<div class="topo"><div><h1>📘 Manual do Sistema de RH</h1><p>${emp} · Guia de uso · Versão 5.2 · atualizado em 22/12/2026</p></div>
 <button class="btn-print" onclick="window.print()">🖨️ Exportar PDF</button></div>
 <div class="container"><div class="indice"><h2>📋 Índice</h2><div class="indice-grid">
 ${secoes.map(function (x) { return '<a href="#' + x[0] + '">' + x[1] + '</a>'; }).join('')}
@@ -17679,18 +17687,18 @@ async function anmGerarBytes(modeloBytes, d, padrao) {
       '<select id="tc-filtro" onchange="rdTempoCasa()" style="' + sel + '"><option value="mes">Este mês</option><option value="prox30">Próximos 30 dias</option><option value="todos">Todos os meses</option>' +
       '<optgroup label="Mês específico">' + MESES.map(function (m, i) { return '<option value="m' + (i + 1) + '">' + m + '</option>'; }).join('') + '</optgroup></select>' +
       '<select id="tc-emp" onchange="rdTempoCasa()" style="' + sel + '"></select>' +
-      '<select id="tc-base" onchange="rdTempoCasa()" style="' + sel + '" title="Data usada para contar o tempo de casa"><option value="adm">Contar pela admissão</option><option value="ini">Contar pela data de início</option></select>' +
+      '<select id="tc-base" onchange="rdTempoCasa()" style="' + sel + '" title="Data usada para contar o tempo de casa"><option value="cons">Contar pelo início considerado (vale-presente)</option><option value="adm">Contar pela admissão</option><option value="ini">Contar pela data de início</option></select>' +
       '<button class="btn btn-outline btn-sm" onclick="exportarTempoCasa()">📥 Excel</button></div></div>' +
       '<div id="tc-resumo" style="margin-bottom:12px;"></div><div id="tc-list"></div></div>');
   }
   function _tcLista() {
-    var filtro = v('tc-filtro') || 'mes', empF = v('tc-emp'), base = v('tc-base') || 'adm';
+    var filtro = v('tc-filtro') || 'mes', empF = v('tc-emp'), base = v('tc-base') || 'cons';
     var hoje = new Date(), ano = hoje.getFullYear(), hm = hoje.getMonth() + 1, hd = hoje.getDate();
     if (/^m\d+$/.test(filtro)) { hm = parseInt(filtro.slice(1), 10); filtro = 'mes'; }
     var emps = {}; DB.g('empresas').forEach(function (e) { emps[e.id] = e; });
     var h0 = new Date(ano, hoje.getMonth(), hd);
-    var lista = (typeof window.extComoFuncs === 'function' ? window.extComoFuncs(empF, true) : DB.g('funcionarios').filter(function (f) { return f.st !== 'Desligado' && (!empF || f.emp === empF); })).map(function (f) {
-      var dt = base === 'ini' ? (f.dtIni || f.adm) : (f.adm || f.dtIni);
+    var lista = (base === 'cons' && window.tcFonte ? window.tcFonte(empF) : typeof window.extComoFuncs === 'function' ? window.extComoFuncs(empF, true) : DB.g('funcionarios').filter(function (f) { return f.st !== 'Desligado' && (!empF || f.emp === empF); })).map(function (f) {
+      var dt = base === 'cons' && window.tcInicioDe ? window.tcInicioDe(f) : base === 'ini' ? (f.dtIni || f.adm) : (f.adm || f.dtIni);
       if (!dt || !/^\d{4}-\d{2}-\d{2}/.test(dt)) return null;
       var p = dt.split('-').map(Number), prox = new Date(ano, p[1] - 1, p[2]);
       if (filtro === 'prox30' && prox < h0) prox.setFullYear(ano + 1);
@@ -17730,6 +17738,8 @@ async function anmGerarBytes(modeloBytes, d, padrao) {
       var tag = document.createElement('span'); tag.className = 'bday-tag ' + (ehHoje ? 'hoje' : 'mes');
       tag.innerHTML = '<strong>' + f._anos + ' ano' + (f._anos > 1 ? 's' : '') + '</strong> · ' + (ehHoje ? 'Hoje!' : String(f._d).padStart(2, '0') + '/' + MESES_ABR[f._m - 1]);
       if (f._anos % 5 === 0) tag.style.cssText = 'background:#fff8e1;color:#b26a00;border:1px solid #ffd54f;';
+      var _mv = window.tcMarco ? window.tcMarco(f._anos) : 0;
+      if (_mv && v('tc-base') === 'cons') { tag.innerHTML += '<br><span style="font-size:11px;">🎁 marco · R$ ' + _mv + '</span>'; tag.style.cssText = 'background:#fff8e1;color:#b26a00;border:1px solid #ffd54f;'; }
       card.appendChild(av); card.appendChild(info); card.appendChild(tag);
       if (f.tel) {
         var b = document.createElement('button'); b.className = 'btn btn-whatsapp btn-sm'; b.innerHTML = '🎉 Parabenizar';
@@ -17741,8 +17751,8 @@ async function anmGerarBytes(modeloBytes, d, padrao) {
   };
   window.exportarTempoCasa = function () {
     var R = _tcLista(); if (!R.lista.length) { alert('Nenhum aniversário de empresa para exportar com esses filtros.'); return; }
-    var cab = ['Nome', 'Cargo', 'Empresa', 'Data base', 'Aniversário', 'Anos de casa'];
-    var linhas = R.lista.map(function (f) { return [f.n, f.car || '', f._emp, fd(f._dt), String(f._d).padStart(2, '0') + '/' + String(f._m).padStart(2, '0') + '/' + f._prox.getFullYear(), f._anos]; });
+    var cab = ['Nome', 'Cargo', 'Empresa', 'Data base', 'Aniversário', 'Anos de casa', 'Marco do vale-presente (R$)'];
+    var linhas = R.lista.map(function (f) { return [f.n, f.car || '', f._emp, fd(f._dt), String(f._d).padStart(2, '0') + '/' + String(f._m).padStart(2, '0') + '/' + f._prox.getFullYear(), f._anos, window.tcMarco ? (window.tcMarco(f._anos) || '') : '']; });
     var nome = 'Aniversario_de_Empresa_' + (R.filtro === 'mes' ? MESES[R.hm - 1] : R.filtro === 'prox30' ? 'proximos_30_dias' : 'todos');
     if (typeof XLSX === 'undefined') {
       var csv = [cab].concat(linhas).map(function (r) { return r.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(';'); }).join('\r\n');
@@ -32387,6 +32397,230 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     if (modoSel() === 'fv' && semAval.length && !confirm(semAval.length + ' pessoa(s) marcada(s) ainda não têm avaliação de aproveitamento — o verso delas sai com o aviso "avaliação ainda não lançada". Continuar?')) return;
     window.rhCertImpr(docRegistro(t, ks.map(function (k) { return { k: k, nome: nomeDe(k) }; }), modoSel(), (el('ct-dev') || {}).checked));
   };
+})();
+</script>
+
+<script>
+/* ═══════ 🎁 VALE-PRESENTE POR TEMPO DE CASA (Funcionários › 🏢 Aniversário de Empresa) ═══════
+   • Regra: 3 anos R$ 100 · 6 anos R$ 200 · 10 anos R$ 350 (editável). Cada pessoa recebe a maior faixa completada, sem somar.
+   • Tempo contado pelo "início considerado": o informado aqui (planilha de 22/12/2026) ou, para quem não tem,
+     a data de início do cadastro (ou a admissão). Novos funcionários entram sozinhos pelo cadastro.
+   • Quem saiu e voltou em menos de 1 ano mantém o início original (ajuste em ✏️). Empresários ficam fora do vale.
+   • Chave sincronizada 'tc-vale'. Nada do cadastro é alterado.                                                  */
+(function () {
+  var K = 'tc-vale';
+  if (window.RT && RT.OBJ && RT.OBJ.indexOf(K) === -1) { RT.OBJ.push(K); if (RT.ALL && RT.ALL.indexOf(K) === -1) RT.ALL.push(K); }
+  var MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+  var SITS = ['Confirmado', 'Confirmar', 'Empresário(a)', 'Não entra'];
+  var SEED = {"f:mv9os77k2aqo":{"n":"MARIA AUXILIADORA FARIAS","ini":"2015-12-01","sit":"Confirmado","obs":"Saiu em 11/01/2025 e voltou em 13/01/2025 (2 dias)."},"f:mv8jjdzeqk6t":{"n":"ITAMAISA ALVES NONATO","ini":"2017-03-01","sit":"Confirmar","obs":"Saída em 31/08/2022, mas a data de retorno não está na planilha (o registro novo é de 04/03/2024). Entra só se voltou antes de 31/08/2023."},"f:mv9os77kt1yw":{"n":"ROSEMEIRE MARTINS DE ALMEIDA SANTOS","ini":"2018-02-02","sit":"Confirmado"},"f:mv8jjdze71ja":{"n":"LENITA DA SILVA","ini":"2019-02-18","sit":"Confirmado"},"f:mv9os77ko2h5":{"n":"THAYNA RODRIGUES TENORIO","ini":"2020-09-16","sit":"Confirmado"},"f:mv8jjdzd5h6s":{"n":"AGNYS BISPO SUEDIK","ini":"2021-01-05","sit":"Confirmado","obs":"Saiu em 11/01/2025 e voltou em 13/01/2025 (2 dias). Completa 6 anos em 05/01/2027."},"f:mv8jjdzep3um":{"n":"EDINALDO BATISTA FARIAS","ini":"2021-02-01","sit":"Confirmado"},"f:mx4nyggahl2j":{"n":"MIKAELA MARQUES DOS SANTOS","ini":"2021-06-25","sit":"Confirmado","obs":"Saiu em 20/02/2026 e voltou em 18/09/2026 (menos de 1 ano). Início original mantido; está sem registro."},"x:mv9y7l6iupq8":{"n":"ARNALDO RODRIGUES DOS SANTOS","ini":"2021-07-12","sit":"Confirmar","obs":"Voltou em 15/03/2025, mas a data da saída não está na planilha. Entra só se saiu depois de 15/03/2024."},"f:mv8jjdzec27a":{"n":"MICHAEL TEMOTEO DA SILVA","ini":"2021-08-09","sit":"Confirmado"},"f:mv9os77kzgdz":{"n":"CINTIA NASCIMENTO DOS SANTOS","ini":"2021-11-08","sit":"Confirmado","obs":"Saída digitada como 0/106/24 (lida como 01/06/2024); voltou em 14/06/2024."},"f:mv8jjdzecnmz":{"n":"SEVERINO FRANCISCO DA SILVA","ini":"2023-01-27","sit":"Confirmado"},"f:mv9os77jgb2l":{"n":"ICARO BRUNO DE SOUSA NOGUEIRA","ini":"2023-06-23","sit":"Confirmado"},"f:mv9os77k0280":{"n":"JANILLY OLIVEIRA SANTOS","ini":"2023-07-06","sit":"Confirmado"},"f:mv8jjdzeg2gn":{"n":"GRAZIELLY SANTOS","ini":"2023-08-07","sit":"Confirmado","obs":"Início em 07/08/2023; registro só em 26/02/2024. Pela data de registro ainda não teria 3 anos."},"f:mv8jjdze2z9l":{"n":"HELLEN FARIA DA SILVA INÁCIO","ini":"2023-09-25","sit":"Confirmado"},"f:mv9os77kjsry":{"n":"LUCIMARA MARIA DOS SANTOS","ini":"2024-08-08","sit":"Confirmado"},"f:mv9os77kw1y8":{"n":"MARTHA KAROLINE BARBOSA DE SOUZA","ini":"2024-08-19","sit":"Confirmado","obs":"Rescisão em 02/11/2025 e readmissão em 03/11/2025."},"f:mv9os77khzyr":{"n":"BIANCA APARECIDA SILVA MORASSUTTI","ini":"2024-10-28","sit":"Confirmado"},"f:mv9os77jk90l":{"n":"LAYS BATISTA DA SILVA","ini":"2024-10-28","sit":"Confirmado","obs":"A planilha indica desligamento previsto após a estabilidade."},"f:mv8jjdzekbb3":{"n":"INGRID CRISTINA DE OLIVEIRA BRITO","ini":"2024-12-10","sit":"Confirmado"},"f:mv8jjdzetfdx":{"n":"EVELYN DA SILVA CAMARGO","ini":"2025-02-11","sit":"Confirmado"},"x:mv9y7l6if7jf":{"n":"GUSTAVO SILVA SOUZA SANTOS","ini":"2025-02-24","sit":"Confirmado"},"x:mv9y7l6j33jv":{"n":"KEILA EDUARDA","ini":"2025-03-10","sit":"Confirmado"},"f:mv9os77jsq3k":{"n":"LUCAS CELESTINO SANTOS","ini":"2025-03-17","sit":"Confirmado"},"f:mv9os77ky01j":{"n":"EMELLY ANDRE SILVA","ini":"2025-04-23","sit":"Confirmado"},"x:mv9y7l6jogv8":{"n":"EUDES DE JESUS SOUZA","ini":"2025-05-02","sit":"Confirmado","obs":"Primeira passagem desde 01/11/2016. Já não consta no 13º de 2021 e voltou em 02/05/2025: mais de 1 ano fora, conta só do retorno. Hoje é terceiro."},"f:mv9os77kpsse":{"n":"GILMARA MARIA DA SILVA","ini":"2025-06-03","sit":"Confirmado"},"f:mv9os77kdsev":{"n":"KARINA PEREIRA DOS SANTOS","ini":"2025-07-11","sit":"Confirmado"},"f:mv9os77kdzty":{"n":"JOAO CARLOS DE SOUZA JUNIOR","ini":"2025-07-15","sit":"Confirmado"},"f:mv8jjdzfhkdn":{"n":"VITOR HENRIQUE DA SILVA","ini":"2025-08-27","sit":"Confirmado"},"f:mv9os77ku6pf":{"n":"MATHEUS ARAUJO ALVES DA COSTA","ini":"2025-08-29","sit":"Confirmado"},"f:mv9os77krm5s":{"n":"MARTA MARIA DA COSTA BELO","ini":"2025-09-02","sit":"Confirmado"},"f:mv8jjdzdzsw1":{"n":"JENNIFER LISBOA FARIAS","ini":"2025-10-15","sit":"Confirmado"},"f:mv9os77kjq67":{"n":"KESIA ALVES NONATO","ini":"2025-12-01","sit":"Confirmado"},"x:mv9y7l6j35ct":{"n":"PETERSON NASCIMENTO SOLER FERNANDES","ini":"2026-01-28","sit":"Confirmado"},"x:mv9y7l6jacm2":{"n":"EDUARDO CRISTIAN DA SILVA","ini":"2026-03-10","sit":"Confirmado"},"f:mv9os77js14i":{"n":"LUIS GUILHERME DA SILVA COSTA","ini":"2026-03-23","sit":"Confirmado"},"x:mv9y7l6ia8m9":{"n":"ANDREY GABRIEL DA SILVA","ini":"2026-03-24","sit":"Confirmado"},"f:mv9os77jc6vx":{"n":"FABIANA DIAS DA SILVA RIBEIRO","ini":"2026-03-31","sit":"Confirmado"},"f:mv9os77kghi9":{"n":"MARIA BETANIA VIANA DA SILVA","ini":"2026-04-01","sit":"Confirmado"},"f:mv9os77kkwi3":{"n":"RAQUEL ALVES DA SILVA","ini":"2026-04-08","sit":"Confirmado"},"x:mv9y7l6i7c9y":{"n":"ALVARO DA SILVA SANTOS","ini":"2026-04-13","sit":"Confirmado"},"x:mvfjqde0a6he":{"n":"MIGUEL SOBRAL SANTANA","ini":"2026-04-13","sit":"Confirmado"},"f:mv9os77kelk8":{"n":"THAINA SANTOS LIMA","ini":"2026-05-06","sit":"Confirmado"},"x:mv9y7l6j1oqc":{"n":"SOPHIA ALMEIDA PIRES","ini":"2026-05-11","sit":"Confirmado"},"f:mv9os77j2zne":{"n":"KAILAYNE IRIA ROMERO","ini":"2026-06-17","sit":"Confirmado"},"f:mv9os77k4qeg":{"n":"ARTUR SILVA DE SIQUEIRA","ini":"2026-07-13","sit":"Confirmado"},"f:mv9os77kq0tm":{"n":"MARCOS PAULO PEREIRA","ini":"2026-07-13","sit":"Confirmado"},"f:mv9os77k8xcn":{"n":"KATHLEEN ALVES DOS SANTOS","ini":"2026-07-16","sit":"Confirmado"},"f:mv9os77jetnr":{"n":"KAUANY VICENTE RODRIGUES","ini":"2026-07-22","sit":"Confirmado"},"f:mv9os77jwz3c":{"n":"TAWANE DE ALMEIDA RIBEIRO","ini":"2026-07-22","sit":"Confirmado"},"f:mv9os77jrc9m":{"n":"VITORIA ALVES DA SILVA","ini":"2026-07-22","sit":"Confirmado"},"f:mv9os77j9gzp":{"n":"ANDRE CESAR CHAVES","ini":"2026-07-23","sit":"Confirmado"},"f:mx4mw4fgeda7":{"n":"KAROLLINE DA SILVA SANTOS","ini":"2026-07-28","sit":"Confirmado"},"f:mx4n4sapoj4g":{"n":"TATIANE DANDELA ALVES DE PAULA","ini":"2026-08-27","sit":"Confirmado"},"x:mv9y751epxtg":{"n":"MIKAELLY SIVONEIDE DE ARAUJO TORERES","ini":"2026-09-03","sit":"Confirmado"},"f:mv9os77kux8h":{"n":"GUILHERME HIROTA BARBOSA","ini":"2026-09-11","sit":"Confirmado"},"x:mv9y751eakid":{"n":"JOÃO VICTOR BRAGA DE OLIVEIRA","ini":"2026-09-24","sit":"Confirmado"},"f:mv9os77krd5h":{"n":"MONICA DOS SANTOS SILVA","ini":"2026-10-13","sit":"Confirmado"},"x:mvi0riawyj70":{"n":"CIBELE ALMEIDA ALVES SENA","ini":"2026-10-20","sit":"Confirmado"},"x:mvjg9cn406z0":{"n":"ESTEFANY CARDOSO DE OLIVEIRA VANDERLEY","ini":"2026-10-22","sit":"Confirmado"},"x:mx3enhw89vy5":{"n":"KAWAN RODRIGUES FERREIRA","ini":"2026-11-30","sit":"Confirmado"},"f:mx3n44y5wmaj":{"n":"KLEBER HENRIQUE DE OLIVEIRA SANTOS","ini":"2026-12-03","sit":"Confirmado"},"x:mxxprtksgkul":{"n":"LUCIANE MUNIZ DE OLIVEIRA","ini":"2026-12-22","sit":"Confirmado"},"f:mv9os77kcd16":{"n":"GABRIELA MENDONCA DO NASCIMENTO","ini":"2020-10-08","sit":"Empresário(a)","obs":"Empresária: fora do vale. Pelo tempo (6 anos), seriam R$ 200."},"f:mvh07vn937lb":{"n":"ADESONIA MENDONÇA LEITE","ini":"","sit":"Empresário(a)","obs":"Empresária: fora do vale. Relatório sem data de admissão."},"f:mvh06qu9kzrp":{"n":"ALBERSON MENDONÇA DA SILVA","ini":"","sit":"Empresário(a)","obs":"Empresário: fora do vale. Relatório sem data de admissão."},"x:mv9y7l6jmhvl":{"n":"RUAN FELIPE ALVES MILANI","ini":"","sit":"Confirmado","obs":"Sem data de início na planilha."}};
+  function el(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function nrm(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim(); }
+  function fdt(s) { var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; }
+  function brl(v) { return 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 0 }); }
+  function iso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function cfg() {
+    var o = DB.go(K); o = o && typeof o === 'object' ? o : {};
+    return { regra: Array.isArray(o.regra) && o.regra.length ? o.regra : [[3, 100], [6, 200], [10, 350]], ref: o.ref || '2027-01-01', pessoas: o.pessoas || {}, semeado: o.semeado };
+  }
+  function salvar(c) { var o = DB.go(K); o = o && typeof o === 'object' ? o : {}; DB.so(K, Object.assign({}, o, c)); }
+  function semear() { var c = DB.go(K) || {}; if (c.semeado) return; salvar({ pessoas: Object.assign({}, JSON.parse(JSON.stringify(SEED)), c.pessoas || {}), semeado: new Date().toISOString() }); }
+
+  // pessoas ativas (CLT + Agência + Sem registro), no formato do cadastro
+  function pkDe(f) { return /^x:/.test(f.id) ? f.id : 'f:' + f.id; }
+  function ativos() {
+    var L = DB.g('funcionarios').filter(function (f) { return !f._ext && f.st !== 'Desligado'; });
+    DB.g('colab-ext').forEach(function (c) {
+      if ((c.st || 'Ativo') !== 'Ativo') return;
+      L.push(Object.assign({}, c, { id: 'x:' + c.id, n: c.n + (c.tipo === 'agencia' ? ' (Agência)' : ' (Sem registro)'), adm: c.adm || c.ini || '', dtIni: c.ini || '', st: 'Ativo', _ext: c.tipo === 'agencia' ? 'agencia' : 'semreg' }));
+    });
+    return L;
+  }
+  // fonte da lista do Aniversário de Empresa: "Todas as empresas" passa a incluir Agência / Sem registro
+  window.tcFonte = function (empF) { return !empF ? ativos() : (typeof window.extComoFuncs === 'function' ? window.extComoFuncs(empF, true) : ativos().filter(function (f) { return f.emp === empF; })); };
+  function info(f) {
+    var C = cfg(), o = C.pessoas[pkDe(f)] || {};
+    var ini = o.ini || f.dtIni || f.adm || '';
+    var sit = o.sit || (/EMPRES[AÁ]RI/i.test(f.car || f.cargo || '') ? 'Empresário(a)' : 'Confirmado');
+    return { ini: /^\d{4}-\d{2}-\d{2}/.test(ini) ? ini.slice(0, 10) : '', sit: sit, obs: o.obs || '', manual: !!o.ini && o.ini !== String(f.dtIni || f.adm || '').slice(0, 10) };
+  }
+  window.tcInicioDe = function (f) { return info(f).ini; };
+  function faixa(anos) { var v = 0; cfg().regra.slice().sort(function (a, b) { return a[0] - b[0]; }).forEach(function (r) { if (anos >= r[0]) v = r[1]; }); return v; }
+  function marcoValor(anos) { var r = cfg().regra.find(function (x) { return +x[0] === +anos; }); return r ? r[1] : 0; }
+  window.tcMarco = function (anos) { return marcoValor(anos); };
+  function anosEntre(ini, ref) {
+    var a = ini.split('-').map(Number), b = ref.split('-').map(Number);
+    var n = b[0] - a[0]; if (b[1] < a[1] || (b[1] === a[1] && b[2] < a[2])) n--; return Math.max(0, n);
+  }
+  function somaAnos(ini, n) { var a = ini.split('-').map(Number), d = new Date(a[0] + n, a[1] - 1, a[2]); return iso(d); }
+  function depDe(f) { return window.rhDeptoDe ? rhDeptoDe(f) : ''; }
+  function vinculo(f) { return f._ext === 'agencia' ? 'Agência' : f._ext === 'semreg' ? 'Sem registro' : 'CLT'; }
+  function calc(ref) {
+    var C = cfg(), marcos = C.regra.map(function (r) { return +r[0]; }).sort(function (a, b) { return a - b; });
+    return ativos().map(function (f) {
+      var I = info(f), anos = I.ini && I.ini <= ref ? anosEntre(I.ini, ref) : 0;
+      var vale = I.ini && /^Confirma/.test(I.sit) ? faixa(anos) : 0;
+      var prox = marcos.find(function (m) { return m > anos; });
+      return { f: f, pk: pkDe(f), n: f.n, ini: I.ini, sit: I.sit, obs: I.obs, manual: I.manual, anos: anos, vale: vale, prox: I.ini && prox ? prox : '', proxDt: I.ini && prox ? somaAnos(I.ini, prox) : '', dep: depDe(f), vin: vinculo(f) };
+    }).sort(function (a, b) { return b.vale - a.vale || (a.ini || '9').localeCompare(b.ini || '9') || a.n.localeCompare(b.n, 'pt-BR'); });
+  }
+  function marcosAno(ano) {
+    var C = cfg(), R = [];
+    ativos().forEach(function (f) {
+      var I = info(f); if (!I.ini) return;
+      C.regra.forEach(function (r) { var d = somaAnos(I.ini, +r[0]); if (+d.slice(0, 4) === ano) R.push({ f: f, pk: pkDe(f), n: f.n, dt: d, anos: +r[0], vale: /^Confirma/.test(I.sit) ? r[1] : 0, sit: I.sit, dep: depDe(f) }); });
+    });
+    return R.sort(function (a, b) { return a.dt.localeCompare(b.dt); });
+  }
+  // aniversariantes de empresa de um mês (pelo início considerado; 1 ano ou mais)
+  function doMes(ano, mes) {
+    var L = [];
+    ativos().forEach(function (f) {
+      var I = info(f); if (!I.ini) return; var p = I.ini.split('-').map(Number); if (p[1] !== mes) return;
+      var anos = ano - p[0]; if (anos < 1) return;
+      L.push({ f: f, n: f.n, dia: p[2], anos: anos, marco: /^Confirma/.test(I.sit) ? marcoValor(anos) : 0 });
+    });
+    return L.sort(function (a, b) { return a.dia - b.dia; });
+  }
+  window.tcDoMes = doMes;
+
+  // ── janela 🎁 Vale-presente ──
+  var ABA = 'quem';
+  function injetarModal() {
+    if (el('modal-tcv')) return;
+    document.body.insertAdjacentHTML('beforeend', '<div class="modal-bg" id="modal-tcv"><div class="modal" style="max-width:1100px;">' +
+      '<div class="modal-header"><span class="modal-title">🎁 Vale-presente por tempo de casa</span><button class="modal-close" onclick="closeModal(\'modal-tcv\')">×</button></div>' +
+      '<div class="tabs" id="tcv-abas" style="margin-bottom:10px;"><div class="tab" data-a="quem" onclick="tcvAba(\'quem\')">👥 Quem recebe</div><div class="tab" data-a="marcos" onclick="tcvAba(\'marcos\')">📅 Marcos do ano</div><div class="tab" data-a="regra" onclick="tcvAba(\'regra\')">⚙️ Regra</div></div>' +
+      '<div id="tcv-corpo"></div></div></div>' +
+      '<div class="modal-bg" id="modal-tcv-ed" style="z-index:1300;"><div class="modal" style="max-width:520px;"><div class="modal-header"><span class="modal-title">✏️ Tempo de casa</span><button class="modal-close" onclick="closeModal(\'modal-tcv-ed\')">×</button></div>' +
+      '<div id="tcv-ed-n" style="font-weight:700;margin-bottom:8px;"></div>' +
+      '<div class="form-grid"><div class="form-group"><label>Início considerado</label><input type="date" id="tcv-ed-ini"></div>' +
+      '<div class="form-group"><label>Situação</label><select id="tcv-ed-sit">' + SITS.map(function (s) { return '<option>' + s + '</option>'; }).join('') + '</select></div>' +
+      '<div class="form-group form-full"><label>Observação (saiu e voltou, falta data etc.)</label><textarea id="tcv-ed-obs" rows="3"></textarea></div></div>' +
+      '<div id="tcv-ed-cad" style="font-size:12px;color:var(--gray-500);"></div>' +
+      '<div class="modal-footer"><button class="btn btn-outline" style="margin-right:auto;" onclick="tcvEdLimpar()">↺ Usar o cadastro</button><button class="btn btn-outline" onclick="closeModal(\'modal-tcv-ed\')">Cancelar</button><button class="btn btn-primary" onclick="tcvEdSalvar()">💾 Salvar</button></div></div></div>');
+  }
+  window.tcvAbrir = function (aba) { semear(); injetarModal(); ABA = aba || ABA; tcvAba(ABA); if (typeof openModal === 'function') openModal('modal-tcv'); else el('modal-tcv').classList.add('open'); };
+  window.tcvAba = function (a) {
+    ABA = a; document.querySelectorAll('#tcv-abas .tab').forEach(function (t) { t.classList.toggle('active', t.dataset.a === a); });
+    if (a === 'quem') quem(); else if (a === 'marcos') marcos(); else regra();
+  };
+  function tagSit(s) { var c = { 'Confirmado': 'badge-green', 'Confirmar': 'badge-yellow', 'Empresário(a)': 'badge-gray', 'Não entra': 'badge-gray' }[s] || 'badge-gray'; return '<span class="badge ' + c + '">' + esc(s) + '</span>'; }
+  function quem() {
+    var C = cfg(), ref = (el('tcv-ref') && el('tcv-ref').value) || C.ref, q = nrm(el('tcv-q') ? el('tcv-q').value : ''), so = el('tcv-so') ? el('tcv-so').checked : true;
+    var L = calc(ref), tot = 0, n = 0, conf = 0;
+    L.forEach(function (r) { if (r.sit === 'Confirmado') { tot += r.vale; if (r.vale > 0) n++; } else if (r.sit === 'Confirmar') conf += r.vale; });
+    var V = L.filter(function (r) { return (!so || r.vale > 0 || r.sit === 'Confirmar') && (!q || nrm(r.n).indexOf(q) !== -1 || nrm(r.dep).indexOf(q) !== -1); });
+    el('tcv-corpo').innerHTML =
+      '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px;">' +
+      '<div class="form-group" style="margin:0;"><label>Data de referência</label><input type="date" id="tcv-ref" value="' + esc(ref) + '" onchange="tcvRef(this.value)"></div>' +
+      '<input id="tcv-q" type="search" placeholder="🔍 Nome ou departamento" value="' + esc(el('tcv-q') ? el('tcv-q').value : '') + '" oninput="tcvAba(\'quem\')" style="flex:1;min-width:180px;">' +
+      '<label style="display:flex;gap:5px;align-items:center;font-size:12.5px;text-transform:none;margin:0;"><input type="checkbox" id="tcv-so" style="width:auto;"' + (so ? ' checked' : '') + ' onchange="tcvAba(\'quem\')"> só quem tem vale / a confirmar</label>' +
+      '<button class="btn btn-outline btn-sm" onclick="tcvExcel()">📥 Excel</button></div>' +
+      '<div class="stats-grid" style="margin-bottom:10px;grid-template-columns:repeat(4,1fr);">' +
+      '<div class="stat-card"><div class="stat-value">' + brl(tot) + '</div><div class="stat-label">Total confirmado</div></div>' +
+      '<div class="stat-card"><div class="stat-value">' + n + '</div><div class="stat-label">Pessoas confirmadas com vale</div></div>' +
+      '<div class="stat-card"><div class="stat-value">' + brl(conf) + '</div><div class="stat-label">A confirmar (fora do total)</div></div>' +
+      '<div class="stat-card"><div class="stat-value">' + L.length + '</div><div class="stat-label">Ativos considerados</div></div></div>' +
+      '<div style="max-height:52vh;overflow:auto;"><table class="table" style="font-size:12.5px;width:100%;"><thead><tr><th>Nome</th><th>Depto</th><th>Vínculo</th><th>Início considerado</th><th>Anos</th><th>Vale</th><th>Situação</th><th>Próximo marco</th><th>Observação</th><th></th></tr></thead><tbody>' +
+      (V.length ? V.map(function (r) {
+        return '<tr><td><strong>' + esc(r.n) + '</strong></td><td>' + esc(r.dep) + '</td><td>' + r.vin + '</td><td>' + (r.ini ? fdt(r.ini) + (r.manual ? ' <span title="Informado no vale-presente (diferente ou além do cadastro)" style="color:#b26a00;">●</span>' : '') : '<span style="color:#c0392b;">sem data</span>') + '</td><td>' + r.anos + '</td>' +
+          '<td><strong>' + (r.vale ? brl(r.vale) : '—') + '</strong></td><td>' + tagSit(r.sit) + '</td><td>' + (r.prox ? r.prox + ' anos · ' + fdt(r.proxDt) : '') + '</td><td style="font-size:11.5px;color:var(--gray-600);max-width:260px;">' + esc(r.obs) + '</td>' +
+          '<td><button class="btn btn-outline btn-sm" onclick="tcvEd(\'' + esc(r.pk) + '\')">✏️</button></td></tr>';
+      }).join('') : '<tr><td colspan="10" style="text-align:center;padding:16px;color:var(--gray-400);">Ninguém nesta lista.</td></tr>') + '</tbody></table></div>' +
+      '<div style="font-size:11.5px;color:var(--gray-500);margin-top:6px;">● início considerado diferente do cadastro (planilha / ajuste manual). Sem ●: igual ao cadastro (data de início ou admissão) — novos funcionários entram sozinhos.</div>';
+  }
+  window.tcvRef = function (v) { if (v) salvar({ ref: v }); tcvAba('quem'); };
+  function marcos() {
+    var ano = +((el('tcv-ano') && el('tcv-ano').value) || cfg().ref.slice(0, 4)), L = marcosAno(ano), tot = 0, conf = 0;
+    L.forEach(function (r) { if (r.sit === 'Confirmado') tot += r.vale; else if (r.sit === 'Confirmar') conf += r.vale; });
+    var anos = []; for (var a = new Date().getFullYear() - 1; a <= new Date().getFullYear() + 4; a++) anos.push(a);
+    el('tcv-corpo').innerHTML = '<div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:10px;"><div class="form-group" style="margin:0;"><label>Ano</label><select id="tcv-ano" onchange="tcvAba(\'marcos\')">' + anos.map(function (a) { return '<option' + (a === ano ? ' selected' : '') + '>' + a + '</option>'; }).join('') + '</select></div>' +
+      '<div style="font-size:13px;">Quem completa ' + cfg().regra.map(function (r) { return r[0]; }).join(', ') + ' anos em ' + ano + ': <strong>' + L.length + '</strong> · confirmado <strong>' + brl(tot) + '</strong>' + (conf ? ' · a confirmar ' + brl(conf) : '') + '</div>' +
+      '<button class="btn btn-outline btn-sm" style="margin-left:auto;" onclick="tcvExcelMarcos()">📥 Excel</button></div>' +
+      '<div style="max-height:56vh;overflow:auto;"><table class="table" style="font-size:12.5px;width:100%;"><thead><tr><th>Data do marco</th><th>Nome</th><th>Depto</th><th>Anos</th><th>Vale</th><th>Situação</th><th></th></tr></thead><tbody>' +
+      (L.length ? L.map(function (r) { return '<tr><td><strong>' + fdt(r.dt) + '</strong></td><td>' + esc(r.n) + '</td><td>' + esc(r.dep) + '</td><td>' + r.anos + '</td><td><strong>' + (r.vale ? brl(r.vale) : '—') + '</strong></td><td>' + tagSit(r.sit) + '</td><td><button class="btn btn-outline btn-sm" onclick="tcvEd(\'' + esc(r.pk) + '\')">✏️</button></td></tr>'; }).join('') : '<tr><td colspan="7" style="text-align:center;padding:16px;color:var(--gray-400);">Ninguém completa marco neste ano.</td></tr>') + '</tbody></table></div>';
+  }
+  function regra() {
+    var C = cfg();
+    el('tcv-corpo').innerHTML = '<div style="font-size:13px;color:var(--gray-600);margin-bottom:8px;line-height:1.6;">Cada pessoa recebe o valor da <strong>maior faixa</strong> já completada, sem somar as anteriores. O tempo conta pelo <strong>início considerado</strong> (começo real do trabalho). Quem saiu e voltou em menos de 1 ano mantém o início original; quem ficou 1 ano ou mais fora conta a partir do retorno (ajuste em ✏️). Empresários ficam fora do vale.</div>' +
+      '<table class="table" style="max-width:360px;font-size:13px;"><thead><tr><th>A partir de (anos)</th><th>Vale (R$)</th></tr></thead><tbody>' +
+      C.regra.map(function (r, i) { return '<tr><td><input type="number" min="1" class="tcv-ra" value="' + r[0] + '" style="width:90px;"></td><td><input type="number" min="0" class="tcv-rv" value="' + r[1] + '" style="width:110px;"></td></tr>'; }).join('') +
+      '<tr><td><input type="number" min="1" class="tcv-ra" placeholder="nova" style="width:90px;"></td><td><input type="number" min="0" class="tcv-rv" style="width:110px;"></td></tr></tbody></table>' +
+      '<div style="font-size:12px;color:var(--gray-500);margin:4px 0 10px;">Para tirar uma faixa, apague os anos dela.</div><button class="btn btn-primary btn-sm" onclick="tcvRegraSalvar()">💾 Salvar regra</button>';
+  }
+  window.tcvRegraSalvar = function () {
+    var A = document.querySelectorAll('.tcv-ra'), V = document.querySelectorAll('.tcv-rv'), R = [];
+    A.forEach(function (a, i) { var n = parseInt(a.value, 10), v = parseFloat(String(V[i].value).replace(',', '.')); if (n > 0 && v >= 0) R.push([n, v]); });
+    if (!R.length) { alert('Informe pelo menos uma faixa.'); return; }
+    salvar({ regra: R.sort(function (a, b) { return a[0] - b[0]; }) }); toast('Regra do vale-presente salva ✅'); tcvAba('regra'); try { rdTempoCasa(); } catch (e) {}
+  };
+  var ED = '';
+  window.tcvEd = function (pk) {
+    injetarModal(); ED = pk; var f = ativos().find(function (x) { return pkDe(x) === pk; }); if (!f) return;
+    var I = info(f); el('tcv-ed-n').textContent = f.n; el('tcv-ed-ini').value = I.ini; el('tcv-ed-sit').value = I.sit; el('tcv-ed-obs').value = I.obs;
+    el('tcv-ed-cad').textContent = 'No cadastro: admissão ' + (fdt(f.adm) || '—') + ' · início ' + (fdt(f.dtIni) || '—');
+    if (typeof openModal === 'function') openModal('modal-tcv-ed'); else el('modal-tcv-ed').classList.add('open');
+  };
+  window.tcvEdSalvar = function () {
+    var P = Object.assign({}, cfg().pessoas), f = ativos().find(function (x) { return pkDe(x) === ED; });
+    P[ED] = { n: f ? f.n : '', ini: el('tcv-ed-ini').value, sit: el('tcv-ed-sit').value, obs: el('tcv-ed-obs').value.trim() };
+    if (!P[ED].ini) delete P[ED].ini;
+    salvar({ pessoas: P }); closeModal('modal-tcv-ed'); toast('Tempo de casa atualizado ✅'); tcvAba(ABA); try { rdTempoCasa(); } catch (e) {}
+  };
+  window.tcvEdLimpar = function () {
+    if (!confirm('Voltar a contar pelo cadastro (data de início ou admissão) e apagar a observação deste ajuste?')) return;
+    var P = Object.assign({}, cfg().pessoas); delete P[ED]; salvar({ pessoas: P }); closeModal('modal-tcv-ed'); tcvAba(ABA); try { rdTempoCasa(); } catch (e) {}
+  };
+  function xls(nome, aba, cab, linhas, cols) {
+    if (typeof XLSX === 'undefined') { alert('A biblioteca de planilhas ainda não carregou. Tente de novo em alguns segundos.'); return; }
+    var ws = XLSX.utils.aoa_to_sheet([cab].concat(linhas)); ws['!cols'] = cols.map(function (w) { return { wch: w }; });
+    var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, aba); XLSX.writeFile(wb, nome + '.xlsx');
+  }
+  window.tcvExcel = function () {
+    var ref = el('tcv-ref').value || cfg().ref, L = calc(ref);
+    xls('Vale_presente_tempo_de_casa_' + ref, 'Quem recebe', ['Nome', 'Departamento', 'Vínculo', 'Início considerado', 'Anos completos', 'Vale (R$)', 'Situação', 'Próximo marco (anos)', 'Data do próximo marco', 'Observação'],
+      L.map(function (r) { return [r.n, r.dep, r.vin, fdt(r.ini), r.anos, r.vale, r.sit, r.prox, fdt(r.proxDt), r.obs]; }), [36, 16, 13, 14, 10, 10, 14, 12, 14, 60]);
+  };
+  window.tcvExcelMarcos = function () {
+    var ano = +el('tcv-ano').value, L = marcosAno(ano);
+    xls('Marcos_tempo_de_casa_' + ano, 'Marcos ' + ano, ['Data do marco', 'Nome', 'Departamento', 'Anos', 'Vale (R$)', 'Situação'], L.map(function (r) { return [fdt(r.dt), r.n, r.dep, r.anos, r.vale, r.sit]; }), [13, 36, 16, 8, 10, 14]);
+  };
+
+  // ── botão na tela do Aniversário de Empresa + contador na aba ──
+  function botao() {
+    var t = el('func-view-tempo'); if (!t || el('tcv-btn')) return;
+    var b = t.querySelector('.card-header button'); if (b) b.insertAdjacentHTML('beforebegin', '<button class="btn btn-primary btn-sm" id="tcv-btn" onclick="tcvAbrir()">🎁 Vale-presente</button>');
+  }
+  function contador() {
+    var tab = document.querySelector('#func-main-tabs .tab[data-v="tempo"]'); if (!tab) return;
+    var h = new Date(), n = doMes(h.getFullYear(), h.getMonth() + 1).length, s = tab.querySelector('.tcv-cnt');
+    if (!s) { tab.insertAdjacentHTML('beforeend', ' <span class="tcv-cnt" style="background:#c0392b;color:#fff;border-radius:10px;padding:0 7px;font-size:11px;font-weight:700;"></span>'); s = tab.querySelector('.tcv-cnt'); }
+    s.textContent = n; s.style.display = n ? '' : 'none'; s.title = n + ' aniversariante(s) de empresa neste mês';
+  }
+  var _rt = window.rdTempoCasa;
+  if (typeof _rt === 'function') window.rdTempoCasa = function () { semear(); var r = _rt.apply(this, arguments); try { botao(); contador(); } catch (e) {} return r; };
+
+  // ── alerta no Dashboard: aniversariantes de empresa do mês ──
+  window.tcvIrMes = function () {
+    var ni = document.querySelector('.nav-item[onclick*="funcionarios"]'); if (typeof nav === 'function') nav('funcionarios', ni || document.createElement('div'));
+    setTimeout(function () { var s = el('tc-filtro'); if (s) s.value = 'mes'; if (typeof funcView === 'function') funcView('tempo', document.querySelector('#func-main-tabs .tab[data-v="tempo"]')); }, 50);
+  };
+  function alertaHTML() {
+    var h = new Date(), L = doMes(h.getFullYear(), h.getMonth() + 1); if (!L.length) return '';
+    var hd = h.getDate(), mc = L.filter(function (x) { return x.marco; });
+    return '<div class="alert alert-info" id="tcv-alerta" style="cursor:pointer;display:block;" onclick="tcvIrMes()">🏢 <strong>Aniversário de empresa em ' + MESES[h.getMonth()] + ': ' + L.length + ' pessoa(s)</strong>' + (mc.length ? ' · 🎁 ' + mc.length + ' completa(m) marco do vale-presente' : '') + '<div style="font-size:12.5px;margin-top:4px;line-height:1.6;">' +
+      L.map(function (x) { return (x.dia === hd ? '<strong>🎉 HOJE</strong> ' : String(x.dia).padStart(2, '0') + '/' + String(h.getMonth() + 1).padStart(2, '0') + ' ') + esc(x.n) + ' — ' + x.anos + ' ano' + (x.anos > 1 ? 's' : '') + (x.marco ? ' <strong style="color:#b26a00;">🎁 ' + brl(x.marco) + '</strong>' : ''); }).join(' · ') + '</div></div>';
+  }
+  var _ud = window.updDash;
+  if (typeof _ud === 'function') window.updDash = function () {
+    var r = _ud.apply(this, arguments);
+    try {
+      semear(); var box = el('alertas'); if (box) { var o = el('tcv-alerta'); if (o) o.remove(); var a = alertaHTML(); if (a) { if (!box.querySelector('.alert')) box.innerHTML = ''; box.insertAdjacentHTML('afterbegin', a); } }
+    } catch (e) { console.error(e); }
+    return r;
+  };
+  setTimeout(function () { try { if (el('alertas') && el('sec-dashboard') && el('sec-dashboard').classList.contains('active')) window.updDash(); } catch (e) {} }, 1500);
 })();
 </script>
 
