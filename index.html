@@ -31865,5 +31865,184 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
 })();
 </script>
 
+<script>
+/* ═══════ INDICADORES: 👥 Admissões e desligamentos (turnover) e 💰 Faturamento ═══════
+   Abas extras no menu Indicadores. Usam o mesmo período (de/até), departamento e vínculo da tela.
+   • Admissões: CLT pela admissão; Agência/Sem registro pelo início. Desligamentos: CLT desligado (data de desligamento),
+     Agência/Sem registro encerrado (data de saída). Efetivação Agência/Sem registro → CLT aparece à parte (não é demissão).
+   • Faturamento: lançamentos de faturamento do mês por departamento (Departamentos › Dimensionamento, 'dep-fat').
+*/
+(function () {
+  var ABA2 = '';
+  var MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  function el(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function iso(v) { v = String(v || '').trim(); var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v); if (m) return m[0]; m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(v); return m ? m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2) : ''; }
+  function br(d) { return d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : ''; }
+  function mTxt(c) { return MES[+c.slice(5, 7) - 1] + '/' + c.slice(2, 4); }
+  function brl(v) { return (Math.round((+v || 0) * 100) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function brl0(v) { return 'R$ ' + Math.round(+v || 0).toLocaleString('pt-BR'); }
+  function pct(v) { return v == null || !isFinite(v) ? '—' : (Math.round(v * 10) / 10).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%'; }
+  function meses() {
+    var de = (el('ind-de') || {}).value, ate = (el('ind-ate') || {}).value; if (!de || !ate) return [];
+    if (de > ate) { var t = de; de = ate; ate = t; }
+    var out = [], a = +de.slice(0, 4), m = +de.slice(5, 7);
+    while (true) { var c = a + '-' + ('0' + m).slice(-2); out.push(c); if (c >= ate || out.length > 60) break; m++; if (m > 12) { m = 1; a++; } }
+    return out;
+  }
+  function fimMes(c) { var d = new Date(+c.slice(0, 4), +c.slice(5, 7), 0); return c + '-' + ('0' + d.getDate()).slice(-2); }
+  function filtros() { return { dep: (el('ind-dep') || {}).value || '', g: (el('ind-g') || {}).value || '' }; }
+  function depNome(p) { return window.rhDeptoDe ? rhDeptoDe(p) : String(p.dep || ''); }
+  // todas as pessoas com início/saída
+  function pessoas() {
+    var L = [], dg = function (x) { return String(x || '').replace(/\D/g, ''); }, nm = function (x) { return String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z]/g, ''); };
+    var EF = (DB.g('colab-ext') || []).filter(function (c) { return c.st === 'Efetivado' || c.st === 'Efetivado CLT'; });
+    var veioDeExt = function (f) { var c = dg(f.cpf); return EF.some(function (x) { return x.cltId === f.id || (c.length === 11 && dg(x.cpf) === c) || nm(x.n) === nm(f.n) || (nm(x.n).slice(0, 12) === nm(f.n).slice(0, 12) && iso(x.fimData) === iso(f.adm)); }); };
+    (DB.g('funcionarios') || []).forEach(function (f) {
+      if (f._ext) return;
+      var sai = f.st === 'Desligado' ? (iso(f.dtDesl) || 'sem data') : '';
+      L.push({ k: 'f:' + f.id, n: f.n || '', g: 'CLT', car: f.car || '', dep: depNome(f), ini: iso(f.adm || f.dtIni), sai: sai, mot: f.motDesl || '', efet: /efetivad/i.test(f.origem || '') || veioDeExt(f) });
+    });
+    (DB.g('colab-ext') || []).forEach(function (c) {
+      var st = c.st || 'Ativo', sai = st === 'Ativo' ? '' : (iso(c.fimData) || 'sem data');
+      L.push({ k: 'x:' + c.id, n: c.n || '', g: c.tipo === 'agencia' ? 'Agência' : 'Sem registro', car: c.car || '', dep: depNome(c), ini: iso(c.ini), sai: sai, mot: st === 'Efetivado' ? 'Efetivado CLT' : (c.motivo || ''), virouClt: st === 'Efetivado' || st === 'Efetivado CLT' });
+    });
+    var F = filtros();
+    return L.filter(function (p) { return (!F.dep || p.dep === F.dep) && (!F.g || p.g === F.g); });
+  }
+  function ativoEm(p, d) { return p.ini && p.ini <= d && (!p.sai || (p.sai !== 'sem data' && p.sai > d)); }
+  function calcTurn() {
+    var M = meses(), P = pessoas(), rows = [], adm = [], dem = [], efe = [], semData = [];
+    M.forEach(function (c) {
+      var ini = c + '-01', fim = fimMes(c);
+      var dAnt = new Date(+c.slice(0, 4), +c.slice(5, 7) - 1, 0), antes = dAnt.getFullYear() + '-' + ('0' + (dAnt.getMonth() + 1)).slice(-2) + '-' + ('0' + dAnt.getDate()).slice(-2);
+      var hi = P.filter(function (p) { return ativoEm(p, antes); }).length, hf = P.filter(function (p) { return ativoEm(p, fim); }).length;
+      var A = P.filter(function (p) { return p.ini >= ini && p.ini <= fim; }), D = P.filter(function (p) { return p.sai && p.sai !== 'sem data' && p.sai >= ini && p.sai <= fim; });
+      var Dd = D.filter(function (p) { return !p.virouClt; }), De = D.filter(function (p) { return p.virouClt; }), Aa = A.filter(function (p) { return !p.efet; }), Ae = A.filter(function (p) { return p.efet; });
+      var med = (hi + hf) / 2, to = med ? ((Aa.length + Dd.length) / 2) / med * 100 : null;
+      rows.push({ c: c, hi: hi, hf: hf, a: Aa.length, d: Dd.length, e: De.length, to: to });
+      Aa.forEach(function (p) { adm.push(p); }); Dd.forEach(function (p) { dem.push(p); }); De.forEach(function (p) { efe.push(p); });
+    });
+    P.forEach(function (p) { if (p.sai === 'sem data' && !p.virouClt) semData.push(p); });
+    return { rows: rows, adm: adm, dem: dem, efe: efe, semData: semData, P: P };
+  }
+  function tempoCasa(p) { if (!p.ini || !p.sai || p.sai === 'sem data') return ''; var d = (new Date(p.sai) - new Date(p.ini)) / 864e5; return d < 60 ? Math.round(d) + ' dias' : d < 365 ? Math.round(d / 30.4) + ' meses' : (Math.round(d / 365 * 10) / 10).toLocaleString('pt-BR') + ' anos'; }
+  function kp(ic, t, v, sub, cor) { return '<div class="kp"><span>' + ic + ' ' + t + '</span><b style="color:' + (cor || '#7a1215') + ';">' + v + '</b><span>' + (sub || '') + '</span></div>'; }
+  function barra(v, max, cor) { return max > 0 && v > 0 ? '<span class="bar" style="width:' + Math.max(3, Math.round(v * 80 / max)) + 'px;background:' + cor + ';"></span>' : ''; }
+
+  function renderTurn() {
+    var R = calcTurn(), r0 = R.rows[0], rN = R.rows[R.rows.length - 1];
+    var A = R.adm.length, D = R.dem.length, toM = R.rows.length ? R.rows.reduce(function (t, r) { return t + (r.to || 0); }, 0) / R.rows.length : null;
+    el('ind-kp').innerHTML = kp('🟢', 'Admissões', A, 'no período', '#2e7d32') + kp('🔴', 'Desligamentos', D, 'no período', '#c62828') + kp('🔁', 'Efetivados CLT', R.efe.length, 'vieram de agência/sem registro', '#1565c0') +
+      kp('⚖️', 'Saldo', (A - D > 0 ? '+' : '') + (A - D), 'admissões − desligamentos') + kp('👥', 'Quadro', (r0 ? r0.hi : 0) + ' → ' + (rN ? rN.hf : 0), 'início → fim do período') + kp('📉', 'Turnover médio', pct(toM), 'por mês · ((adm + desl) ÷ 2) ÷ quadro médio');
+    var mx = Math.max.apply(null, [1].concat(R.rows.map(function (r) { return Math.max(r.a, r.d); })));
+    var h = '<div style="font-weight:700;color:#7a1215;margin:4px 0;">📅 Mês a mês</div><table class="it"><thead><tr><th>Mês</th><th>Quadro no início</th><th>Admissões</th><th>Desligamentos</th><th>Efetivados CLT</th><th>Saldo</th><th>Quadro no fim</th><th>Turnover</th></tr></thead><tbody>' +
+      R.rows.map(function (r) { return '<tr><td><b>' + mTxt(r.c) + '</b></td><td>' + r.hi + '</td><td>' + r.a + barra(r.a, mx, '#66bb6a') + '</td><td>' + r.d + barra(r.d, mx, '#ef5350') + '</td><td>' + (r.e || '') + '</td><td>' + (r.a - r.d > 0 ? '+' : '') + (r.a - r.d) + '</td><td>' + r.hf + '</td><td' + (r.to >= 10 ? ' class="al"' : '') + '>' + pct(r.to) + '</td></tr>'; }).join('') + '</tbody></table>';
+    // por departamento
+    var DP = {}; R.P.forEach(function (p) { var k = p.dep || '(sem departamento)'; DP[k] = DP[k] || { dep: k, a: 0, d: 0, hf: 0 }; });
+    R.adm.forEach(function (p) { DP[p.dep || '(sem departamento)'].a++; }); R.dem.forEach(function (p) { DP[p.dep || '(sem departamento)'].d++; });
+    var fim = rN ? fimMes(rN.c) : ''; R.P.forEach(function (p) { if (fim && ativoEm(p, fim)) DP[p.dep || '(sem departamento)'].hf++; });
+    var DL = Object.keys(DP).map(function (k) { return DP[k]; }).filter(function (x) { return x.a || x.d || x.hf; }).sort(function (a, b) { return (b.a + b.d) - (a.a + a.d) || a.dep.localeCompare(b.dep, 'pt-BR', { numeric: true }); });
+    h += '<div style="font-weight:700;color:#7a1215;margin:14px 0 4px;">🏬 Por departamento</div><table class="it"><thead><tr><th>Departamento</th><th>Admissões</th><th>Desligamentos</th><th>Saldo</th><th>Quadro no fim</th><th>Turnover do período</th></tr></thead><tbody>' +
+      DL.map(function (x) { var t = x.hf ? ((x.a + x.d) / 2) / x.hf * 100 : null; return '<tr><td><b>' + esc(x.dep) + '</b></td><td>' + x.a + '</td><td>' + x.d + '</td><td>' + (x.a - x.d > 0 ? '+' : '') + (x.a - x.d) + '</td><td>' + x.hf + '</td><td' + (t >= 15 ? ' class="al"' : '') + '>' + pct(t) + '</td></tr>'; }).join('') + '</tbody></table>';
+    var lista = function (tit, L, cor, saida) {
+      if (!L.length) return '';
+      L = L.slice().sort(function (a, b) { return String(saida ? a.sai : a.ini).localeCompare(String(saida ? b.sai : b.ini)); });
+      return '<div style="font-weight:700;color:' + cor + ';margin:14px 0 4px;">' + tit + ' (' + L.length + ')</div><table class="it"><thead><tr><th>Nome</th><th style="text-align:left;">Vínculo</th><th style="text-align:left;">Departamento</th><th style="text-align:left;">Cargo</th><th>Admissão</th>' + (saida ? '<th>Saída</th><th>Tempo de casa</th><th style="text-align:left;">Motivo</th>' : '') + '</tr></thead><tbody>' +
+        L.map(function (p) { return '<tr><td><b>' + esc(p.n) + '</b></td><td style="text-align:left;">' + esc(p.g) + '</td><td style="text-align:left;">' + esc(p.dep) + '</td><td style="text-align:left;">' + esc(p.car) + '</td><td>' + br(p.ini) + '</td>' + (saida ? '<td>' + br(p.sai) + '</td><td>' + tempoCasa(p) + '</td><td style="text-align:left;white-space:normal;max-width:260px;">' + esc(String(p.mot || '').slice(0, 120)) + '</td>' : '') + '</tr>'; }).join('') + '</tbody></table>';
+    };
+    h += lista('🟢 Admitidos', R.adm, '#2e7d32', false) + lista('🔴 Desligados', R.dem, '#c62828', true) + lista('🔁 Efetivados CLT (saíram de agência/sem registro)', R.efe, '#1565c0', true);
+    if (R.semData.length) h += '<div style="margin-top:10px;font-size:12px;color:#b26a00;">⚠️ ' + R.semData.length + ' desligado(s) sem data de saída no cadastro não entram na conta: ' + R.semData.slice(0, 12).map(function (p) { return esc(p.n); }).join(', ') + (R.semData.length > 12 ? '…' : '') + '</div>';
+    h += '<div style="margin-top:8px;font-size:11.5px;color:#888;">Agência e Sem registro contam pela data de início e de saída do cadastro deles. A efetivação como CLT não conta como demissão nem como admissão nova.</div>';
+    el('ind-corpo').innerHTML = h;
+  }
+
+  // ── faturamento ──
+  function calcFat() {
+    var M = meses(), F = filtros(), DEPS = DB.g('departamentos') || [], FAT = DB.g('dep-fat') || [], P = pessoas();
+    var nomeDep = function (id) { var d = DEPS.find(function (x) { return x.id === id || x.nome === id; }); return String(d ? d.nome : id || '').toLocaleUpperCase('pt-BR'); };
+    var V = {}; // dep → comp → valor
+    FAT.forEach(function (x) { var c = x.ano + '-' + ('0' + (+x.mes + 1)).slice(-2); if (M.indexOf(c) === -1) return; var d = nomeDep(x.dep); if (F.dep && d !== F.dep) return; var v = +x.valor || 0; if (!v) return; (V[d] = V[d] || {})[c] = v; });
+    var deps = Object.keys(V).sort(function (a, b) { return a.localeCompare(b, 'pt-BR', { numeric: true }); });
+    var tot = {}; M.forEach(function (c) { tot[c] = deps.reduce(function (t, d) { return t + (V[d][c] || 0); }, 0); });
+    var hc = function (d, c) { var fim = fimMes(c); return P.filter(function (p) { return (p.dep === d || (d === 'L3' && p.dep === 'L1') ) && ativoEm(p, fim); }).length; };
+    return { M: M, V: V, deps: deps, tot: tot, hc: hc };
+  }
+  function renderFat() {
+    var R = calcFat(), M = R.M, tot = Object.keys(R.tot).reduce(function (t, c) { return t + R.tot[c]; }, 0), comDados = M.filter(function (c) { return R.tot[c] > 0; });
+    var ult = comDados[comDados.length - 1], ant = comDados[comDados.length - 2], vari = ult && ant && R.tot[ant] ? (R.tot[ult] / R.tot[ant] - 1) * 100 : null;
+    var ranking = R.deps.map(function (d) { return { d: d, v: M.reduce(function (t, c) { return t + (R.V[d][c] || 0); }, 0) }; }).sort(function (a, b) { return b.v - a.v; });
+    el('ind-kp').innerHTML = kp('💰', 'Faturamento do período', brl0(tot), comDados.length + ' mês(es) com lançamento', '#2e7d32') + kp('📊', 'Média mensal', brl0(comDados.length ? tot / comDados.length : 0), 'todas as lojas filtradas') +
+      kp(vari == null ? '↔️' : vari >= 0 ? '📈' : '📉', 'Último mês × anterior', pct(vari), ult ? mTxt(ult) + ' × ' + (ant ? mTxt(ant) : '—') : '', vari == null ? '#666' : vari >= 0 ? '#2e7d32' : '#c62828') +
+      kp('🏆', 'Maior faturamento', ranking[0] ? esc(ranking[0].d) : '—', ranking[0] ? brl0(ranking[0].v) : '');
+    if (!R.deps.length) { el('ind-corpo').innerHTML = '<div style="padding:20px;text-align:center;color:#999;">Nenhum faturamento lançado no período. O faturamento é lançado em Departamentos › 📈 Dimensionamento de equipe (Faturamento do mês).</div>'; return; }
+    var mx = Math.max.apply(null, [1].concat(R.deps.map(function (d) { return Math.max.apply(null, M.map(function (c) { return R.V[d][c] || 0; })); })));
+    var h = '<div style="font-weight:700;color:#7a1215;margin:4px 0;">🏬 Faturamento por loja e mês</div><div style="overflow:auto;"><table class="it"><thead><tr><th>Loja</th>' + M.map(function (c) { return '<th>' + mTxt(c) + '</th>'; }).join('') + '<th>Total</th><th>% do total</th></tr></thead><tbody>' +
+      ranking.map(function (r) {
+        return '<tr><td><b>' + esc(r.d) + '</b></td>' + M.map(function (c, i) {
+          var v = R.V[r.d][c] || 0, pv = i ? (R.V[r.d][M[i - 1]] || 0) : 0, var1 = v && pv ? (v / pv - 1) * 100 : null;
+          return '<td>' + (v ? brl0(v) + (var1 != null ? '<div style="font-size:10.5px;color:' + (var1 >= 0 ? '#2e7d32' : '#c62828') + ';">' + (var1 >= 0 ? '▲ ' : '▼ ') + pct(Math.abs(var1)) + '</div>' : '') : '—') + '</td>';
+        }).join('') + '<td><b>' + brl0(r.v) + '</b>' + barra(r.v, ranking[0].v, '#7a1215') + '</td><td>' + pct(tot ? r.v / tot * 100 : null) + '</td></tr>';
+      }).join('') +
+      '<tr style="background:#faf6ec;"><td><b>TOTAL</b></td>' + M.map(function (c) { return '<td><b>' + (R.tot[c] ? brl0(R.tot[c]) : '—') + '</b></td>'; }).join('') + '<td><b>' + brl0(tot) + '</b></td><td>100%</td></tr></tbody></table></div>';
+    // faturamento por colaborador (último mês com dados)
+    if (ult) {
+      var F2 = R.deps.map(function (d) { var v = R.V[d][ult] || 0, n = R.hc(d, ult); return { d: d, v: v, n: n, pc: n ? v / n : null }; }).filter(function (x) { return x.v; }).sort(function (a, b) { return (b.pc || 0) - (a.pc || 0); });
+      var mpc = Math.max.apply(null, [1].concat(F2.map(function (x) { return x.pc || 0; })));
+      h += '<div style="font-weight:700;color:#7a1215;margin:14px 0 4px;">👥 Faturamento por colaborador — ' + mTxt(ult) + '</div><table class="it"><thead><tr><th>Loja</th><th>Faturamento</th><th>Colaboradores ativos</th><th>Por colaborador</th></tr></thead><tbody>' +
+        F2.map(function (x) { return '<tr><td><b>' + esc(x.d) + '</b></td><td>' + brl0(x.v) + '</td><td>' + (x.n || '—') + '</td><td>' + (x.pc ? brl0(x.pc) + barra(x.pc, mpc, '#ffa726') : '—') + '</td></tr>'; }).join('') + '</tbody></table>' +
+        '<div style="margin-top:6px;font-size:11.5px;color:#888;">Colaboradores ativos no fim do mês (CLT, Agência e Sem registro, conforme o filtro de vínculo). O faturamento da L3 inclui a L1 (lançado junto).</div>';
+    }
+    el('ind-corpo').innerHTML = h;
+  }
+
+  function marcarAbas() { document.querySelectorAll('#modal-ind .ab button').forEach(function (b) { b.classList.toggle('on', ABA2 ? b.dataset.a === ABA2 : b.classList.contains('on') && !/^(turn|fat)$/.test(b.dataset.a)); }); }
+  function render2() { if (!ABA2) return; marcarAbas(); if (ABA2 === 'turn') renderTurn(); else renderFat(); }
+  function botoes() {
+    var ab = document.querySelector('#modal-ind .ab'); if (!ab || ab.querySelector('[data-a="turn"]')) return;
+    ab.insertAdjacentHTML('beforeend', '<button data-a="turn" onclick="rhIndAba2(\'turn\')">👥 Admissões e desligamentos</button><button data-a="fat" onclick="rhIndAba2(\'fat\')">💰 Faturamento</button>');
+  }
+  window.rhIndAba2 = function (a) { ABA2 = a; render2(); };
+  var _ab = window.rhIndAbrir; if (typeof _ab === 'function') window.rhIndAbrir = function () { var r = _ab.apply(this, arguments); botoes(); render2(); return r; };
+  var _aba = window.rhIndAba; if (typeof _aba === 'function') window.rhIndAba = function () { ABA2 = ''; return _aba.apply(this, arguments); };
+  var _fl = window.rhIndFiltro; if (typeof _fl === 'function') window.rhIndFiltro = function () { var r = _fl.apply(this, arguments); render2(); return r; };
+  var _bs = window.rhIndBusca; if (typeof _bs === 'function') window.rhIndBusca = function () { if (ABA2) return; return _bs.apply(this, arguments); };
+
+  // ── Excel e impressão das abas novas ──
+  var _xl = window.rhIndExcel;
+  window.rhIndExcel = function () {
+    if (!ABA2) return _xl && _xl.apply(this, arguments);
+    if (typeof XLSX === 'undefined') { alert('Biblioteca do Excel não carregou.'); return; }
+    var wb = XLSX.utils.book_new(), de = el('ind-de').value, ate = el('ind-ate').value;
+    if (ABA2 === 'turn') {
+      var R = calcTurn();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Mês', 'Quadro no início', 'Admissões', 'Desligamentos', 'Efetivados CLT', 'Saldo', 'Quadro no fim', 'Turnover %']].concat(R.rows.map(function (r) { return [mTxt(r.c), r.hi, r.a, r.d, r.e, r.a - r.d, r.hf, r.to == null ? '' : Math.round(r.to * 10) / 10]; }))), 'Mês a mês');
+      var L = function (X, s) { return [['Nome', 'Vínculo', 'Departamento', 'Cargo', 'Admissão'].concat(s ? ['Saída', 'Tempo de casa', 'Motivo'] : [])].concat(X.map(function (p) { return [p.n, p.g, p.dep, p.car, br(p.ini)].concat(s ? [br(p.sai), tempoCasa(p), p.mot] : []); })); };
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(L(R.adm, false)), 'Admitidos');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(L(R.dem, true)), 'Desligados');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(L(R.efe, true)), 'Efetivados CLT');
+      XLSX.writeFile(wb, 'Admissões e desligamentos ' + de + ' a ' + ate + '.xlsx');
+    } else {
+      var F = calcFat();
+      var rows = [['Loja'].concat(F.M.map(mTxt)).concat(['Total'])];
+      F.deps.forEach(function (d) { var t = 0; rows.push([d].concat(F.M.map(function (c) { var v = F.V[d][c] || 0; t += v; return v || ''; })).concat([t])); });
+      rows.push(['TOTAL'].concat(F.M.map(function (c) { return F.tot[c] || ''; })).concat([F.M.reduce(function (t, c) { return t + F.tot[c]; }, 0)]));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'Faturamento');
+      XLSX.writeFile(wb, 'Faturamento ' + de + ' a ' + ate + '.xlsx');
+    }
+  };
+  var _im = window.rhIndImprimir;
+  window.rhIndImprimir = function () {
+    if (!ABA2) return _im && _im.apply(this, arguments);
+    var tit = ABA2 === 'turn' ? 'Admissões e desligamentos' : 'Faturamento por loja', M = meses();
+    var html = '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>' + tit + '</title><style>@page{size:A4 landscape;margin:10mm}body{font-family:Arial,sans-serif;font-size:9pt;color:#222;-webkit-print-color-adjust:exact;print-color-adjust:exact}h1{font-size:15pt;color:#7a1215;margin:0 0 2px}.m{color:#666;margin-bottom:8px}' +
+      '.kp{display:inline-block;border:1px solid #e6dcc3;border-radius:6px;padding:5px 9px;margin:0 6px 6px 0;vertical-align:top}.kp span{display:block;font-size:7.5pt;color:#666}.kp b{font-size:13pt}table{width:100%;border-collapse:collapse;margin-bottom:8px}th{background:#f3ece0;font-size:7.5pt;padding:4px;border:1px solid #ddd}td{border:1px solid #eee;padding:3px 5px;text-align:right;font-size:8pt}td:first-child{text-align:left}.bar{display:inline-block;height:6px;border-radius:3px;margin-left:4px;vertical-align:middle}.al{color:#c62828;font-weight:bold}tr{page-break-inside:avoid}</style></head><body>' +
+      '<h1>' + tit + '</h1><div class="m">Período ' + (M.length ? mTxt(M[0]) + ' a ' + mTxt(M[M.length - 1]) : '') + (filtros().dep ? ' · ' + esc(filtros().dep) : '') + (filtros().g ? ' · ' + esc(filtros().g) : '') + ' · emitido em ' + new Date().toLocaleDateString('pt-BR') + '</div>' +
+      el('ind-kp').innerHTML + '<div>' + el('ind-corpo').innerHTML + '</div></body></html>';
+    if (window.rhCertImpr) rhCertImpr(html); else if (typeof _abrirDocSimples === 'function') _abrirDocSimples(html, tit);
+  };
+})();
+</script>
+
 </body>
 </html>
