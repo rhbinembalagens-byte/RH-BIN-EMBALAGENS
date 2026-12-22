@@ -15053,6 +15053,14 @@ function abrirManual() {
       <ul>
         <li>Em <strong>Funcionários › 🎂 Aniversariantes</strong>, filtro de mês › <em>🎁 Gerar Template</em>: agora com <strong>fundo branco</strong>, cartões e fotos maiores (moldura dourada) e uma <strong>mensagem de parabéns</strong> aos aniversariantes do mês, logo abaixo do título.</li>
         <li>Continua saindo em A4 paisagem, pronto para imprimir ou salvar em PDF e compartilhar. O filtro de departamento continua valendo.</li>
+      </ul>`],
+    ['s35', '35. 📥 Importar vale compra (Contas a Receber)', `
+      <ul>
+        <li>Em <strong>Gerar documentos › Folha de pagamento › 🗂️ Lançamentos da folha do mês</strong>, escolha a <strong>competência</strong> e clique em <strong>📥 Importar vale compra</strong>. Selecione o PDF do relatório <em>Contas a Receber Liquidadas – Por Cliente</em> (Futura).</li>
+        <li>O sistema soma as compras de cada funcionário e mostra a conferência: nome no relatório, quantidade de compras, valor e a quem pertence no cadastro (sugerido pelo nome). Quem não for funcionário (ex.: sócios, terceiros) deixe em <em>— não lançar —</em>.</li>
+        <li>Ao confirmar, entra 1 lançamento de <strong>Vale compra</strong> por pessoa, com a quantidade de compras e o período na descrição — vai para a planilha da contabilidade e para os recibos como os lançamentos manuais.</li>
+        <li>Cada documento (PED/NT) fica guardado: importar o mesmo relatório de novo <strong>não lança em dobro</strong>. Os vínculos de nome que você confirmar são lembrados nos próximos meses.</li>
+        <li>Para corrigir, exclua o lançamento na lista <em>Lançamentos</em> e importe de novo.</li>
       </ul>`]
   ];
   var html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -15076,7 +15084,7 @@ td{padding:8px 14px;border-bottom:1px solid #eee;vertical-align:top;}
 @media print{body{background:#fff;}.btn-print,.indice{display:none;}.sec{box-shadow:none;border:1px solid #eee;page-break-inside:avoid;}
 .topo,th,.sec h2{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
 </style></head><body>
-<div class="topo"><div><h1>📘 Manual do Sistema de RH</h1><p>${emp} · Guia de uso · Versão 5.3 · atualizado em 22/12/2026</p></div>
+<div class="topo"><div><h1>📘 Manual do Sistema de RH</h1><p>${emp} · Guia de uso · Versão 5.4 · atualizado em 22/12/2026</p></div>
 <button class="btn-print" onclick="window.print()">🖨️ Exportar PDF</button></div>
 <div class="container"><div class="indice"><h2>📋 Índice</h2><div class="indice-grid">
 ${secoes.map(function (x) { return '<a href="#' + x[0] + '">' + x[1] + '</a>'; }).join('')}
@@ -32629,6 +32637,155 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     return r;
   };
   setTimeout(function () { try { if (el('alertas') && el('sec-dashboard') && el('sec-dashboard').classList.contains('active')) window.updDash(); } catch (e) {} }, 1500);
+})();
+</script>
+
+<script>
+/* ═══════ 📥 IMPORTAR VALE COMPRA — relatório "Contas a Receber Liquidadas – Por Cliente" (Futura) ═══════
+   Gerar documentos › Folha de pagamento › 🗂️ Lançamentos da folha do mês.
+   • Lê o PDF (ou Excel/CSV do mesmo relatório), soma as compras de cada funcionário e lança "Vale compra"
+     na competência escolhida (1 lançamento por pessoa, com a quantidade de compras e o período).
+   • Cada documento (PED/NT) é guardado: importar o mesmo relatório de novo não lança em dobro.
+   • O vínculo nome do relatório → cadastro é conferido na tela e lembrado para os próximos meses ('vc-import-map').  */
+(function () {
+  var FL = 'folha-lanc', KM = 'vc-import-map';
+  if (window.RT && RT.OBJ && RT.OBJ.indexOf(KM) === -1) { RT.OBJ.push(KM); if (RT.ALL && RT.ALL.indexOf(KM) === -1) RT.ALL.push(KM); }
+  var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  function el(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function nrm(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function num(s) { s = String(s == null ? '' : s).trim(); if (typeof s === 'number') return s; if (/,\d{1,2}$/.test(s)) s = s.replace(/\./g, '').replace(',', '.'); return parseFloat(s) || 0; }
+  function brl(v) { return Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  function pessoas() {
+    var L = [];
+    DB.g('funcionarios').forEach(function (f) { if (!f._ext && f.st !== 'Desligado') L.push({ k: 'f:' + f.id, n: f.n || '', g: 'CLT' }); });
+    DB.g('colab-ext').forEach(function (c) { if ((c.st || 'Ativo') === 'Ativo') L.push({ k: 'x:' + c.id, n: c.n || '', g: c.tipo === 'agencia' ? 'Agência' : 'Sem registro' }); });
+    return L.sort(function (a, b) { return a.n.localeCompare(b.n, 'pt-BR'); });
+  }
+  function script(src) { return new Promise(function (ok, er) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = er; document.head.appendChild(s); }); }
+  async function pdfLinhas(ab) {
+    if (!window.pdfjsLib) await script('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
+    if (!pdfjsLib.GlobalWorkerOptions.workerSrc) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    var doc = await pdfjsLib.getDocument({ data: ab }).promise, out = [];
+    for (var p = 1; p <= doc.numPages; p++) {
+      var tc = await (await doc.getPage(p)).getTextContent(), R = {};
+      tc.items.forEach(function (it) { if (!String(it.str).trim()) return; var y = Math.round(it.transform[5] / 3) * 3; (R[y] = R[y] || []).push(it); });
+      Object.keys(R).map(Number).sort(function (a, b) { return b - a; }).forEach(function (y) {
+        out.push(R[y].sort(function (a, b) { return a.transform[4] - b.transform[4]; }).map(function (i) { return i.str; }).join(' ').replace(/\s+/g, ' ').trim());
+      });
+    }
+    return out;
+  }
+  // monta {clientes:[{cod,nome,itens:[{emi,doc,valor}],total,loja}]}
+  function parse(linhas) {
+    var C = [], cur = null, loja = '', ehRel = false, D = /(\d{2}\/\d{2}\/\d{4})/;
+    linhas.forEach(function (l) {
+      if (/CONTAS A RECEBER/i.test(l)) ehRel = true;
+      var mh = l.match(/^(.+?)\s+www\.futura/i) || l.match(/^(.+?)\s+\d{2}\/\d{2}\/\d{4}\s+\d{2}:\d{2}(?::\d{2})?\s+P[aá]gina\s+\d+/i); if (mh) { loja = mh[1].replace(/\s*www\.\S+/i, '').trim(); return; }
+      if (/^(ID|Emiss|Hist|-FUNC|-$|Por Cliente|Com Filtros|CONTAS A RECEBER)/i.test(l) || /^Total Geral/i.test(l)) return;
+      var mt = l.match(/^Total\s*:\s*([\d.]+,\d{2})/i); if (mt) { if (cur) cur.totRel = num(mt[1]); return; }
+      var mi = l.match(/^(\d{2}\/\d{2}\/\d{4})\s+(\d{2}\/\d{2}\/\d{4})\s+(\d{2}\/\d{2}\/\d{4})(?:\s+\d{2}:\d{2}(?::\d{2})?)?\s+(.+?)\s+\d+\/\d+\s+.*?([\d.]+,\d{2})$/);
+      if (mi && cur) { cur.itens.push({ emi: mi[1], venc: mi[2], pag: mi[3], doc: mi[4].replace(/\s+/g, ''), valor: num(mi[5]) }); return; }
+      var mc = l.match(/^(\d{1,8})\s*-?\s*([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ .'´`]*?[A-Za-zÀ-ÿ.])\s*(?:-\s*FUNCION[AÁ]RIOS?)?\s*$/i);
+      if (mc && !D.test(l)) { cur = { cod: mc[1], nome: mc[2].trim(), itens: [], loja: loja }; C.push(cur); }
+    });
+    C = C.filter(function (c) { return c.itens.length; });
+    C.forEach(function (c) { c.total = Math.round(c.itens.reduce(function (s, i) { return s + i.valor; }, 0) * 100) / 100; });
+    return { ok: ehRel || C.length > 0, clientes: C };
+  }
+  // Excel/CSV do mesmo relatório: tenta colunas Cliente/Nome + Valor (+ Documento, Emissão)
+  function parseXls(ab) {
+    var wb = XLSX.read(ab, { type: 'array', cellDates: false }), lin = [];
+    wb.SheetNames.forEach(function (n) { XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: '' }).forEach(function (r) { var t = r.map(function (x) { return String(x).trim(); }).filter(Boolean).join(' '); if (t) lin.push(t); }); });
+    return parse(lin);
+  }
+  function sugerir(c, P, mapa) {
+    var mk = nrm(c.nome); if (mapa[mk] && P.some(function (p) { return p.k === mapa[mk]; })) return mapa[mk];
+    var toks = mk.split(' ').filter(function (w) { return w.length > 1; }), best = '', bs = 0;
+    P.forEach(function (p) {
+      var pw = nrm(p.n).split(' '), sc = 0;
+      if (nrm(p.n) === mk) sc = 100;
+      else toks.forEach(function (t, i) {
+        if (t.length <= 2) return;
+        if (pw.indexOf(t) !== -1) sc += i === 0 ? 5 : 3;
+        else if (i === 0 && pw.some(function (w) { return w.length > 3 && (w.slice(-t.length) === t || t.slice(-w.length) === w); })) sc += 4;
+      });
+      if (pw[0] !== toks[0] && !pw.some(function (w) { return w === toks[0] || (w.length > 3 && w.slice(-toks[0].length) === toks[0]); })) sc = Math.min(sc, 3);
+      if (sc > bs) { bs = sc; best = p.k; }
+    });
+    return bs >= 8 ? best : '';
+  }
+  function jaImportados() { var S = {}; DB.g(FL).forEach(function (x) { (x.vcDocs || []).forEach(function (d) { S[d] = x; }); }); return S; }
+
+  window.vcLerLinhas = pdfLinhas; window.vcParse = parse;
+  var IMP = null;
+  window.vcImportar = function () {
+    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.pdf,.xlsx,.xls,.csv';
+    inp.onchange = function () {
+      var f = inp.files && inp.files[0]; if (!f) return;
+      var r = new FileReader();
+      r.onload = async function () {
+        try {
+          var ab = new Uint8Array(r.result), R = /\.pdf$/i.test(f.name) ? parse(await pdfLinhas(ab)) : parseXls(ab);
+          if (!R.clientes.length) { alert('Não encontrei compras de funcionários neste arquivo. Use o relatório "Contas a Receber Liquidadas – Por Cliente" (PDF).'); return; }
+          IMP = { arq: f.name, C: R.clientes }; tela();
+        } catch (e) { console.error(e); alert('❌ Não consegui ler o arquivo: ' + (e.message || e)); }
+      };
+      r.readAsArrayBuffer(f);
+    };
+    inp.click();
+  };
+  function tela() {
+    var P = pessoas(), mapa = DB.go(KM) || {}, JA = jaImportados(), mes = +el('fl-mes').value, ano = +el('fl-ano').value;
+    if (!el('modal-vcimp')) document.body.insertAdjacentHTML('beforeend', '<div class="modal-bg" id="modal-vcimp" style="z-index:1300;"><div class="modal" style="max-width:980px;"><div class="modal-header"><span class="modal-title">📥 Importar vale compra</span><button class="modal-close" onclick="closeModal(\'modal-vcimp\')">×</button></div><div id="vci-corpo"></div></div></div>');
+    var tot = 0, n = 0;
+    var linhas = IMP.C.map(function (c, i) {
+      var novos = c.itens.filter(function (it) { return !JA[it.doc]; }), vNovo = Math.round(novos.reduce(function (s, it) { return s + it.valor; }, 0) * 100) / 100, sug = novos.length ? sugerir(c, P, mapa) : '';
+      c._novos = novos; c._v = vNovo; if (sug) { tot += vNovo; n++; }
+      var aviso = c.totRel != null && Math.abs(c.totRel - c.total) > 0.01 ? '<div style="font-size:11px;color:#c62828;">⚠️ total do relatório R$ ' + brl(c.totRel) + ' ≠ soma lida R$ ' + brl(c.total) + '</div>' : '';
+      return '<tr><td><b>' + esc(c.nome) + '</b><div style="font-size:11px;color:var(--gray-500);">cód. ' + esc(c.cod) + (c.loja ? ' · ' + esc(c.loja) : '') + '</div>' + aviso + '</td>' +
+        '<td style="text-align:center;">' + c.itens.length + '</td><td style="text-align:right;"><b>R$ ' + brl(vNovo) + '</b>' + (novos.length < c.itens.length ? '<div style="font-size:11px;color:#b26a00;">' + (c.itens.length - novos.length) + ' compra(s) já importada(s)</div>' : '') + '</td>' +
+        '<td>' + (novos.length ? '<select class="vci-p" data-i="' + i + '" onchange="vcTotal()" style="max-width:330px;"><option value="">— não lançar —</option>' + P.map(function (p) { return '<option value="' + esc(p.k) + '"' + (p.k === sug ? ' selected' : '') + '>' + esc(p.n) + ' · ' + p.g + '</option>'; }).join('') + '</select>' : '<span style="color:var(--gray-400);font-size:12px;">tudo já importado</span>') + '</td></tr>';
+    }).join('');
+    el('vci-corpo').innerHTML = '<div style="font-size:12.5px;color:var(--gray-600);margin-bottom:8px;line-height:1.5;">Arquivo <b>' + esc(IMP.arq) + '</b> · ' + IMP.C.length + ' funcionário(s) no relatório. ' +
+      'Vai lançar <b>Vale compra</b> na competência <b>' + MESES[mes] + '/' + ano + '</b> (a escolhida na tela de lançamentos). Confira a quem cada nome pertence — quem ficar "não lançar" (ex.: sócios ou quem não é funcionário) é ignorado.</div>' +
+      '<div style="max-height:52vh;overflow:auto;"><table class="table" style="font-size:12.5px;width:100%;"><thead><tr><th>No relatório</th><th>Compras</th><th style="text-align:right;">Valor a descontar</th><th>Funcionário no sistema</th></tr></thead><tbody>' + linhas + '</tbody></table></div>' +
+      '<div id="vci-tot" style="margin-top:8px;font-size:13px;"></div>' +
+      '<div class="modal-footer"><button class="btn btn-outline" onclick="closeModal(\'modal-vcimp\')">Cancelar</button><button class="btn btn-primary" onclick="vcGravar()">✅ Lançar vale compra</button></div>';
+    vcTotal();
+    if (typeof openModal === 'function') openModal('modal-vcimp'); else el('modal-vcimp').classList.add('open');
+  }
+  window.vcTotal = function () {
+    var t = 0, n = 0; document.querySelectorAll('#vci-corpo .vci-p').forEach(function (s) { if (s.value) { t += IMP.C[+s.dataset.i]._v; n++; } });
+    el('vci-tot').innerHTML = 'Será lançado: <b>' + n + '</b> funcionário(s) · total <b>R$ ' + brl(t) + '</b>';
+  };
+  window.vcGravar = function () {
+    var mes = +el('fl-mes').value, ano = +el('fl-ano').value, L = DB.g(FL), mapa = Object.assign({}, DB.go(KM) || {}), n = 0, t = 0, usados = {}, dup = '';
+    var sel = Array.prototype.filter.call(document.querySelectorAll('#vci-corpo .vci-p'), function (s) { return s.value; });
+    sel.forEach(function (s) { if (usados[s.value]) dup = s.selectedOptions[0].text; usados[s.value] = 1; });
+    if (dup && !confirm('O mesmo funcionário foi escolhido para mais de um nome do relatório (' + dup + '). Os valores serão somados em lançamentos separados. Continuar?')) return;
+    document.querySelectorAll('#vci-corpo .vci-p').forEach(function (s) { var c = IMP.C[+s.dataset.i]; if (s.value) mapa[nrm(c.nome)] = s.value; });
+    sel.forEach(function (s) {
+      var c = IMP.C[+s.dataset.i], pk = s.value, p = pk[0] === 'f' ? DB.g('funcionarios').find(function (x) { return 'f:' + x.id === pk; }) : DB.g('colab-ext').find(function (x) { return 'x:' + x.id === pk; });
+      if (!c._novos.length || !(c._v > 0)) return;
+      var ds = c._novos.map(function (i) { return i.emi; }).sort(function (a, b) { return a.split('/').reverse().join('').localeCompare(b.split('/').reverse().join('')); });
+      L.push({ id: uid(), pk: pk, mes: mes, ano: ano, tipo: 'vc', valor: c._v, nome: (p || {}).n || c.nome, cpf: (p || {}).cpf || '',
+        desc: (c._novos.length + ' COMPRA' + (c._novos.length > 1 ? 'S' : '') + ' ' + ds[0].slice(0, 5) + (ds.length > 1 ? ' A ' + ds[ds.length - 1].slice(0, 5) : '') + (c.loja ? ' · ' + c.loja : '')).toLocaleUpperCase('pt-BR'),
+        data: (c._novos[0].pag || '').split('/').reverse().join('-'), criado: new Date().toISOString(), vcDocs: c._novos.map(function (i) { return i.doc; }), vcOrigem: IMP.arq });
+      n++; t += c._v;
+    });
+    DB.s(FL, L); DB.so(KM, mapa);
+    closeModal('modal-vcimp'); if (window.flRender) flRender();
+    toast('📥 Vale compra lançado: ' + n + ' funcionário(s) · R$ ' + brl(t));
+  };
+  // botão na tela de lançamentos da folha
+  var _ab = window.flAbrir;
+  if (typeof _ab === 'function') window.flAbrir = function () {
+    var r = _ab.apply(this, arguments);
+    if (!el('vci-btn')) { var b = document.querySelector('#modal-folha-lanc button[onclick="flExportar()"]'); if (b) b.insertAdjacentHTML('beforebegin', '<button class="btn btn-outline" id="vci-btn" onclick="vcImportar()" title="Relatório Contas a Receber Liquidadas – Por Cliente (PDF)">📥 Importar vale compra</button>'); }
+    return r;
+  };
 })();
 </script>
 
