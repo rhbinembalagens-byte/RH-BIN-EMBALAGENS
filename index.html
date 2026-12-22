@@ -7049,8 +7049,8 @@ function gerarTemplateAniversariantes(mes) {
     var foto     = fotoStoreGet(f.id);
 
     var fotoHtml = foto
-      ? '<img src="' + foto + '" style="width:72px;height:72px;border-radius:50%;object-fit:cover;border:3px solid rgba(255,255,255,0.9);display:block;margin:0 auto 8px;box-shadow:0 2px 8px rgba(0,0,0,.15);">'
-      : '<div style="width:72px;height:72px;border-radius:50%;background:#7a1215;display:flex;align-items:center;justify-content:center;font-size:24pt;font-weight:700;color:#fff;margin:0 auto 8px;border:3px solid rgba(255,255,255,0.9);box-shadow:0 2px 8px rgba(0,0,0,.15);">' + (partes[0]||'?')[0].toUpperCase() + '</div>';
+      ? '<img src="' + foto + '" style="width:130px;height:130px;border-radius:50%;object-fit:cover;border:4px solid #c9a44c;display:block;margin:0 auto 12px;box-shadow:0 3px 10px rgba(0,0,0,.15);">'
+      : '<div style="width:130px;height:130px;border-radius:50%;background:#7a1215;display:flex;align-items:center;justify-content:center;font-size:40pt;font-weight:700;color:#fff;margin:0 auto 12px;border:4px solid #c9a44c;box-shadow:0 3px 10px rgba(0,0,0,.15);">' + (partes[0]||'?')[0].toUpperCase() + '</div>';
 
     return '<div class="card">' +
       fotoHtml +
@@ -7068,19 +7068,21 @@ function gerarTemplateAniversariantes(mes) {
     '<title>Aniversariantes ' + MESES[mes-1] + ' ' + ano + (bdayDepNome() ? ' - ' + bdayDepNome() : '') + '</title>' +
     '<style>' +
       '*{box-sizing:border-box;margin:0;padding:0;}' +
-      'body{font-family:Calibri,Arial,sans-serif;background:#a8dfc0;min-height:100vh;padding:22px 26px;}' +
-      '.pg{background:linear-gradient(140deg,#d4f0e0 0%,#a8dfc0 50%,#c8e8f5 100%);min-height:100vh;padding:22px 26px;border-radius:8px;}' +
-      '.hdr{text-align:center;margin-bottom:18px;}' +
-      '.title{font-size:18pt;font-weight:700;color:#7a1215;}' +
-      '.sub{font-size:11pt;color:#8a5a12;margin-top:4px;}' +
-      '.grid{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;}' +
-      '.card{background:rgba(255,255,255,0.60);border:1px solid rgba(255,255,255,0.85);border-radius:14px;padding:12px 10px;text-align:center;width:150px;flex-shrink:0;box-shadow:0 2px 8px rgba(0,0,0,.08);}' +
-      '.card-nome{font-weight:700;font-size:9pt;color:#7a1215;line-height:1.25;margin-bottom:3px;letter-spacing:.2px;}' +
-      '.card-dep{font-size:7.5pt;color:#3d8b6a;margin-bottom:4px;}' +
-      '.card-data{font-size:10pt;font-weight:700;color:#e65100;}' +
-      '.ftr{margin-top:14px;text-align:center;font-size:8pt;color:#5a9a7a;}' +
+      'body{font-family:Calibri,Arial,sans-serif;background:#fff;min-height:100vh;padding:18px 22px;}' +
+      '.pg{background:#fff;min-height:100vh;padding:22px 26px;border:2px solid #c9a44c;border-radius:12px;}' +
+      '.hdr{text-align:center;margin-bottom:14px;}' +
+      '.title{font-size:26pt;font-weight:700;color:#7a1215;}' +
+      '.sub{font-size:12pt;color:#8a5a12;margin-top:4px;}' +
+      '.msg{max-width:860px;margin:12px auto 20px;padding:14px 22px;background:#fdf8ee;border-left:5px solid #c9a44c;border-radius:8px;font-size:13pt;line-height:1.55;color:#4a3a2a;text-align:center;font-style:italic;}' +
+      '.msg b{color:#7a1215;font-style:normal;}' +
+      '.grid{display:flex;flex-wrap:wrap;gap:16px;justify-content:center;}' +
+      '.card{background:#fff;border:2px solid #ead9b5;border-top:5px solid #7a1215;border-radius:16px;padding:18px 14px;text-align:center;width:210px;flex-shrink:0;box-shadow:0 3px 12px rgba(0,0,0,.08);page-break-inside:avoid;break-inside:avoid;}' +
+      '.card-nome{font-weight:700;font-size:13pt;color:#7a1215;line-height:1.25;margin-bottom:4px;letter-spacing:.2px;}' +
+      '.card-dep{font-size:10pt;color:#8a5a12;margin-bottom:6px;}' +
+      '.card-data{font-size:13pt;font-weight:700;color:#e65100;}' +
+      '.ftr{margin-top:18px;text-align:center;font-size:8.5pt;color:#999;}' +
       '@media print{' +
-        'html,body{background:#a8dfc0!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}' +
+        'html,body{background:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}' +
         '.pg{min-height:unset;}' +
         '@page{margin:.8cm;size:A4 landscape;}' +
       '}' +
@@ -7090,6 +7092,7 @@ function gerarTemplateAniversariantes(mes) {
         '<div class="title">&#127873; Parabéns, Aniversariantes!</div>' +
         '<div class="sub">' + MESES[mes-1] + ' ' + ano + (bdayDepNome() ? ' &nbsp;|&nbsp; ' + bdayDepNome() : '') + ' &nbsp;|&nbsp; Com carinho, família BIN Embalagens &#128149;</div>' +
       '</div>' +
+      '<div class="msg">Este mês celebramos a vida de quem faz a diferença todos os dias! &#127881;<br>Desejamos a cada aniversariante de <b>' + MESES[mes-1] + '</b> um novo ano cheio de saúde, alegria, paz e muitas conquistas. Obrigado por fazer parte da nossa história. <b>Feliz aniversário!</b> &#127874;</div>' +
       '<div class="grid">' + cards + '</div>' +
       '<div class="ftr">Sistema de RH &nbsp;&#183;&nbsp; ' + new Date().toLocaleDateString('pt-BR') + '</div>' +
     '</div>' +
@@ -15045,6 +15048,11 @@ function abrirManual() {
         <li><strong>🎁 Vale-presente:</strong> <em>Quem recebe</em> (data de referência, total confirmado, a confirmar, próximo marco, Excel), <em>Marcos do ano</em> (quem completa 3, 6 ou 10 anos no ano) e <em>Regra</em> (3 anos R$ 100 · 6 anos R$ 200 · 10 anos R$ 350, editável). Cada pessoa recebe a maior faixa completada, sem somar.</li>
         <li><strong>✏️ Ajuste por pessoa:</strong> início considerado, situação (Confirmado, Confirmar, Empresário(a), Não entra) e observação. Use para quem saiu e voltou: menos de 1 ano fora mantém o início original; 1 ano ou mais conta do retorno. "↺ Usar o cadastro" desfaz o ajuste. O cadastro do funcionário não é alterado.</li>
         <li>Os inícios, situações e observações da planilha <em>Vale-presente por tempo de casa</em> (22/12/2026) já vêm lançados. Quem tem cargo de empresário(a) fica fora do vale automaticamente.</li>
+      </ul>`],
+    ['s34', '34. 🎂 Template de aniversariantes do mês', `
+      <ul>
+        <li>Em <strong>Funcionários › 🎂 Aniversariantes</strong>, filtro de mês › <em>🎁 Gerar Template</em>: agora com <strong>fundo branco</strong>, cartões e fotos maiores (moldura dourada) e uma <strong>mensagem de parabéns</strong> aos aniversariantes do mês, logo abaixo do título.</li>
+        <li>Continua saindo em A4 paisagem, pronto para imprimir ou salvar em PDF e compartilhar. O filtro de departamento continua valendo.</li>
       </ul>`]
   ];
   var html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -15068,7 +15076,7 @@ td{padding:8px 14px;border-bottom:1px solid #eee;vertical-align:top;}
 @media print{body{background:#fff;}.btn-print,.indice{display:none;}.sec{box-shadow:none;border:1px solid #eee;page-break-inside:avoid;}
 .topo,th,.sec h2{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
 </style></head><body>
-<div class="topo"><div><h1>📘 Manual do Sistema de RH</h1><p>${emp} · Guia de uso · Versão 5.2 · atualizado em 22/12/2026</p></div>
+<div class="topo"><div><h1>📘 Manual do Sistema de RH</h1><p>${emp} · Guia de uso · Versão 5.3 · atualizado em 22/12/2026</p></div>
 <button class="btn-print" onclick="window.print()">🖨️ Exportar PDF</button></div>
 <div class="container"><div class="indice"><h2>📋 Índice</h2><div class="indice-grid">
 ${secoes.map(function (x) { return '<a href="#' + x[0] + '">' + x[1] + '</a>'; }).join('')}
