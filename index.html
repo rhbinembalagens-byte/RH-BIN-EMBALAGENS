@@ -14964,6 +14964,71 @@ function abrirManual() {
         <li>Os PDFs ficam na pasta do funcionário no Drive, sem compartilhar. 5 tentativas erradas bloqueiam o CPF por 1 hora. Sem custo (não usa a Autentique).</li>
         <li>Quem está sem CPF ou sem data de nascimento no cadastro aparece como ⚠️ — complete o cadastro e clique em <em>🌐 Publicar pendentes</em>.</li>
         <li><strong>🖨️ Cartaz com QR Code:</strong> gera um cartaz A4 com o QR Code do portal e o passo a passo, para colar nas lojas.</li>
+      </ul>`],
+    ['s22', '22. 🗓️ Escala do mural (e dias do pedido de benefícios)', `
+      <ul>
+        <li>Menu <strong>Escala do mural</strong>: uma escala por loja/equipe (hoje: Loja 2, 3, 4, 5, 8, 9, 10, Estoque, Administrativo e Gerentes). Em <em>⚙️ Configurar equipe e regras</em> ficam o horário, os dias em que a loja fecha, se fecha nos feriados e, para cada pessoa, o padrão de segunda a sábado: Normal, Folga, Sai 2h antes, Entra 2h depois ou Outra unidade.</li>
+        <li><strong>Rodízio</strong> (ex.: sábado): escolha o dia, a data de início e a ordem; na semana da pessoa ela folga no dia do rodízio.</li>
+        <li><strong>Mês a mês:</strong> clique num dia para alterar só aquele dia ou trocar a folga da semana. Férias lançadas aparecem sozinhas. <em>🖨️ Imprimir mural</em> gera a folha A4 para o quadro de avisos.</li>
+        <li><strong>📦 Pedido de benefícios:</strong> marque <em>Usar esta escala para contar os dias do pedido</em> (com as datas de vigência). No Gerar Compra, os dias de quem está na escala vêm dela (folga, domingo, feriado, férias e afastamento não contam) e a linha mostra “🗓️ Loja X (mural)”. Fora da vigência vale a escala do cadastro.</li>
+        <li>Pessoas sem vínculo com o cadastro aparecem no mural, mas não entram no pedido. Vincule em ⚙️ Configurar.</li>
+      </ul>`],
+    ['s23', '23. 📈 Indicadores', `
+      <ul>
+        <li>Menu <strong>Indicadores</strong>, com período (de/até), departamento, vínculo e situação. Todas as abas têm ⬇️ Excel e 🖨️ Imprimir.</li>
+        <li><strong>Frequência e disciplina</strong> (abas Por departamento, Por funcionário e Mês a mês): atrasos, saídas antecipadas, faltas (só dias), atestados, advertências, suspensões e absenteísmo. Dados por <em>📥 Importar planilha</em> (relatório r06 do Pontotel), <em>📊 Puxar da folha</em> (escolha o período) ou <em>➕ Lançar ocorrência</em>; as advertências emitidas entram sozinhas.</li>
+        <li><strong>👥 Admissões e desligamentos:</strong> quadro no início e no fim, admissões, desligamentos, saldo e turnover mês a mês e por departamento, com a lista de admitidos e de desligados (tempo de casa e motivo). Efetivação de agência/sem registro para CLT aparece à parte e não conta como demissão nem admissão.</li>
+        <li><strong>💰 Faturamento:</strong> faturamento por loja e mês (lançado em Departamentos › Dimensionamento), variação em relação ao mês anterior, participação de cada loja e faturamento por colaborador.</li>
+        <li>Para a visão por loja ficar certa, mantenha o <strong>departamento</strong> e a <strong>data de desligamento</strong> preenchidos no cadastro.</li>
+      </ul>`],
+    ['s24', '24. 🏅 Treinamentos — certificados, evolução e convites', `
+      <ul>
+        <li><strong>🏅 Certificados:</strong> escolha o treinamento e marque os colaboradores; certificado A4 paisagem no modelo BIN, só frente ou frente e verso (conteúdo programático). A logo e as assinaturas ficam na configuração do modelo.</li>
+        <li><strong>📈 Evolução:</strong> horas e certificados de cada pessoa, nível de evolução e observações por treinamento, e a ficha de evolução para imprimir.</li>
+        <li><strong>📨 Convite:</strong> com o Apps Script configurado, cada pessoa recebe um link pelo WhatsApp e responde Confirmo / Não poderei; <em>🔄 Atualizar respostas</em> traz as respostas. <em>📋 Lista de presença</em> sai com quem confirmou. Não usa a Autentique.</li>
+      </ul>`],
+    ['s25', '25. 📁 Documentos admissionais — novidades', `
+      <ul>
+        <li><strong>📦 Em lote por departamento:</strong> marque os documentos e os funcionários; <em>⬇️ Baixar PDFs</em> gera um PDF por pessoa (num .zip) ou <em>📲 Enviar para assinatura digital</em> abre a campanha já preenchida.</li>
+        <li><strong>📑 Aditivo – Jornada 5x2 (EC 141/2026):</strong> sindicato, vigência e horários (intervalo de 01:12h), com opção de citar as folgas de cada pessoa pela escala.</li>
+        <li><strong>🤝 Contrato de Trabalho Temporário (Agência):</strong> Lei 6.019/74, com os dados da agência (ficam guardados), motivo, término e número de vias; o salário de quem é de agência vem do valor combinado no cadastro.</li>
+        <li>Todos funcionam em juntar, Em branco, lote e assinatura digital.</li>
+      </ul>`],
+    ['s26', '26. ✉️ Assinatura digital por WhatsApp ou e-mail', `
+      <ul>
+        <li>No painel <strong>📲 Enviar para assinatura</strong>, escolha <em>💬 WhatsApp</em> ou <em>✉️ E-mail</em> (o e-mail vem do cadastro e pode ser corrigido).</li>
+        <li>Nas <strong>campanhas</strong>, <em>Enviar por</em>: WhatsApp, E-mail ou “WhatsApp; sem WhatsApp → e-mail”. A coluna Contato mostra o canal usado.</li>
+        <li>Os documentos assinados ficam no Drive em <em>RH BIN Embalagens › Funcionários › NOME</em>, terminando em “- ASSINADO.pdf”, e na pastinha do funcionário (CLT). Para gravar na hora, use <em>🔄 Atualizar situação</em>.</li>
+        <li>Cada documento consome 1 crédito da Autentique, qualquer que seja o canal. O Apps Script precisa estar na versão mais recente.</li>
+      </ul>`],
+    ['s27', '27. 👨‍👩‍👧 Dependentes e 🏦 Conta bancária no cadastro', `
+      <ul>
+        <li>Aba <strong>Dependentes</strong> no cadastro do funcionário: nome, nascimento, CPF, parentesco, salário-família e IRRF (até quando), plano de saúde. <em>📥 Importar PDF de dependentes</em> lê o relatório da folha (Domínio). Salário-família vencido aparece em vermelho.</li>
+        <li>Aba <strong>🏦 Conta bancária</strong>: banco, tipo, agência, conta, dígito e PIX. É a única opção de conta no cadastro; a planilha de pagamento do banco usa esta conta (só contas Itaú entram no arquivo do Itaú).</li>
+      </ul>`],
+    ['s28', '28. 🗳️ Pesquisa de Clima (avaliação dos gerentes)', `
+      <ul>
+        <li>Menu <strong>Pesquisa de Clima</strong>: perguntas por tema (escala de 1 a 5 + “não sei”), nota de 0 a 10 e perguntas abertas, tudo editável; lojas e gerentes avaliados.</li>
+        <li><strong>💾 Salvar e publicar</strong> → <strong>📲 Enviar pelo WhatsApp</strong>: link geral, link por loja (para o grupo da loja) ou envio <strong>um por um</strong> para cada funcionário, marcando para quem já foi enviado (os gerentes ficam de fora).</li>
+        <li><strong>Sigilo:</strong> o link é o mesmo para todos da loja; a pessoa escolhe se identificar ou não; só o RH vê as respostas e o relatório da diretoria nunca mostra nomes.</li>
+        <li><strong>🔄 Buscar respostas</strong> → Resultados por loja, tema, pergunta e gerente, comentários, 🖨️ Relatório para a diretoria e ⬇️ Excel. Lojas com menos de 3 respostas aparecem com ⚠️.</li>
+      </ul>`],
+    ['s29', '29. 🧾 Recibos — descontos parcelados e 13º', `
+      <ul>
+        <li><strong>Recibo de Adiantamento › 🗂️ Descontos parcelados:</strong> lance o funcionário, a descrição, o valor total, o número de parcelas (sem limite) e o mês da 1ª. Cada parcela entra sozinha no (−) Desconto do adiantamento do mês dela (individual e por grupo). Valor digitado à mão prevalece. ⏹ encerra as próximas; 🗑 exclui.</li>
+        <li><strong>Recibo da 2ª parcela do 13º:</strong> abate automaticamente a 1ª parcela gerada no sistema no mesmo ano.</li>
+        <li><strong>Relatório mensal para a diretoria:</strong> sem a coluna Comp. Salário; em <em>📦 Pedidos de benefícios do mês</em> dá para desmarcar um pedido refeito para não somar em dobro (o pedido não é apagado).</li>
+      </ul>`],
+    ['s30', '30. 🔁 Agência / Sem registro que vira CLT', `
+      <ul>
+        <li>Quem foi <strong>efetivado CLT</strong> ou <strong>encerrado</strong> sai das listas de agência/sem registro (importação de farmácia, planilha de horas, quebra de caixa, uniforme e assinatura digital).</li>
+        <li>Os lançamentos da folha de quem foi efetivado passam sozinhos, a partir do mês da efetivação, para o cadastro CLT da pessoa (sem duplicar e sem apagar nada).</li>
+        <li>No arquivo de lançamentos de Agência / Sem registro entram os ativos e, no mês em que saíram, quem ainda tem lançamento do tempo de agência.</li>
+      </ul>`],
+    ['s31', '31. 🛠️ Atualizações do sistema e deste manual', `
+      <ul>
+        <li>Toda atualização do sistema é registrada neste manual (nova seção ou ajuste da seção do menu), com a versão e a data no topo.</li>
+        <li>Depois de subir um <em>index.html</em> novo no GitHub, aperte <strong>Ctrl+F5</strong> para o navegador carregar a versão nova. Quando a atualização envolver o Apps Script, cole o código novo e publique uma <strong>nova versão</strong> da implantação.</li>
       </ul>`]
   ];
   var html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -14987,7 +15052,7 @@ td{padding:8px 14px;border-bottom:1px solid #eee;vertical-align:top;}
 @media print{body{background:#fff;}.btn-print,.indice{display:none;}.sec{box-shadow:none;border:1px solid #eee;page-break-inside:avoid;}
 .topo,th,.sec h2{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
 </style></head><body>
-<div class="topo"><div><h1>📘 Manual do Sistema de RH</h1><p>${emp} · Guia de uso · Versão 4.2 · atualizado em 04/12/2026</p></div>
+<div class="topo"><div><h1>📘 Manual do Sistema de RH</h1><p>${emp} · Guia de uso · Versão 5.0 · atualizado em 22/12/2026</p></div>
 <button class="btn-print" onclick="window.print()">🖨️ Exportar PDF</button></div>
 <div class="container"><div class="indice"><h2>📋 Índice</h2><div class="indice-grid">
 ${secoes.map(function (x) { return '<a href="#' + x[0] + '">' + x[1] + '</a>'; }).join('')}
