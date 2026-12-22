@@ -15029,6 +15029,14 @@ function abrirManual() {
       <ul>
         <li>Toda atualização do sistema é registrada neste manual (nova seção ou ajuste da seção do menu), com a versão e a data no topo.</li>
         <li>Depois de subir um <em>index.html</em> novo no GitHub, aperte <strong>Ctrl+F5</strong> para o navegador carregar a versão nova. Quando a atualização envolver o Apps Script, cole o código novo e publique uma <strong>nova versão</strong> da implantação.</li>
+      </ul>`],
+    ['s32', '32. 📄 Registro de participação com aproveitamento por tema', `
+      <ul>
+        <li>Em <strong>Treinamentos › 🏅 Certificados</strong>, no quadro <em>Documento</em>, escolha <strong>📄 Registro de participação</strong>. A frente sai no mesmo modelo do certificado, com o título <em>REGISTRO DE PARTICIPAÇÃO</em> ("Registramos que … participou do …").</li>
+        <li>No <strong>verso</strong> sai o aproveitamento de cada tema da pessoa: Aprendizagem, Aplicação, barra com o % do tema e (opcional) a devolutiva — mais o aproveitamento geral, ponto forte e tema a desenvolver. Desmarque <em>mostrar devolutiva</em> se não quiser que ela apareça.</li>
+        <li><strong>📥 Importar avaliação (planilha):</strong> escolha a planilha de avaliação (aba <em>Notas</em>, notas de 1 a 3 por avaliadora). O sistema calcula como a planilha: % = (média − 1) ÷ 2; tema só conta com todas as notas; limites da aba Início (aprendizagem 80%, aplicação 75%). Confira a quem cada linha pertence no cadastro e clique em ✅ Gravar. As observações das avaliadoras não são importadas.</li>
+        <li>A avaliação da <em>Trilha de Treinamentos – Gerência</em> (planilha de 22/12/2026) já vem lançada para Hellen, Lenita, Itamaisa, Janilly, Marta, Emelly, Thayna, Martha e Michael. Bruno Ícaro ainda não tem notas.</li>
+        <li>O 🏅 Certificado de conclusão continua igual — basta deixar marcado <em>Certificado de conclusão</em>.</li>
       </ul>`]
   ];
   var html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -15052,7 +15060,7 @@ td{padding:8px 14px;border-bottom:1px solid #eee;vertical-align:top;}
 @media print{body{background:#fff;}.btn-print,.indice{display:none;}.sec{box-shadow:none;border:1px solid #eee;page-break-inside:avoid;}
 .topo,th,.sec h2{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
 </style></head><body>
-<div class="topo"><div><h1>📘 Manual do Sistema de RH</h1><p>${emp} · Guia de uso · Versão 5.0 · atualizado em 22/12/2026</p></div>
+<div class="topo"><div><h1>📘 Manual do Sistema de RH</h1><p>${emp} · Guia de uso · Versão 5.1 · atualizado em 22/12/2026</p></div>
 <button class="btn-print" onclick="window.print()">🖨️ Exportar PDF</button></div>
 <div class="container"><div class="indice"><h2>📋 Índice</h2><div class="indice-grid">
 ${secoes.map(function (x) { return '<a href="#' + x[0] + '">' + x[1] + '</a>'; }).join('')}
@@ -29478,6 +29486,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   };
   function contar() { var n = Object.keys(MARC).length; el('ct-n').innerHTML = '<strong>' + n + '</strong> colaborador(es) selecionado(s) para o certificado' + (n ? ' · a seleção fica salva neste treinamento ao imprimir' : ''); }
   window.rhCertMarca = function (c) { if (c.checked) MARC[c.dataset.k] = 1; else delete MARC[c.dataset.k]; contar(); };
+  window.rhCertMarcados = function () { return MARC; };
   window.rhCertTodos = function (v) { document.querySelectorAll('#ct-tab .ct-ck').forEach(function (c) { c.checked = v; rhCertMarca(c); }); };
   window.rhCertSalvarDados = async function () { if (!T()) return; await salvarTrein(TID, { cert: dadosTela() }); toast('Dados do certificado salvos ✅'); };
   window.rhCertSalvarModelo = function () {
@@ -32105,6 +32114,278 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       '<h1>' + tit + '</h1><div class="m">Período ' + (M.length ? mTxt(M[0]) + ' a ' + mTxt(M[M.length - 1]) : '') + (filtros().dep ? ' · ' + esc(filtros().dep) : '') + (filtros().g ? ' · ' + esc(filtros().g) : '') + ' · emitido em ' + new Date().toLocaleDateString('pt-BR') + '</div>' +
       el('ind-kp').innerHTML + '<div>' + el('ind-corpo').innerHTML + '</div></body></html>';
     if (window.rhCertImpr) rhCertImpr(html); else if (typeof _abrirDocSimples === 'function') _abrirDocSimples(html, tit);
+  };
+})();
+</script>
+
+<script>
+/* ═══════ 📄 REGISTRO DE PARTICIPAÇÃO + APROVEITAMENTO POR TEMA (Treinamentos › 🏅 Certificados) ═══════
+   • Mesmo modelo do certificado (A4 paisagem). Frente: "REGISTRO DE PARTICIPAÇÃO". Verso: aproveitamento de cada tema.
+   • 📥 Importar avaliação: lê a planilha "BIN_Avaliacao_Gerente" (aba Notas, notas 1 a 3 por avaliadora) e grava no
+     treinamento (campo aval): por pessoa e tema → aprendizagem, aplicação, aproveitamento e devolutiva.
+     Regras da planilha: % = (média − 1) ÷ 2; tema concluído só com todas as notas; limites da aba Início
+     (aprendizagem 80%, aplicação 75%). Observações das avaliadoras não são importadas.
+*/
+(function () {
+  var KT = 'treinamentos', MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  function el(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function nrm(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function pct(v) { return v == null || isNaN(v) ? '—' : Math.round(v * 100) + '%'; }
+  function TID() { return (el('ct-tr') || {}).value || ''; }
+  function T() { return DB.g(KT).find(function (x) { return x.id === TID(); }) || null; }
+  async function salvarTrein(id, campos) {
+    var L = DB.g(KT), i = L.findIndex(function (x) { return x.id === id; }); if (i === -1) return;
+    L[i] = Object.assign({}, L[i], campos);
+    if (typeof _mtSalvarLista === 'function') await _mtSalvarLista('treinamentos', L); else DB.s(KT, L);
+  }
+  function pessoas() {
+    var L = [];
+    DB.g('funcionarios').forEach(function (f) { if (f._ext) return; L.push({ k: 'f:' + f.id, n: f.n || '', car: f.car || '', dep: window.rhDeptoDe ? rhDeptoDe(f) : '', desl: f.st === 'Desligado' }); });
+    DB.g('colab-ext').forEach(function (c) { L.push({ k: 'x:' + c.id, n: c.n || '', car: c.car || '', dep: window.rhDeptoDe ? rhDeptoDe(c) : '', desl: (c.st || 'Ativo') !== 'Ativo' }); });
+    return L.sort(function (a, b) { return a.n.localeCompare(b.n, 'pt-BR'); });
+  }
+
+  // ── cálculo (regras da planilha) ──
+  function devolutiva(apr, apl, lim) { if (apr == null || apl == null) return 'Pendente'; if (apr < lim.apr) return 'Repescagem'; if (apl < lim.apl) return 'Prática orientada'; return 'Acompanhamento prático'; }
+  function calcPessoa(temas, lim) {
+    var sA = 0, nA = 0, sP = 0, nP = 0, sT = 0, nT = 0, conc = 0;
+    temas.forEach(function (t) {
+      if (!t.ok) return; conc++;
+      sA += t.sA; nA += t.nA; sP += t.sP; nP += t.nP; sT += t.sA + t.sP; nT += t.nA + t.nP;
+    });
+    var f = function (s, n) { return n ? (s / n - 1) / 2 : null; };
+    var o = { apr: f(sA, nA), apl: f(sP, nP), res: f(sT, nT), conc: conc, total: temas.length };
+    o.dev = conc ? devolutiva(o.apr, o.apl, lim) : 'Pendente';
+    return o;
+  }
+  // lê a planilha: retorna { lim, avaliadoras, grupos:[{chave, nome, loja, temas:[…]}] }
+  function lerPlanilha(ab) {
+    var wb = XLSX.read(ab, { type: 'array' }), lim = { apr: 0.8, apl: 0.75 };
+    var ini = wb.SheetNames.find(function (n) { return /inicio/i.test(nrm(n)); });
+    if (ini) XLSX.utils.sheet_to_json(wb.Sheets[ini], { header: 1, raw: true, defval: '' }).forEach(function (r) {
+      var a = nrm(r[0]), v = parseFloat(String(r[1]).replace(',', '.')); if (!(v > 0 && v <= 1)) return;
+      if (/LIMITE APRENDIZAGEM/.test(a)) lim.apr = v; if (/LIMITE APLICACAO/.test(a)) lim.apl = v;
+    });
+    var sn = wb.SheetNames.find(function (n) { return /^NOTAS/.test(nrm(n)); }) || wb.SheetNames.find(function (n) {
+      var A = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '' }).slice(0, 8); return A.some(function (r) { var h = r.map(nrm); return h.indexOf('TEMA') !== -1 && h.indexOf('DIMENSAO') !== -1; });
+    });
+    if (!sn) throw new Error('Não encontrei a aba "Notas" (colunas Gerente, Tema, Dimensão e as notas das avaliadoras).');
+    var A = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: true, defval: '' }), hi = -1;
+    for (var i = 0; i < Math.min(12, A.length); i++) { var h = A[i].map(nrm); if (h.indexOf('TEMA') !== -1 && h.indexOf('DIMENSAO') !== -1) { hi = i; break; } }
+    if (hi < 0) throw new Error('Não encontrei o cabeçalho da aba Notas.');
+    var H = A[hi].map(nrm), c = function (re) { return H.findIndex(function (x) { return re.test(x); }); };
+    var cN = c(/^N/), cG = c(/^GERENTE/), cL = c(/^LOJA/), cNT = c(/^N TEMA|^NO TEMA/), cT = c(/^TEMA$/), cD = c(/^DIMENSAO/), cP = c(/^PERGUNTA/), cM = c(/^MEDIA/);
+    if (cG < 0 || cT < 0 || cD < 0 || cM < 0) throw new Error('Colunas Gerente / Tema / Dimensão / Média não encontradas na aba Notas.');
+    var cAv = []; for (var j = Math.max(cP, cD) + 1; j < cM; j++) if (H[j]) cAv.push(j);
+    var avaliadoras = cAv.map(function (j) { return String(A[hi][j]).trim(); });
+    var G = {}, ordem = [];
+    A.slice(hi + 1).forEach(function (r) {
+      var nome = String(r[cG] || '').trim(), tema = String(r[cT] || '').trim(); if (!nome || !tema) return;
+      var key = String(cN >= 0 ? r[cN] : '') + '|' + nrm(nome) + '|' + nrm(r[cL]);
+      if (!G[key]) { G[key] = { chave: key, nome: nome, loja: String(r[cL] || '').trim(), T: {}, ord: [] }; ordem.push(key); }
+      var g = G[key], nt = cNT >= 0 ? parseInt(r[cNT], 10) : NaN, tk = nrm(tema);
+      if (!g.T[tk]) { g.T[tk] = { n: null, tema: tema, sA: 0, nA: 0, sP: 0, nP: 0, falta: 0 }; g.ord.push(tk); }
+      var t = g.T[tk]; if (nt > 0) t.n = nt;
+      var apr = /APREND/.test(nrm(r[cD]));
+      cAv.forEach(function (j) { var v = parseFloat(String(r[j]).replace(',', '.')); if (v >= 1 && v <= 3) { if (apr) { t.sA += v; t.nA++; } else { t.sP += v; t.nP++; } } else t.falta++; });
+    });
+    var grupos = ordem.map(function (k) {
+      var g = G[k], temas = g.ord.map(function (tk) {
+        var t = G[k].T[tk], ok = t.falta === 0 && t.nA > 0 && t.nP > 0, f = function (s, n) { return n ? (s / n - 1) / 2 : null; };
+        var o = { n: t.n, tema: t.tema, ok: ok, sA: t.sA, nA: t.nA, sP: t.sP, nP: t.nP, apr: ok ? f(t.sA, t.nA) : null, apl: ok ? f(t.sP, t.nP) : null, res: ok ? f(t.sA + t.sP, t.nA + t.nP) : null };
+        o.dev = ok ? devolutiva(o.apr, o.apl, lim) : 'Pendente'; return o;
+      }).map(function (o, i) { if (!o.n) o.n = i + 1; return o; }).sort(function (a, b) { return a.n - b.n; });
+      return { chave: k, nome: g.nome, loja: g.loja, temas: temas, geral: calcPessoa(temas, lim) };
+    });
+    return { lim: lim, avaliadoras: avaliadoras, grupos: grupos };
+  }
+  // sugestão de quem é quem no cadastro
+  function lev(a, b) { var m = a.length, n = b.length, d = []; for (var i = 0; i <= m; i++) { d[i] = [i]; } for (var j = 1; j <= n; j++) d[0][j] = j; for (i = 1; i <= m; i++) for (j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[m][n]; }
+  var LOJAS = { GUAIANASES: 'L2', GUAIANAZES: 'L2', GUAINAZES: 'L2', 'SAO MATEUS': 'L4', 'SAO MATHEUS': 'L4', PIMENTAS: 'L3', MENDONCA: 'L3', 'SAO MIGUEL': 'L10', ITAIM: 'L5', TIRADENTES: 'L9', TABOAO: 'L8', COMPRAS: 'ADMINISTRATIVO' };
+  function sugerir(g, P) {
+    var toks = nrm(g.nome).split(' ').filter(function (w) { return w.length > 2; }), lj = LOJAS[nrm(g.loja)] || '';
+    var best = null, bs = 0;
+    P.forEach(function (p) {
+      if (p.desl) return;
+      var pw = nrm(p.n).split(' '), sc = 0;
+      toks.forEach(function (t, i) { if (pw.indexOf(t) !== -1) sc += i ? 3 : 5; else if (i === 0 && (pw[0].indexOf(t) !== -1 || lev(pw[0], t) <= 1)) sc += 4; });
+      if (!sc) return;
+      if (/GERENTE/.test(nrm(p.car))) sc += 2; if (lj && (p.dep === lj || (lj === 'L3' && p.dep === 'L1'))) sc += 3;
+      if (sc > bs) { bs = sc; best = p; }
+    });
+    return best ? best.k : '';
+  }
+
+  // ── importação (tela de conferência) ──
+  var IMP = null;
+  window.rhRegImportar = function () {
+    if (!T()) { alert('Escolha o treinamento primeiro.'); return; }
+    if (!window.XLSX) { alert('A biblioteca de planilhas ainda não carregou. Tente de novo em alguns segundos.'); return; }
+    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.xlsx,.xls';
+    inp.onchange = function () {
+      var f = inp.files && inp.files[0]; if (!f) return;
+      var r = new FileReader();
+      r.onload = function () {
+        try { IMP = lerPlanilha(new Uint8Array(r.result)); IMP.arquivo = f.name; } catch (e) { alert('❌ ' + (e.message || e)); return; }
+        mostrarImp();
+      };
+      r.readAsArrayBuffer(f);
+    };
+    inp.click();
+  };
+  function mostrarImp() {
+    var P = pessoas(), t = T(), ja = (t.aval || {}).pessoas || {};
+    var opts = function (sel) { return '<option value="">— não importar —</option>' + P.map(function (p) { return '<option value="' + esc(p.k) + '"' + (p.k === sel ? ' selected' : '') + '>' + esc(p.n) + (p.desl ? ' (desligado)' : '') + (p.dep ? ' · ' + esc(p.dep) : '') + '</option>'; }).join(''); };
+    if (!el('modal-regimp')) document.body.insertAdjacentHTML('beforeend', '<div class="modal-bg" id="modal-regimp" style="z-index:1300;"><div class="modal" style="max-width:900px;"><div class="modal-header"><span class="modal-title">📥 Importar avaliação de aproveitamento</span><button class="modal-close" onclick="closeModal(\'modal-regimp\')">×</button></div><div id="ri-corpo"></div></div></div>');
+    el('ri-corpo').innerHTML = '<div style="font-size:12.5px;color:var(--gray-600);margin-bottom:8px;line-height:1.5;">Arquivo <b>' + esc(IMP.arquivo) + '</b> · treinamento <b>' + esc(t.titulo) + '</b><br>Avaliadoras: ' + esc(IMP.avaliadoras.join(', ')) + ' · limites: aprendizagem ' + pct(IMP.lim.apr) + ', aplicação ' + pct(IMP.lim.apl) + '. Confira a quem cada linha pertence no cadastro (sugerido pelo nome e pela loja).</div>' +
+      '<div style="max-height:52vh;overflow:auto;"><table class="table" style="font-size:12.5px;width:100%;"><thead><tr><th>Na planilha</th><th>Temas concluídos</th><th>Aproveitamento</th><th>Funcionário no sistema</th></tr></thead><tbody>' +
+      IMP.grupos.map(function (g, i) {
+        var sug = g.geral.conc ? sugerir(g, P) : '';
+        return '<tr><td><b>' + esc(g.nome) + '</b><div style="font-size:11px;color:var(--gray-500);">' + esc(g.loja) + '</div></td><td>' + g.geral.conc + ' / ' + g.geral.total + '</td><td><b>' + pct(g.geral.res) + '</b> <span style="font-size:11px;color:var(--gray-500);">' + esc(g.geral.dev) + '</span></td>' +
+          '<td><select class="ri-p" data-i="' + i + '" style="max-width:340px;">' + opts(sug) + '</select>' + (sug && ja[sug] ? '<div style="font-size:11px;color:#b26a00;">já tinha avaliação — será substituída</div>' : '') + '</td></tr>';
+      }).join('') + '</tbody></table></div>' +
+      '<div class="modal-footer"><button class="btn btn-outline" onclick="closeModal(\'modal-regimp\')">Cancelar</button><button class="btn btn-primary" onclick="rhRegImpOk()">✅ Gravar no treinamento</button></div>';
+    if (typeof openModal === 'function') openModal('modal-regimp'); else el('modal-regimp').classList.add('open');
+  }
+  window.rhRegImpOk = async function () {
+    var t = T(); if (!t || !IMP) return;
+    var av = Object.assign({}, t.aval || {}), PS = Object.assign({}, av.pessoas || {}), usados = {}, n = 0, dup = '';
+    document.querySelectorAll('#ri-corpo .ri-p').forEach(function (s) { if (!s.value) return; if (usados[s.value]) dup = s.options[s.selectedIndex].text; usados[s.value] = 1; });
+    if (dup) { alert('O mesmo funcionário foi escolhido para duas linhas: ' + dup); return; }
+    document.querySelectorAll('#ri-corpo .ri-p').forEach(function (s) {
+      if (!s.value) return; var g = IMP.grupos[+s.dataset.i];
+      PS[s.value] = { origem: g.nome + (g.loja ? ' · ' + g.loja : ''), temas: g.temas.map(function (x) { return { n: x.n, tema: x.tema, ok: x.ok, apr: x.apr, apl: x.apl, res: x.res, dev: x.dev }; }), geral: g.geral };
+      n++;
+    });
+    av.pessoas = PS; av.lim = IMP.lim; av.avaliadoras = IMP.avaliadoras; av.arquivo = IMP.arquivo; av.em = new Date().toISOString();
+    await salvarTrein(t.id, { aval: av });
+    closeModal('modal-regimp'); status(); if (typeof toast === 'function') toast('📥 Avaliação gravada para ' + n + ' pessoa(s)');
+  };
+
+  // ── documento ──
+  var CSS2 = '.va{position:absolute;inset:14mm 18mm 12mm;display:flex;flex-direction:column}' +
+    '.va .vh h1{font-size:27pt}.va table{width:100%;border-collapse:collapse;margin-top:5mm;font-size:8.6pt}.va th{font-size:7pt;letter-spacing:.12em;font-weight:700;color:#a8822f;text-align:left;border-bottom:.8px solid #c9b27a;padding:1.6mm 2mm}' +
+    '.va td{padding:.85mm 2mm;border-bottom:.5px solid #ece3cf;vertical-align:middle}.va td.n{font-weight:700;color:#a8822f;width:7mm}.va td.t b{font-weight:600}.va td.t small{display:block;font-size:7pt;color:#888}' +
+    '.va td.p{width:20mm;text-align:center;font-weight:600}.va td.r{width:52mm}.va .bx{display:flex;align-items:center;gap:2.5mm}.va .bg{flex:1;height:3.2mm;background:#efe7d4;border-radius:2mm;overflow:hidden}.va .bg i{display:block;height:100%;border-radius:2mm}' +
+    '.va .bx b{width:11mm;text-align:right;font-size:9.5pt}.va td.d{width:44mm;font-size:7.6pt}.va .tg{display:inline-block;white-space:nowrap;padding:.6mm 2.2mm;border-radius:3mm;font-weight:600}' +
+    '.va .rs{display:flex;gap:4mm;margin-top:3mm}.va .rs div{flex:1;background:#fff;border:.6px solid #e6dcc3;border-top:2px solid #a8822f;border-radius:1.5mm;padding:2.4mm 4mm}.va .rs span{display:block;font-size:7pt;letter-spacing:.14em;color:#a8822f;font-weight:700}.va .rs b{font-family:"Cormorant Garamond",Georgia,serif;font-size:17pt;font-weight:600}.va .rs small{font-size:7.6pt;color:#666;display:block}' +
+    '.va .lg{font-size:6.9pt;color:#777;margin-top:auto;padding-top:1.8mm;line-height:1.5;border-top:.6px solid #e6dcc3}';
+  function cor(v) { return v == null ? '#ccc' : v >= 0.8 ? '#2e7d32' : v >= 0.5 ? '#c49a2c' : '#c62828'; }
+  function tagDev(d) { var c = { 'Repescagem': ['#fdecea', '#b71c1c'], 'Prática orientada': ['#fff4e0', '#b26a00'], 'Acompanhamento prático': ['#e8f5e9', '#1b5e20'], 'Pendente': ['#f0f0f0', '#777'] }[d] || ['#f0f0f0', '#555']; return '<span class="tg" style="background:' + c[0] + ';color:' + c[1] + ';">' + esc(d) + '</span>'; }
+  function datasProg(t) { var D = {}; String((t.cert || {}).prog || '').split(/\n/).forEach(function (l) { l = l.trim(); if (!l || l[0] === '#') return; var q = l.split('|'); if (q.length > 1) D[nrm(q.slice(1).join('|'))] = q[0].trim(); }); return D; }
+  function versoAval(t, nome, a, logo, moldura, comDev) {
+    var D = datasProg(t), g = a.geral || {}, ok = (a.temas || []).filter(function (x) { return x.ok; });
+    var srt = ok.slice().sort(function (x, y) { return y.res - x.res; }), forte = srt[0], aten = srt[srt.length - 1];
+    var lim = ((t.aval || {}).lim) || { apr: 0.8, apl: 0.75 }, avs = ((t.aval || {}).avaliadoras || []).join(', ');
+    return '<div class="pg">' + moldura + '<div class="va">' +
+      '<div class="vh"><img src="' + logo + '"><div><h1>Aproveitamento por tema</h1><h2>' + esc(String(t.titulo || '').toUpperCase()) + '</h2><p>' + esc(nome) + '</p></div></div>' +
+      '<table><thead><tr><th>Nº</th><th>Tema</th><th style="text-align:center;">Aprendizagem</th><th style="text-align:center;">Aplicação</th><th>Aproveitamento do tema</th>' + (comDev ? '<th>Devolutiva</th>' : '') + '</tr></thead><tbody>' +
+      (a.temas || []).map(function (x, i) {
+        var d = D[nrm(x.tema)] || '';
+        return '<tr><td class="n">' + String(x.n || i + 1).padStart(2, '0') + '</td><td class="t"><b>' + esc(x.tema) + '</b>' + (d ? '<small>' + esc(d) + '</small>' : '') + '</td>' +
+          '<td class="p" style="color:' + cor(x.apr) + ';">' + pct(x.apr) + '</td><td class="p" style="color:' + cor(x.apl) + ';">' + pct(x.apl) + '</td>' +
+          '<td class="r">' + (x.ok ? '<div class="bx"><div class="bg"><i style="width:' + Math.round(x.res * 100) + '%;background:' + cor(x.res) + ';"></i></div><b style="color:' + cor(x.res) + ';">' + pct(x.res) + '</b></div>' : '<span style="color:#999;font-size:8pt;">avaliação pendente</span>') + '</td>' +
+          (comDev ? '<td class="d">' + tagDev(x.dev) + '</td>' : '') + '</tr>';
+      }).join('') + '</tbody></table>' +
+      '<div class="rs"><div><span>APROVEITAMENTO GERAL</span><b style="color:' + cor(g.res) + ';">' + pct(g.res) + '</b><small>' + (g.conc || 0) + ' de ' + (g.total || 0) + ' temas avaliados</small></div>' +
+        '<div><span>APRENDIZAGEM</span><b>' + pct(g.apr) + '</b><small>compreensão dos temas</small></div><div><span>APLICAÇÃO</span><b>' + pct(g.apl) + '</b><small>exemplos práticos relatados</small></div>' +
+        (forte ? '<div><span>PONTO FORTE</span><small style="font-size:8.6pt;color:#222;font-weight:600;margin-top:1mm;">' + esc(forte.tema) + ' (' + pct(forte.res) + ')</small>' + (aten && aten !== forte ? '<span style="margin-top:1.5mm;">A DESENVOLVER</span><small style="font-size:8.6pt;color:#222;font-weight:600;margin-top:1mm;">' + esc(aten.tema) + ' (' + pct(aten.res) + ')</small>' : '') + '</div>' : '') + '</div>' +
+      '<div class="lg">Avaliação individual de aprendizagem' + (avs ? ' (avaliadoras: ' + esc(avs) + ')' : '') + '. Notas de 1 a 3 — aproveitamento = (média − 1) ÷ 2: média 1 = 0%, 2 = 50%, 3 = 100%. ' +
+        (comDev ? ' Devolutiva: aprendizagem abaixo de ' + pct(lim.apr) + ' → repescagem; aplicação abaixo de ' + pct(lim.apl) + ' → prática orientada; acima dos dois → acompanhamento prático.' : '') + ' A entrevista não comprova desempenho em loja.</div>' +
+      '</div></div>';
+  }
+  function versoSem(t, nome, logo, moldura) {
+    return '<div class="pg">' + moldura + '<div class="va"><div class="vh"><img src="' + logo + '"><div><h1>Aproveitamento por tema</h1><h2>' + esc(String(t.titulo || '').toUpperCase()) + '</h2><p>' + esc(nome) + '</p></div></div>' +
+      '<div style="margin:auto;text-align:center;color:#888;font-size:11pt;">Avaliação de aproveitamento ainda não lançada para este(a) participante.</div></div></div>';
+  }
+  function textoReg(t) {
+    var c = t.cert || {}, tx = (c.texto || '').trim();
+    if (tx) tx = tx.replace(/^conclu[ií]u\s+(o|a)\s+/i, function (m, a) { return 'participou d' + a.toLowerCase() + ' '; }).replace(/^conclu[ií]u\s+/i, 'participou de ');
+    else tx = 'participou do treinamento {titulo}, realizado {periodo}' + (t.ch ? ', com carga horária total de {ch}' : '') + '.';
+    return tx;
+  }
+  function docRegistro(t, sel, modo, comDev) {
+    var t2 = Object.assign({}, t, { cert: Object.assign({}, t.cert || {}, { texto: textoReg(t) }) }), head = '', pgs = '';
+    sel.forEach(function (p) {
+      var h = window.rhCertDocumento(t2, [p.nome], 'frente');
+      if (!head) head = h.slice(0, h.indexOf('</style>')) + CSS2 + '</style></head><body>';
+      var b = h.slice(h.indexOf('<body>') + 6, h.lastIndexOf('</body>'))
+        .replace('<div class="tit">CERTIFICADO</div><div class="sub">DE CONCLUSÃO</div>', '<div class="tit">REGISTRO</div><div class="sub">DE PARTICIPAÇÃO</div>')
+        .replace('<div class="cq">Certificamos que</div>', '<div class="cq">Registramos que</div>');
+      pgs += b;
+      if (modo === 'fv') {
+        var logo = (b.match(/<img class="logo" src="([^"]+)"/) || [])[1] || '', mold = b.slice(b.indexOf('<div class="b1">'), b.indexOf('<div class="fr">'));
+        var a = ((t.aval || {}).pessoas || {})[p.k];
+        pgs += a ? versoAval(t, p.nome, a, logo, mold, comDev) : versoSem(t, p.nome, logo, mold);
+      }
+    });
+    return head.replace(/<title>[^<]*<\/title>/, '<title>Registro de participação – ' + esc(t.titulo) + '</title>') + pgs + '</body></html>';
+  }
+  window.rhRegDocumento = docRegistro;
+
+  // ── 1ª carga: avaliação da Trilha da Gerência (planilha BIN_Avaliacao_Gerente.xlsx de 22/12/2026) — gravada uma única vez ──
+  var SEED = {"pessoas":{"f:mv8jjdze2z9l":{"origem":"HELLEN · GUAIANASES","temas":[{"n":1,"tema":"O Líder e o Autoconhecimento","ok":true,"apr":0.666667,"apl":0.5,"res":0.555556,"dev":"Repescagem"},{"n":2,"tema":"Inteligência Emocional na Gestão","ok":true,"apr":0.833333,"apl":0.583333,"res":0.666667,"dev":"Prática orientada"},{"n":3,"tema":"Gestão do Tempo do Líder","ok":true,"apr":0.0,"apl":0.0,"res":0.0,"dev":"Repescagem"},{"n":4,"tema":"Organização da Equipe e Processos","ok":true,"apr":0.166667,"apl":0.083333,"res":0.111111,"dev":"Repescagem"},{"n":5,"tema":"Comunicação Clara e Assertiva","ok":true,"apr":1.0,"apl":0.916667,"res":0.944444,"dev":"Acompanhamento prático"},{"n":6,"tema":"Feedback que Desenvolve","ok":true,"apr":1.0,"apl":0.833333,"res":0.888889,"dev":"Acompanhamento prático"},{"n":7,"tema":"Identificando Conflitos Antes que Cresçam","ok":true,"apr":0.666667,"apl":1.0,"res":0.888889,"dev":"Repescagem"},{"n":8,"tema":"Mediação e Resolução","ok":true,"apr":0.666667,"apl":0.166667,"res":0.333333,"dev":"Repescagem"},{"n":9,"tema":"Motivação e Reconhecimento","ok":true,"apr":1.0,"apl":0.916667,"res":0.944444,"dev":"Acompanhamento prático"},{"n":10,"tema":"Construindo Times Comprometidos","ok":true,"apr":0.833333,"apl":0.416667,"res":0.555556,"dev":"Prática orientada"},{"n":11,"tema":"Inteligência Emocional na Liderança","ok":true,"apr":0.5,"apl":0.083333,"res":0.222222,"dev":"Repescagem"},{"n":12,"tema":"Desenvolvimento e Sucessão","ok":true,"apr":1.0,"apl":0.833333,"res":0.888889,"dev":"Acompanhamento prático"}],"geral":{"apr":0.694444,"apl":0.527778,"res":0.583333,"conc":12,"total":12,"dev":"Repescagem"}},"f:mv8jjdze71ja":{"origem":"LENITA · SÃO MATEUS","temas":[{"n":1,"tema":"O Líder e o Autoconhecimento","ok":true,"apr":0.166667,"apl":0.416667,"res":0.333333,"dev":"Repescagem"},{"n":2,"tema":"Inteligência Emocional na Gestão","ok":true,"apr":0.5,"apl":0.0,"res":0.166667,"dev":"Repescagem"},{"n":3,"tema":"Gestão do Tempo do Líder","ok":true,"apr":0.166667,"apl":0.0,"res":0.055556,"dev":"Repescagem"},{"n":4,"tema":"Organização da Equipe e Processos","ok":true,"apr":0.666667,"apl":0.416667,"res":0.5,"dev":"Repescagem"},{"n":5,"tema":"Comunicação Clara e Assertiva","ok":true,"apr":0.0,"apl":0.083333,"res":0.055556,"dev":"Repescagem"},{"n":6,"tema":"Feedback que Desenvolve","ok":true,"apr":0.0,"apl":0.416667,"res":0.277778,"dev":"Repescagem"},{"n":7,"tema":"Identificando Conflitos Antes que Cresçam","ok":true,"apr":0.0,"apl":0.25,"res":0.166667,"dev":"Repescagem"},{"n":8,"tema":"Mediação e Resolução","ok":true,"apr":0.333333,"apl":0.333333,"res":0.333333,"dev":"Repescagem"},{"n":9,"tema":"Motivação e Reconhecimento","ok":true,"apr":0.833333,"apl":0.75,"res":0.777778,"dev":"Acompanhamento prático"},{"n":10,"tema":"Construindo Times Comprometidos","ok":true,"apr":0.0,"apl":0.083333,"res":0.055556,"dev":"Repescagem"},{"n":11,"tema":"Inteligência Emocional na Liderança","ok":true,"apr":0.5,"apl":0.666667,"res":0.611111,"dev":"Repescagem"},{"n":12,"tema":"Desenvolvimento e Sucessão","ok":true,"apr":1.0,"apl":0.666667,"res":0.777778,"dev":"Prática orientada"}],"geral":{"apr":0.347222,"apl":0.340278,"res":0.342593,"conc":12,"total":12,"dev":"Repescagem"}},"f:mv8jjdzeqk6t":{"origem":"MAISA · PIMENTAS","temas":[{"n":1,"tema":"O Líder e o Autoconhecimento","ok":true,"apr":0.0,"apl":0.083333,"res":0.055556,"dev":"Repescagem"},{"n":2,"tema":"Inteligência Emocional na Gestão","ok":true,"apr":0.5,"apl":0.916667,"res":0.777778,"dev":"Repescagem"},{"n":3,"tema":"Gestão do Tempo do Líder","ok":true,"apr":0.0,"apl":0.166667,"res":0.111111,"dev":"Repescagem"},{"n":4,"tema":"Organização da Equipe e Processos","ok":true,"apr":0.0,"apl":0.083333,"res":0.055556,"dev":"Repescagem"},{"n":5,"tema":"Comunicação Clara e Assertiva","ok":true,"apr":0.0,"apl":0.583333,"res":0.388889,"dev":"Repescagem"},{"n":6,"tema":"Feedback que Desenvolve","ok":true,"apr":0.333333,"apl":0.666667,"res":0.555556,"dev":"Repescagem"},{"n":7,"tema":"Identificando Conflitos Antes que Cresçam","ok":true,"apr":0.5,"apl":0.75,"res":0.666667,"dev":"Repescagem"},{"n":8,"tema":"Mediação e Resolução","ok":true,"apr":0.666667,"apl":0.583333,"res":0.611111,"dev":"Repescagem"},{"n":9,"tema":"Motivação e Reconhecimento","ok":true,"apr":0.5,"apl":0.583333,"res":0.555556,"dev":"Repescagem"},{"n":10,"tema":"Construindo Times Comprometidos","ok":true,"apr":0.0,"apl":0.25,"res":0.166667,"dev":"Repescagem"},{"n":11,"tema":"Inteligência Emocional na Liderança","ok":true,"apr":0.333333,"apl":0.666667,"res":0.555556,"dev":"Repescagem"},{"n":12,"tema":"Desenvolvimento e Sucessão","ok":true,"apr":0.0,"apl":0.416667,"res":0.277778,"dev":"Repescagem"}],"geral":{"apr":0.236111,"apl":0.479167,"res":0.398148,"conc":12,"total":12,"dev":"Repescagem"}},"f:mv9os77k0280":{"origem":"JANILLY · SÃO MIGUEL","temas":[{"n":1,"tema":"O Líder e o Autoconhecimento","ok":true,"apr":1.0,"apl":1.0,"res":1.0,"dev":"Acompanhamento prático"},{"n":2,"tema":"Inteligência Emocional na Gestão","ok":true,"apr":1.0,"apl":0.166667,"res":0.444444,"dev":"Prática orientada"},{"n":3,"tema":"Gestão do Tempo do Líder","ok":true,"apr":1.0,"apl":1.0,"res":1.0,"dev":"Acompanhamento prático"},{"n":4,"tema":"Organização da Equipe e Processos","ok":true,"apr":1.0,"apl":0.75,"res":0.833333,"dev":"Acompanhamento prático"},{"n":5,"tema":"Comunicação Clara e Assertiva","ok":true,"apr":1.0,"apl":1.0,"res":1.0,"dev":"Acompanhamento prático"},{"n":6,"tema":"Feedback que Desenvolve","ok":true,"apr":0.666667,"apl":0.5,"res":0.555556,"dev":"Repescagem"},{"n":7,"tema":"Identificando Conflitos Antes que Cresçam","ok":true,"apr":1.0,"apl":0.916667,"res":0.944444,"dev":"Acompanhamento prático"},{"n":8,"tema":"Mediação e Resolução","ok":true,"apr":1.0,"apl":1.0,"res":1.0,"dev":"Acompanhamento prático"},{"n":9,"tema":"Motivação e Reconhecimento","ok":false,"apr":null,"apl":null,"res":null,"dev":"Pendente"},{"n":10,"tema":"Construindo Times Comprometidos","ok":true,"apr":1.0,"apl":1.0,"res":1.0,"dev":"Acompanhamento prático"},{"n":11,"tema":"Inteligência Emocional na Liderança","ok":true,"apr":1.0,"apl":0.75,"res":0.833333,"dev":"Acompanhamento prático"},{"n":12,"tema":"Desenvolvimento e Sucessão","ok":false,"apr":null,"apl":null,"res":null,"dev":"Pendente"}],"geral":{"apr":0.966667,"apl":0.808333,"res":0.861111,"conc":10,"total":12,"dev":"Acompanhamento prático"}},"f:mv9os77krm5s":{"origem":"MARTA COSTA · ITAIM","temas":[{"n":1,"tema":"O Líder e o Autoconhecimento","ok":false,"apr":null,"apl":null,"res":null,"dev":"Pendente"},{"n":2,"tema":"Inteligência Emocional na Gestão","ok":false,"apr":null,"apl":null,"res":null,"dev":"Pendente"},{"n":3,"tema":"Gestão do Tempo do Líder","ok":false,"apr":null,"apl":null,"res":null,"dev":"Pendente"},{"n":4,"tema":"Organização da Equipe e Processos","ok":true,"apr":1.0,"apl":1.0,"res":1.0,"dev":"Acompanhamento prático"},{"n":5,"tema":"Comunicação Clara e Assertiva","ok":true,"apr":1.0,"apl":1.0,"res":1.0,"dev":"Acompanhamento prático"},{"n":6,"tema":"Feedback que Desenvolve","ok":true,"apr":1.0,"apl":1.0,"res":1.0,"dev":"Acompanhamento prático"},{"n":7,"tema":"Identificando Conflitos Antes que Cresçam","ok":true,"apr":0.666667,"apl":1.0,"res":0.888889,"dev":"Repescagem"},{"n":8,"tema":"Mediação e Resolução","ok":true,"apr":0.5,"apl":0.5,"res":0.5,"dev":"Repescagem"},{"n":9,"tema":"Motivação e Reconhecimento","ok":true,"apr":1.0,"apl":1.0,"res":1.0,"dev":"Acompanhamento prático"},{"n":10,"tema":"Construindo Times Comprometidos","ok":true,"apr":1.0,"apl":1.0,"res":1.0,"dev":"Acompanhamento prático"},{"n":11,"tema":"Inteligência Emocional na Liderança","ok":true,"apr":1.0,"apl":1.0,"res":1.0,"dev":"Acompanhamento prático"},{"n":12,"tema":"Desenvolvimento e Sucessão","ok":true,"apr":1.0,"apl":0.416667,"res":0.611111,"dev":"Prática orientada"}],"geral":{"apr":0.907407,"apl":0.87963,"res":0.888889,"conc":9,"total":12,"dev":"Acompanhamento prático"}},"f:mv9os77ky01j":{"origem":"EMILLY · TIRADENTES","temas":[{"n":1,"tema":"O Líder e o Autoconhecimento","ok":false,"apr":null,"apl":null,"res":null,"dev":"Pendente"},{"n":2,"tema":"Inteligência Emocional na Gestão","ok":false,"apr":null,"apl":null,"res":null,"dev":"Pendente"},{"n":3,"tema":"Gestão do Tempo do Líder","ok":false,"apr":null,"apl":null,"res":null,"dev":"Pendente"},{"n":4,"tema":"Organização da Equipe e Processos","ok":false,"apr":null,"apl":null,"res":null,"dev":"Pendente"},{"n":5,"tema":"Comunicação Clara e Assertiva","ok":true,"apr":1.0,"apl":1.0,"res":1.0,"dev":"Acompanhamento prático"},{"n":6,"tema":"Feedback que Desenvolve","ok":true,"apr":0.333333,"apl":0.416667,"res":0.388889,"dev":"Repescagem"},{"n":7,"tema":"Identificando Conflitos Antes que Cresçam","ok":true,"apr":0.5,"apl":0.25,"res":0.333333,"dev":"Repescagem"},{"n":8,"tema":"Mediação e Resolução","ok":true,"apr":0.833333,"apl":0.583333,"res":0.666667,"dev":"Prática orientada"},{"n":9,"tema":"Motivação e Reconhecimento","ok":true,"apr":0.333333,"apl":0.0,"res":0.111111,"dev":"Repescagem"},{"n":10,"tema":"Construindo Times Comprometidos","ok":true,"apr":0.166667,"apl":0.666667,"res":0.5,"dev":"Repescagem"},{"n":11,"tema":"Inteligência Emocional na Liderança","ok":true,"apr":0.5,"apl":0.75,"res":0.666667,"dev":"Repescagem"},{"n":12,"tema":"Desenvolvimento e Sucessão","ok":true,"apr":0.333333,"apl":0.5,"res":0.444444,"dev":"Repescagem"}],"geral":{"apr":0.5,"apl":0.520833,"res":0.513889,"conc":8,"total":12,"dev":"Repescagem"}},"f:mv9os77ko2h5":{"origem":"THAYNA · TABOÃO","temas":[{"n":1,"tema":"O Líder e o Autoconhecimento","ok":true,"apr":0.333333,"apl":0.25,"res":0.277778,"dev":"Repescagem"},{"n":2,"tema":"Inteligência Emocional na Gestão","ok":false,"apr":null,"apl":null,"res":null,"dev":"Pendente"},{"n":3,"tema":"Gestão do Tempo do Líder","ok":true,"apr":0.5,"apl":0.0,"res":0.166667,"dev":"Repescagem"},{"n":4,"tema":"Organização da Equipe e Processos","ok":true,"apr":0.333333,"apl":0.0,"res":0.111111,"dev":"Repescagem"},{"n":5,"tema":"Comunicação Clara e Assertiva","ok":true,"apr":0.0,"apl":0.0,"res":0.0,"dev":"Repescagem"},{"n":6,"tema":"Feedback que Desenvolve","ok":true,"apr":0.166667,"apl":0.333333,"res":0.277778,"dev":"Repescagem"},{"n":7,"tema":"Identificando Conflitos Antes que Cresçam","ok":true,"apr":0.833333,"apl":0.333333,"res":0.5,"dev":"Prática orientada"},{"n":8,"tema":"Mediação e Resolução","ok":true,"apr":0.333333,"apl":0.416667,"res":0.388889,"dev":"Repescagem"},{"n":9,"tema":"Motivação e Reconhecimento","ok":true,"apr":0.5,"apl":0.5,"res":0.5,"dev":"Repescagem"},{"n":10,"tema":"Construindo Times Comprometidos","ok":true,"apr":0.0,"apl":0.0,"res":0.0,"dev":"Repescagem"},{"n":11,"tema":"Inteligência Emocional na Liderança","ok":true,"apr":0.0,"apl":0.166667,"res":0.111111,"dev":"Repescagem"},{"n":12,"tema":"Desenvolvimento e Sucessão","ok":true,"apr":0.0,"apl":0.083333,"res":0.055556,"dev":"Repescagem"}],"geral":{"apr":0.272727,"apl":0.189394,"res":0.217172,"conc":11,"total":12,"dev":"Repescagem"}},"f:mv9os77kw1y8":{"origem":"MARTHA SOUZA · COMPRAS","temas":[{"n":1,"tema":"O Líder e o Autoconhecimento","ok":false,"apr":null,"apl":null,"res":null,"dev":"Pendente"},{"n":2,"tema":"Inteligência Emocional na Gestão","ok":false,"apr":null,"apl":null,"res":null,"dev":"Pendente"},{"n":3,"tema":"Gestão do Tempo do Líder","ok":false,"apr":null,"apl":null,"res":null,"dev":"Pendente"},{"n":4,"tema":"Organização da Equipe e Processos","ok":false,"apr":null,"apl":null,"res":null,"dev":"Pendente"},{"n":5,"tema":"Comunicação Clara e Assertiva","ok":false,"apr":null,"apl":null,"res":null,"dev":"Pendente"},{"n":6,"tema":"Feedback que Desenvolve","ok":false,"apr":null,"apl":null,"res":null,"dev":"Pendente"},{"n":7,"tema":"Identificando Conflitos Antes que Cresçam","ok":true,"apr":1.0,"apl":0.916667,"res":0.944444,"dev":"Acompanhamento prático"},{"n":8,"tema":"Mediação e Resolução","ok":true,"apr":0.666667,"apl":0.5,"res":0.555556,"dev":"Repescagem"},{"n":9,"tema":"Motivação e Reconhecimento","ok":true,"apr":0.833333,"apl":0.333333,"res":0.5,"dev":"Prática orientada"},{"n":10,"tema":"Construindo Times Comprometidos","ok":true,"apr":1.0,"apl":0.166667,"res":0.444444,"dev":"Prática orientada"},{"n":11,"tema":"Inteligência Emocional na Liderança","ok":true,"apr":0.5,"apl":0.583333,"res":0.555556,"dev":"Repescagem"},{"n":12,"tema":"Desenvolvimento e Sucessão","ok":true,"apr":0.5,"apl":0.333333,"res":0.388889,"dev":"Repescagem"}],"geral":{"apr":0.75,"apl":0.472222,"res":0.564815,"conc":6,"total":12,"dev":"Repescagem"}},"f:mv8jjdzec27a":{"origem":"MICHAEL · ESTOQUE","temas":[{"n":1,"tema":"O Líder e o Autoconhecimento","ok":true,"apr":0.333333,"apl":0.083333,"res":0.166667,"dev":"Repescagem"},{"n":2,"tema":"Inteligência Emocional na Gestão","ok":true,"apr":0.0,"apl":0.666667,"res":0.444444,"dev":"Repescagem"},{"n":3,"tema":"Gestão do Tempo do Líder","ok":true,"apr":0.5,"apl":0.166667,"res":0.277778,"dev":"Repescagem"},{"n":4,"tema":"Organização da Equipe e Processos","ok":true,"apr":0.0,"apl":0.0,"res":0.0,"dev":"Repescagem"},{"n":5,"tema":"Comunicação Clara e Assertiva","ok":true,"apr":0.0,"apl":0.0,"res":0.0,"dev":"Repescagem"},{"n":6,"tema":"Feedback que Desenvolve","ok":true,"apr":0.333333,"apl":0.0,"res":0.111111,"dev":"Repescagem"},{"n":7,"tema":"Identificando Conflitos Antes que Cresçam","ok":true,"apr":0.333333,"apl":0.25,"res":0.277778,"dev":"Repescagem"},{"n":8,"tema":"Mediação e Resolução","ok":true,"apr":0.166667,"apl":0.416667,"res":0.333333,"dev":"Repescagem"},{"n":9,"tema":"Motivação e Reconhecimento","ok":false,"apr":null,"apl":null,"res":null,"dev":"Pendente"},{"n":10,"tema":"Construindo Times Comprometidos","ok":true,"apr":0.0,"apl":0.5,"res":0.333333,"dev":"Repescagem"},{"n":11,"tema":"Inteligência Emocional na Liderança","ok":true,"apr":0.0,"apl":0.0,"res":0.0,"dev":"Repescagem"},{"n":12,"tema":"Desenvolvimento e Sucessão","ok":true,"apr":0.166667,"apl":0.25,"res":0.222222,"dev":"Repescagem"}],"geral":{"apr":0.166667,"apl":0.212121,"res":0.19697,"conc":11,"total":12,"dev":"Repescagem"}}},"lim":{"apr":0.8,"apl":0.75},"avaliadoras":["Denise","Mônica","Gabriela"],"arquivo":"BIN_Avaliacao_Gerente.xlsx","em":"2026-12-22T12:00:00.000Z"};
+  var _semAval = false;
+  async function semearAval() {
+    if (_semAval || typeof DB === 'undefined') return;
+    var c = DB.go('cert-cfg') || {}; if (c.avalSemeada) return;
+    var L = DB.g(KT), t = L.find(function (x) { var n = nrm(x.titulo); return /TRILHA DE TREINAMENTOS/.test(n) && /GERENCIA/.test(n); });
+    if (!t) return;
+    _semAval = true;
+    try {
+      if (!t.aval || !Object.keys(t.aval.pessoas || {}).length) await salvarTrein(t.id, { aval: JSON.parse(JSON.stringify(SEED)) });
+      DB.so('cert-cfg', Object.assign({}, DB.go('cert-cfg') || {}, { avalSemeada: new Date().toISOString() }));
+    } finally { _semAval = false; }
+  }
+
+  // ── tela ──
+  function tipoDoc() { return ((document.querySelector('input[name="ct-doc"]:checked') || {}).value) || 'cert'; }
+  function modoSel() { return ((document.querySelector('input[name="ct-modo"]:checked') || {}).value) === 'fv' ? 'fv' : 'frente'; }
+  function status() {
+    var b = el('ct-aval'); if (!b) return; var t = T(), a = (t && t.aval) || {}, n = Object.keys(a.pessoas || {}).length;
+    b.innerHTML = n ? '📊 Aproveitamento lançado para <b>' + n + '</b> pessoa(s)' + (a.arquivo ? ' · ' + esc(a.arquivo) : '') + (a.em ? ' · ' + new Date(a.em).toLocaleDateString('pt-BR') : '') : '📊 Nenhuma avaliação de aproveitamento lançada neste treinamento.';
+  }
+  function injetar() {
+    var m = el('modal-cert'); if (!m || el('ct-docsel')) return;
+    var ft = m.querySelector('.modal-footer');
+    ft.insertAdjacentHTML('beforebegin', '<div id="ct-docsel" style="background:#f3ece0;border-radius:var(--radius-sm);padding:8px 12px;margin-top:10px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:13px;">' +
+      '<strong>Documento:</strong><label style="display:flex;gap:5px;align-items:center;text-transform:none;margin:0;"><input type="radio" name="ct-doc" value="cert" checked style="width:auto;" onchange="rhRegTipo()"> 🏅 Certificado de conclusão</label>' +
+      '<label style="display:flex;gap:5px;align-items:center;text-transform:none;margin:0;"><input type="radio" name="ct-doc" value="reg" style="width:auto;" onchange="rhRegTipo()"> 📄 Registro de participação (verso: aproveitamento por tema)</label>' +
+      '<label id="ct-devw" style="display:none;gap:5px;align-items:center;text-transform:none;margin:0;"><input type="checkbox" id="ct-dev" checked style="width:auto;"> mostrar devolutiva</label>' +
+      '<span style="flex:1;"></span><button class="btn btn-outline btn-sm" onclick="rhRegImportar()">📥 Importar avaliação (planilha)</button>' +
+      '<div id="ct-aval" style="width:100%;font-size:12px;color:var(--gray-600);"></div></div>');
+    var bi = ft.querySelector('button.btn-primary'); if (bi) bi.id = 'ct-btn-imp';
+  }
+  window.rhRegTipo = function () {
+    var reg = tipoDoc() === 'reg';
+    el('ct-devw').style.display = reg ? 'flex' : 'none';
+    var bi = el('ct-btn-imp'); if (bi) bi.textContent = reg ? '🖨️ Imprimir registros de participação' : '🖨️ Imprimir certificados';
+    if (reg) { var fv = document.querySelector('input[name="ct-modo"][value="fv"]'); if (fv) fv.checked = true; }
+  };
+  var _ab = window.rhCertAbrir;
+  if (typeof _ab === 'function') window.rhCertAbrir = async function () { var r = await _ab.apply(this, arguments); try { await semearAval(); } catch (e) { console.error(e); } injetar(); status(); return r; };
+  var _tr = window.rhCertTrein;
+  if (typeof _tr === 'function') window.rhCertTrein = function () { var r = _tr.apply(this, arguments); status(); return r; };
+  var _pv = window.rhCertPrevia;
+  window.rhCertPrevia = function () {
+    if (tipoDoc() !== 'reg') return _pv.apply(this, arguments);
+    var t = T(); if (!t) return;
+    var a = (t.aval || {}).pessoas || {}, k = Object.keys(a)[0];
+    window.rhCertImpr(docRegistro(t, [{ k: k || '', nome: k ? nomeDe(k) : 'Nome do Colaborador' }], modoSel(), (el('ct-dev') || {}).checked));
+  };
+  function nomeDe(k) { var p = pessoas().find(function (x) { return x.k === k; }); return window.rhCertNome ? rhCertNome(p ? p.n : '') : (p ? p.n : ''); }
+  var _im = window.rhCertImprimir;
+  window.rhCertImprimir = async function () {
+    if (tipoDoc() !== 'reg') return _im.apply(this, arguments);
+    var t = T(); if (!t) return;
+    // usa a seleção da tela (marcados), mesmo se a lista estiver filtrada
+    var M = window.rhCertMarcados ? window.rhCertMarcados() : null;
+    var ks = M ? Object.keys(M) : Array.prototype.filter.call(document.querySelectorAll('#ct-tab .ct-ck'), function (c) { return c.checked; }).map(function (c) { return c.dataset.k; });
+    if (!ks.length) { alert('Marque pelo menos um colaborador.'); return; }
+    var semAval = ks.filter(function (k) { return !((t.aval || {}).pessoas || {})[k]; });
+    if (modoSel() === 'fv' && semAval.length && !confirm(semAval.length + ' pessoa(s) marcada(s) ainda não têm avaliação de aproveitamento — o verso delas sai com o aviso "avaliação ainda não lançada". Continuar?')) return;
+    window.rhCertImpr(docRegistro(t, ks.map(function (k) { return { k: k, nome: nomeDe(k) }; }), modoSel(), (el('ct-dev') || {}).checked));
   };
 })();
 </script>
