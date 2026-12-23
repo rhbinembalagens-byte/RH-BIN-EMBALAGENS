@@ -4163,6 +4163,12 @@ function funcTab(status, btn) {
   rdFunc();
 }
 
+// em férias = férias em gozo hoje no menu Férias (mesma regra do Dashboard), ou status manual "Férias"
+function _funcEmFerias(f) {
+  if (!f) return false; if (f.st === 'Férias') return true; if (f.st === 'Desligado') return false;
+  return DB.g('ferias').some(function (r) { return r.fid === f.id && (r.st === 'Em andamento' || (window.ferEmGozo && ferEmGozo(r))) && r.st !== 'Concluída'; });
+}
+window.funcEmFerias = _funcEmFerias;
 function rdFunc() {
   fotoStoreLoad(); // Garantir foto store atualizado
   var campo  = (document.getElementById('func-sort-campo')||{value:'nome'}).value || 'nome';
@@ -4178,7 +4184,7 @@ function rdFunc() {
     var total     = rawList.length;
     var ativos    = rawList.filter(function(f){ return f.st === 'Ativo'; }).length;
     var afastados = rawList.filter(function(f){ return f.st === 'Afastado'; }).length;
-    var ferias    = rawList.filter(function(f){ return f.st === 'Férias'; }).length;
+    var ferias    = rawList.filter(_funcEmFerias).length;
     var deslig    = rawList.filter(function(f){ return f.st === 'Desligado'; }).length;
     var statsData = [
       { label:'👥 Total',      val:total,     color:'var(--green-dark)', status:'todos'     },
@@ -4207,7 +4213,7 @@ function rdFunc() {
 
   // Filter by status tab
   var filtered = (_funcStatusFilter && _funcStatusFilter !== 'todos')
-    ? rawList.filter(function(f){ return (f.st || 'Ativo') === _funcStatusFilter; })
+    ? rawList.filter(function(f){ return _funcStatusFilter === 'Férias' ? _funcEmFerias(f) : (f.st || 'Ativo') === _funcStatusFilter; })
     : rawList;
 
   // Search filter
@@ -4300,7 +4306,7 @@ function rdFunc() {
     td6.textContent = fd(f.adm);
 
     var td7 = document.createElement('td');
-    td7.innerHTML = '<span class="badge ' + bc + '">' + (f.st || 'Ativo') + '</span>';
+    td7.innerHTML = '<span class="badge ' + bc + '">' + (f.st || 'Ativo') + '</span>' + (f.st !== 'Férias' && f.st !== 'Desligado' && _funcEmFerias(f) ? ' <span class="badge badge-blue" title="Férias em andamento (menu Férias)">🏖️ Em férias</span>' : '');
 
     var td8 = document.createElement('td');
     td8.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;';
@@ -15069,6 +15075,11 @@ function abrirManual() {
         <li>Escolha <em>Só esta empresa</em> ou <em>Todas as empresas do período</em> (junta os pedidos do mesmo período; quem não tem empresa no cadastro, como Sem registro, aparece aqui).</li>
         <li>Botões: <strong>🖨️ Relatório</strong> e <strong>📥 Planilha / Excel</strong> — os mesmos relatórios da aba Gerar Arquivo, mas do pedido escolhido, a qualquer momento.</li>
         <li>O Depósito vem do valor gravado no pedido. O VT em Dinheiro passa a ser gravado junto com cada pedido novo; nos pedidos antigos ele é calculado pelo VT Dinheiro cadastrado hoje × dias do pedido/escala (aviso na tela).</li>
+      </ul>`],
+    ['s37', '37. 🏖️ Férias no cadastro de Funcionários', `
+      <ul>
+        <li>Em <strong>Funcionários › Cadastro CLT</strong>, o quadro e a aba <strong>🏖️ Férias</strong> agora puxam do menu <strong>Férias</strong>: mostram quem está com férias em andamento hoje (mesma regra do Dashboard "Em Férias").</li>
+        <li>Na lista, a pessoa continua <em>Ativo</em> e ganha a etiqueta <strong>🏖️ Em férias</strong> enquanto durar o período. Não é preciso mudar o status no cadastro — basta lançar as férias no menu Férias.</li>
       </ul>`]
   ];
   var html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -15092,7 +15103,7 @@ td{padding:8px 14px;border-bottom:1px solid #eee;vertical-align:top;}
 @media print{body{background:#fff;}.btn-print,.indice{display:none;}.sec{box-shadow:none;border:1px solid #eee;page-break-inside:avoid;}
 .topo,th,.sec h2{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
 </style></head><body>
-<div class="topo"><div><h1>📘 Manual do Sistema de RH</h1><p>${emp} · Guia de uso · Versão 5.5 · atualizado em 23/12/2026</p></div>
+<div class="topo"><div><h1>📘 Manual do Sistema de RH</h1><p>${emp} · Guia de uso · Versão 5.6 · atualizado em 23/12/2026</p></div>
 <button class="btn-print" onclick="window.print()">🖨️ Exportar PDF</button></div>
 <div class="container"><div class="indice"><h2>📋 Índice</h2><div class="indice-grid">
 ${secoes.map(function (x) { return '<a href="#' + x[0] + '">' + x[1] + '</a>'; }).join('')}
