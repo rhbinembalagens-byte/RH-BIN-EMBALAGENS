@@ -8953,7 +8953,8 @@ async function gerarFlashXLSX() {
         vt:vt2, vr:vr2, va:va2, comb:cb2, assim:as2, bonus:bn2, odonto:od2, med:md2 };
     })
   };
-  try { snapshot.linhas = itensModelo.map(function (it) { return { nome: it.f.n, cpf: it.f.cpf || '', dep: it.dep, dias: it.dias, vt: it.vt, vr: it.vr, va: it.va, comb: it.comb, assim: it.assim, bonus: it.bonus, odonto: it.odonto, med: it.med, mob: it.tot ? it.tot.mob : null, livre: it.tot ? it.tot.livre : null, alim: it.tot ? it.tot.alim : null, bonusLivre: it.tot ? it.tot.bonus : null, compLivre: it.tot ? it.tot.comp : null, vtdep: it.tot ? it.tot.vtdep : null, vtdepFora: true }; }); } catch (e) {}
+  try { if (window.vtdinLista) snapshot.vtdinL = vtdinLista(); } catch (e) {}
+  try { snapshot.linhas = itensModelo.map(function (it) { return { fid: it.f.id, nome: it.f.n, cpf: it.f.cpf || '', dep: it.dep, dias: it.dias, vt: it.vt, vr: it.vr, va: it.va, comb: it.comb, assim: it.assim, bonus: it.bonus, odonto: it.odonto, med: it.med, mob: it.tot ? it.tot.mob : null, livre: it.tot ? it.tot.livre : null, alim: it.tot ? it.tot.alim : null, bonusLivre: it.tot ? it.tot.bonus : null, compLivre: it.tot ? it.tot.comp : null, vtdep: it.tot ? it.tot.vtdep : null, vtdepFora: true }; }); } catch (e) {}
   var hist = DB.g('flash-hist');
   // Replace if same empresa+periodo already exists
   var existIdx = hist.findIndex(function(h){ return h.empId===empId && h.de===de && h.ate===ate; });
@@ -15061,6 +15062,13 @@ function abrirManual() {
         <li>Ao confirmar, entra 1 lançamento de <strong>Vale compra</strong> por pessoa, com a quantidade de compras e o período na descrição — vai para a planilha da contabilidade e para os recibos como os lançamentos manuais.</li>
         <li>Cada documento (PED/NT) fica guardado: importar o mesmo relatório de novo <strong>não lança em dobro</strong>. Os vínculos de nome que você confirmar são lembrados nos próximos meses.</li>
         <li>Para corrigir, exclua o lançamento na lista <em>Lançamentos</em> e importe de novo.</li>
+      </ul>`],
+    ['s36', '36. 📂 Abrir pedido no Histórico de Pedidos (Depósito e VT em Dinheiro)', `
+      <ul>
+        <li>Em <strong>Benefícios › 📁 Histórico de Pedidos</strong>, cada pedido tem o botão <strong>📂 Abrir pedido</strong>. Ele mostra quem recebe <strong>💵 Depósito</strong> e <strong>💸 VT em Dinheiro</strong> naquele período, com os valores e totais.</li>
+        <li>Escolha <em>Só esta empresa</em> ou <em>Todas as empresas do período</em> (junta os pedidos do mesmo período; quem não tem empresa no cadastro, como Sem registro, aparece aqui).</li>
+        <li>Botões: <strong>🖨️ Relatório</strong> e <strong>📥 Planilha / Excel</strong> — os mesmos relatórios da aba Gerar Arquivo, mas do pedido escolhido, a qualquer momento.</li>
+        <li>O Depósito vem do valor gravado no pedido. O VT em Dinheiro passa a ser gravado junto com cada pedido novo; nos pedidos antigos ele é calculado pelo VT Dinheiro cadastrado hoje × dias do pedido/escala (aviso na tela).</li>
       </ul>`]
   ];
   var html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -15084,7 +15092,7 @@ td{padding:8px 14px;border-bottom:1px solid #eee;vertical-align:top;}
 @media print{body{background:#fff;}.btn-print,.indice{display:none;}.sec{box-shadow:none;border:1px solid #eee;page-break-inside:avoid;}
 .topo,th,.sec h2{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
 </style></head><body>
-<div class="topo"><div><h1>📘 Manual do Sistema de RH</h1><p>${emp} · Guia de uso · Versão 5.4 · atualizado em 22/12/2026</p></div>
+<div class="topo"><div><h1>📘 Manual do Sistema de RH</h1><p>${emp} · Guia de uso · Versão 5.5 · atualizado em 23/12/2026</p></div>
 <button class="btn-print" onclick="window.print()">🖨️ Exportar PDF</button></div>
 <div class="container"><div class="indice"><h2>📋 Índice</h2><div class="indice-grid">
 ${secoes.map(function (x) { return '<a href="#' + x[0] + '">' + x[1] + '</a>'; }).join('')}
@@ -24208,6 +24216,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   function fdx(s) { var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1] : (s || ''); }
   // linhas com valor de Depósito na tabela, agrupadas por empresa
   function dados() {
+    if (window.__histDep) return window.__histDep.dep;
     var emps = {}, deps = {}; DB.g('empresas').forEach(function (e) { emps[e.id] = e; }); DB.g('departamentos').forEach(function (d) { deps[d.id] = d; });
     var G = {};
     document.querySelectorAll('#flash-tbody input.b3[data-c="dep"]').forEach(function (i) {
@@ -24218,7 +24227,8 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     });
     return Object.keys(G).map(function (k) { G[k].L.sort(function (a, b) { return (a.n || '').localeCompare(b.n || '', 'pt-BR'); }); return G[k]; }).sort(function (a, b) { return (a.e.razao || '').localeCompare(b.e.razao || ''); });
   }
-  function periodo() { return fdx((el('flash-de') || {}).value) + ' a ' + fdx((el('flash-ate') || {}).value); }
+  function deDe() { return window.__histDep ? window.__histDep.de : ((el('flash-de') || {}).value || ''); }
+  function periodo() { if (window.__histDep) return fdx(window.__histDep.de) + ' a ' + fdx(window.__histDep.ate); return fdx((el('flash-de') || {}).value) + ' a ' + fdx((el('flash-ate') || {}).value); }
   window.depRelatorio = function () {
     var D = dados(); if (!D.length) { alert('Nenhum valor de Depósito na tabela. Preencha a coluna 💵 Depósito (ou cadastre Depósito em Atribuir benefícios).'); return; }
     var G = D.reduce(function (s, x) { return s + x.t; }, 0), n = D.reduce(function (s, x) { return s + x.L.length; }, 0);
@@ -24233,6 +24243,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   };
   // ── VT em dinheiro (Atribuir Benefícios › VT Dinheiro): por dia × dias do período, ou mensal — separado da compra e do depósito ──
   function dadosVtDin() {
+    if (window.__histDep) return window.__histDep.din;
     var emps = {}, deps = {}; DB.g('empresas').forEach(function (e) { emps[e.id] = e; }); DB.g('departamentos').forEach(function (d) { deps[d.id] = d; });
     var de = (el('flash-de') || {}).value, ate = (el('flash-ate') || {}).value, G = {}, vistos = {};
     document.querySelectorAll('#flash-tbody tr').forEach(function (tr) {
@@ -24244,10 +24255,12 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       if (dEl && dEl.dataset.prop) { var f0 = parseFloat(dEl.dataset.prop); if (f0 >= 0) fr = f0; }
       var vu = parseFloat(a.valor) || 0, dia = a.tipoCalc === 'dia', v = Math.round((dia ? vu * dias : vu * fr) * 100) / 100; if (!(v > 0)) return;
       var ek = p.emp || '_', E = G[ek] = G[ek] || { e: emps[p.emp] || { razao: 'SEM EMPRESA NO CADASTRO', cnpj: '' }, L: [], t: 0 };
-      E.L.push({ n: p.n, cpf: p.cpf || '', g: x.g, dep: deps[p.dep] ? deps[p.dep].nome : '', calc: dia ? 'R$ ' + brl(vu) + ' × ' + dias + ' dias' : 'mensal' + (fr < 1 ? ' (' + Math.round(fr * 100) + '%)' : ''), v: v }); E.t += v;
+      E.L.push({ fid: fid, n: p.n, cpf: p.cpf || '', g: x.g, dep: deps[p.dep] ? deps[p.dep].nome : '', calc: dia ? 'R$ ' + brl(vu) + ' × ' + dias + ' dias' : 'mensal' + (fr < 1 ? ' (' + Math.round(fr * 100) + '%)' : ''), v: v }); E.t += v;
     });
     return Object.keys(G).map(function (k) { G[k].L.sort(function (a, b) { return (a.n || '').localeCompare(b.n || '', 'pt-BR'); }); return G[k]; }).sort(function (a, b) { return (a.e.razao || '').localeCompare(b.e.razao || ''); });
   }
+  // VT dinheiro de cada pessoa da tabela (guardado no histórico do pedido)
+  window.vtdinLista = function () { var R = []; dadosVtDin().forEach(function (x) { x.L.forEach(function (l) { R.push({ fid: l.fid, n: l.n, cpf: l.cpf, v: l.v, calc: l.calc }); }); }); return R; };
   window.vtdinRelatorio = function () {
     var D = dadosVtDin(); if (!D.length) { alert('Ninguém nesta tabela tem VT Dinheiro cadastrado em Benefícios › Atribuir.'); return; }
     var G = D.reduce(function (s, x) { return s + x.t; }, 0), n = D.reduce(function (s, x) { return s + x.L.length; }, 0);
@@ -24260,6 +24273,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       (D.length > 1 ? '<h3>TOTAL GERAL: R$ ' + brl(G) + '</h3>' : '') + '<div class="ass"><div>' + (window.rhAssImg ? rhAssImg() : '') + 'Responsável RH</div><div>Financeiro</div></div></body></html>';
     _abrirDocSimples(h, 'Relatorio_VT_Dinheiro_' + periodo().replace(/\//g, '-').replace(/\s+/g, '_'));
   };
+  window.__depRel = function (tipo, H) { window.__histDep = H; var r; try { r = tipo === 'dep' ? depRelatorio() : tipo === 'depx' ? depExcel() : tipo === 'din' ? vtdinRelatorio() : vtdinExcel(); } catch (e) { window.__histDep = null; throw e; } Promise.resolve(r).then(function () { window.__histDep = null; }, function () { window.__histDep = null; }); };
   window.vtdinExcel = function () {
     var D = dadosVtDin(); if (!D.length) { alert('Ninguém nesta tabela tem VT Dinheiro cadastrado em Benefícios › Atribuir.'); return; }
     var aoa = [['EMPRESA', 'CNPJ', 'COLABORADOR', 'CPF', 'VÍNCULO', 'DEPARTAMENTO', 'CÁLCULO', 'VALOR (R$)']], G = 0;
@@ -24280,13 +24294,13 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     var D = dados(); if (!D.length) { alert('Nenhum valor de Depósito na tabela.'); return; }
     // planilha do banco ("lista funcionários para pagamento"), uma por CNPJ — mesma tela da Relação dos líquidos
     if (typeof window.liqDeposito === 'function') {
-      var de0 = (el('flash-de') || {}).value || '', comp = de0 ? de0.slice(5, 7) + '/' + de0.slice(0, 4) : '';
+      var de0 = deDe(), comp = de0 ? de0.slice(5, 7) + '/' + de0.slice(0, 4) : '';
       liqDeposito(D.map(function (x) { return { empresa: x.e.razao || 'SEM EMPRESA NO CADASTRO', cnpj: x.e.cnpj || '', calculo: 'Depósito de benefícios ' + periodo(), comp: comp, total: Math.round(x.t * 100) / 100, arq: x.e.razao, itens: x.L.map(function (l) { return { cod: l.cod || '', nome: l.n, ident: l.cpf || '', valor: l.v }; }) }; }));
       return;
     }
     if (typeof window.folhaPlanilhaDeposito === 'function') {
       try {
-        var de = (el('flash-de') || {}).value || '', mes = de ? +de.slice(5, 7) - 1 : new Date().getMonth(), ano = de ? +de.slice(0, 4) : new Date().getFullYear(), o = { mes: mes, ano: ano, periodo: periodo(), cheias: [] };
+        var de = deDe(), mes = de ? +de.slice(5, 7) - 1 : new Date().getMonth(), ano = de ? +de.slice(0, 4) : new Date().getFullYear(), o = { mes: mes, ano: ano, periodo: periodo(), cheias: [] };
         var G = D.map(function (x) { var cod = (DB.g('empresas').find(function (e) { return e.id === x.id; }) || {}).cod || ''; return { razao: x.e.razao, cnpj: x.e.cnpj, cod: cod, L: x.L.map(function (l) { return { n: l.n, cod: l.cod, cpf: l.cpf, g: l.g, v: l.v }; }) }; });
         var R = await folhaPlanilhaDeposito(G, o);
         var a = document.createElement('a'); a.href = URL.createObjectURL(R.blob); a.download = String(mes + 1).padStart(2, '0') + '_' + ano + '_DEPÓSITO BENEFÍCIOS - GRUPO BIN EMBALAGENS.xlsx'; document.body.appendChild(a); a.click(); a.remove();
@@ -32784,6 +32798,126 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   if (typeof _ab === 'function') window.flAbrir = function () {
     var r = _ab.apply(this, arguments);
     if (!el('vci-btn')) { var b = document.querySelector('#modal-folha-lanc button[onclick="flExportar()"]'); if (b) b.insertAdjacentHTML('beforebegin', '<button class="btn btn-outline" id="vci-btn" onclick="vcImportar()" title="Relatório Contas a Receber Liquidadas – Por Cliente (PDF)">📥 Importar vale compra</button>'); }
+    return r;
+  };
+})();
+</script>
+
+<script>
+/* ═══════ BENEFÍCIOS › 📁 HISTÓRICO DE PEDIDOS: 📂 Abrir pedido → Relatório de Depósito e de VT em Dinheiro a qualquer momento ═══════
+   • Depósito: valor de VT Depósito guardado no pedido (linha.vtdep / vtdepLivre).
+   • Dinheiro: VT Dinheiro guardado no pedido (pedidos novos); nos pedidos antigos é calculado pelo VT Dinheiro do cadastro × dias do pedido.
+   • Pode gerar só da empresa do pedido ou de todas as empresas do mesmo período. Usa os mesmos relatórios/planilhas da aba Gerar Arquivo. */
+(function () {
+  function el(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function brl(v) { return (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function dig(s) { return String(s || '').replace(/\D/g, ''); }
+  function nrm(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim(); }
+  function r2(v) { return Math.round((+v || 0) * 100) / 100; }
+  function fdx(s) { var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1] : (s || ''); }
+  function pessoa(l) {
+    var c = dig(l.cpf), n = nrm(l.nome), F = DB.g('funcionarios'), X = DB.g('colab-ext');
+    if (l.fid) { var q = window.benefPessoaDe ? benefPessoaDe(l.fid) : null; if (q && q.p) return { fid: l.fid, p: q.p, g: q.g }; }
+    var f = (c.length === 11 && F.find(function (x) { return !x._ext && dig(x.cpf) === c; })) || F.find(function (x) { return !x._ext && nrm(x.n) === n; });
+    if (f) return { fid: f.id, p: f, g: 'CLT' };
+    var e = (c.length === 11 && X.find(function (x) { return dig(x.cpf) === c; })) || X.find(function (x) { return nrm(x.n) === n; });
+    if (e) return { fid: 'x:' + e.id, p: e, g: e.tipo === 'agencia' ? 'Agência' : 'Sem registro' };
+    return null;
+  }
+  function vtdinCad(fid, dias) {
+    var a = DB.g('benef-atrib').find(function (b) { return b.fid === fid && (b.st || 'Ativo') === 'Ativo' && (b.tipoBase || b.tipo) === 'VT Dinheiro'; }); if (!a) return null;
+    var vu = parseFloat(a.valor) || 0, dia = a.tipoCalc === 'dia', v = r2(dia ? vu * (+dias || 0) : vu);
+    return v > 0 ? { v: v, calc: (dia ? 'R$ ' + brl(vu) + ' × ' + (+dias || 0) + ' dias' : 'mensal') + ' (cadastro atual)' } : null;
+  }
+  // monta os dados no formato dos relatórios da aba Gerar Arquivo
+  function montar(peds, semEmp) {
+    var emps = {}, deps = {}; DB.g('empresas').forEach(function (e) { emps[e.id] = e; }); DB.g('departamentos').forEach(function (d) { deps[d.id] = d; });
+    var GD = {}, GV = {}, calcAnt = 0, diasDe = {}, vistosV = {};
+    peds.forEach(function (h) {
+      var E0 = emps[h.empId] || { razao: h.empNome || 'SEM EMPRESA', cnpj: '' };
+      (h.linhas || []).forEach(function (l) {
+        var x = pessoa(l), p = x ? x.p : { n: l.nome, cpf: l.cpf }, ek = h.empId || ('_' + h.empNome);
+        var depN = l.dep || (p.dep && deps[p.dep] ? deps[p.dep].nome : '');
+        var vd = r2((+l.vtdep || 0) + (+l.vtdepLivre || 0));
+        if (vd > 0) { var D = GD[ek] = GD[ek] || { e: E0, id: h.empId || '', L: [], t: 0 }; D.L.push({ n: p.n || l.nome, cpf: p.cpf || l.cpf || '', g: x ? x.g : '—', dep: depN, car: p.car || '', conta: p.conta || p.pix || '', cod: p.codEpr || '', v: vd }); D.t += vd; }
+        if (x) diasDe[x.fid] = +l.dias || 0;
+      });
+      // VT em dinheiro: o guardado no pedido; em pedidos antigos, o cadastro atual × dias
+      var addV = function (x, vv) { var p = x.p, V = GV[ek0] = GV[ek0] || { e: E0, L: [], t: 0 }; V.L.push({ n: p.n, cpf: p.cpf || '', g: x.g, dep: p.dep && deps[p.dep] ? deps[p.dep].nome : '', calc: vv.calc, v: vv.v }); V.t += vv.v; };
+      var ek0 = h.empId || ('_' + h.empNome);
+      if (Array.isArray(h.vtdinL)) h.vtdinL.forEach(function (q) { var x = pessoa({ fid: q.fid, cpf: q.cpf, nome: q.n }) || { p: { n: q.n, cpf: q.cpf }, g: '—' }; if (+q.v > 0) addV(x, { v: r2(q.v), calc: q.calc || '' }); });
+      else DB.g('benef-atrib').forEach(function (a) {
+        if ((a.st || 'Ativo') !== 'Ativo' || (a.tipoBase || a.tipo) !== 'VT Dinheiro' || vistosV[a.fid]) return;
+        var x = window.benefPessoaDe ? benefPessoaDe(a.fid) : null; if (!x || !x.p || x.p.emp !== h.empId) return;
+        if (x.g === 'CLT' ? x.p.st === 'Desligado' : (x.p.st || 'Ativo') !== 'Ativo') return;
+        var dias = diasDe[a.fid] != null ? diasDe[a.fid] : (typeof window.escDiasPeriodo === 'function' ? window.escDiasPeriodo(x.p, h.de, h.ate) : 22);
+        var vv = vtdinCad(a.fid, dias); if (!vv) return; vistosV[a.fid] = 1; calcAnt++; addV(x, vv);
+      });
+    });
+    // sem empresa no cadastro (ex.: Sem registro): entram quando se gera de todas as empresas do período
+    if (semEmp && peds.length && !peds.some(function (h) { return Array.isArray(h.vtdinL); })) {
+      var h0 = peds[0], E1 = { razao: 'SEM EMPRESA NO CADASTRO', cnpj: '' };
+      DB.g('benef-atrib').forEach(function (a) {
+        if ((a.st || 'Ativo') !== 'Ativo' || (a.tipoBase || a.tipo) !== 'VT Dinheiro' || vistosV[a.fid]) return;
+        var x = window.benefPessoaDe ? benefPessoaDe(a.fid) : null; if (!x || !x.p || x.p.emp) return;
+        if (x.g === 'CLT' ? x.p.st === 'Desligado' : (x.p.st || 'Ativo') !== 'Ativo') return;
+        var dias = typeof window.escDiasPeriodo === 'function' ? window.escDiasPeriodo(x.p, h0.de, h0.ate) : 22;
+        var vv = vtdinCad(a.fid, dias); if (!vv) return; vistosV[a.fid] = 1; calcAnt++;
+        var V = GV._sem = GV._sem || { e: E1, L: [], t: 0 }; V.L.push({ n: x.p.n, cpf: x.p.cpf || '', g: x.g, dep: x.p.dep && deps[x.p.dep] ? deps[x.p.dep].nome : '', calc: vv.calc, v: vv.v }); V.t += vv.v;
+      });
+    }
+    var ord = function (G) { return Object.keys(G).map(function (k) { G[k].t = r2(G[k].t); G[k].L.sort(function (a, b) { return (a.n || '').localeCompare(b.n || '', 'pt-BR'); }); return G[k]; }).sort(function (a, b) { return (a.e.razao || '').localeCompare(b.e.razao || ''); }); };
+    return { dep: ord(GD), din: ord(GV), calcAnt: calcAnt };
+  }
+  var HID = '', ESC = 'emp';
+  function pedidos() {
+    var H = DB.g('flash-hist'), h = H.find(function (x) { return x.id === HID; }); if (!h) return [];
+    return ESC === 'per' ? H.filter(function (x) { return x.de === h.de && x.ate === h.ate; }) : [h];
+  }
+  window.hpAbrir = function (hid) {
+    HID = hid; ESC = 'emp';
+    if (!el('modal-hped')) document.body.insertAdjacentHTML('beforeend', '<div class="modal-bg" id="modal-hped"><div class="modal" style="max-width:980px;"><div class="modal-header"><span class="modal-title" id="hp-tit">📂 Pedido</span><button class="modal-close" onclick="closeModal(\'modal-hped\')">×</button></div><div id="hp-corpo"></div></div></div>');
+    hpRender(); if (typeof openModal === 'function') openModal('modal-hped'); else el('modal-hped').classList.add('open');
+  };
+  window.hpEscopo = function (v) { ESC = v; hpRender(); };
+  function tabela(G, din) {
+    if (!G.length) return '<div style="padding:12px;color:var(--gray-400);font-size:13px;">Ninguém com ' + (din ? 'VT em Dinheiro' : 'VT Depósito') + ' neste pedido.</div>';
+    return G.map(function (x) {
+      return '<div style="font-weight:700;font-size:12.5px;margin:8px 0 3px;color:' + (din ? '#5d4037' : '#2e7d32') + ';">' + esc(x.e.razao) + ' — R$ ' + brl(x.t) + '</div><table class="table" style="font-size:12px;width:100%;"><thead><tr><th>Colaborador</th><th>Vínculo</th><th>Departamento</th><th>' + (din ? 'Cálculo' : 'Conta / PIX') + '</th><th style="text-align:right;">Valor</th></tr></thead><tbody>' +
+        x.L.map(function (l) { return '<tr><td>' + esc(l.n) + '</td><td>' + esc(l.g) + '</td><td>' + esc(l.dep) + '</td><td>' + esc(din ? l.calc : l.conta) + '</td><td style="text-align:right;">R$ ' + brl(l.v) + '</td></tr>'; }).join('') + '</tbody></table>';
+    }).join('');
+  }
+  function hpRender() {
+    var H = DB.g('flash-hist'), h = H.find(function (x) { return x.id === HID; }); if (!h) return;
+    var P = pedidos(), M = montar(P, ESC === 'per'), tD = M.dep.reduce(function (s, x) { return s + x.t; }, 0), tV = M.din.reduce(function (s, x) { return s + x.t; }, 0), nPer = H.filter(function (x) { return x.de === h.de && x.ate === h.ate; }).length;
+    el('hp-tit').textContent = '📂 Pedido ' + (h.periodo || (fdx(h.de) + ' a ' + fdx(h.ate)));
+    el('hp-corpo').innerHTML = '<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-bottom:10px;font-size:13px;">' +
+      '<label style="display:flex;gap:5px;align-items:center;text-transform:none;margin:0;"><input type="radio" name="hp-esc" style="width:auto;"' + (ESC === 'emp' ? ' checked' : '') + ' onchange="hpEscopo(\'emp\')"> Só ' + esc(h.empNome) + '</label>' +
+      '<label style="display:flex;gap:5px;align-items:center;text-transform:none;margin:0;"><input type="radio" name="hp-esc" style="width:auto;"' + (ESC === 'per' ? ' checked' : '') + ' onchange="hpEscopo(\'per\')"> Todas as empresas do período (' + nPer + ' pedido' + (nPer > 1 ? 's' : '') + ')</label></div>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">' +
+      '<div style="border:1.5px solid #c8e6c9;border-radius:10px;padding:10px 12px;"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><strong style="color:#2e7d32;">💵 Depósito — R$ ' + brl(tD) + '</strong><span style="flex:1;"></span>' +
+        '<button class="btn btn-outline btn-sm" onclick="hpGerar(\'dep\')"' + (M.dep.length ? '' : ' disabled') + '>🖨️ Relatório</button><button class="btn btn-outline btn-sm" onclick="hpGerar(\'depx\')"' + (M.dep.length ? '' : ' disabled') + '>📥 Planilha</button></div>' +
+        '<div style="max-height:46vh;overflow:auto;">' + tabela(M.dep, false) + '</div></div>' +
+      '<div style="border:1.5px solid #d7ccc8;border-radius:10px;padding:10px 12px;"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><strong style="color:#5d4037;">💸 VT em Dinheiro — R$ ' + brl(tV) + '</strong><span style="flex:1;"></span>' +
+        '<button class="btn btn-outline btn-sm" onclick="hpGerar(\'din\')"' + (M.din.length ? '' : ' disabled') + '>🖨️ Relatório</button><button class="btn btn-outline btn-sm" onclick="hpGerar(\'dinx\')"' + (M.din.length ? '' : ' disabled') + '>📥 Excel</button></div>' +
+        '<div style="max-height:46vh;overflow:auto;">' + tabela(M.din, true) + '</div>' +
+        (M.calcAnt ? '<div style="font-size:11.5px;color:#b26a00;margin-top:6px;">Pedido gerado antes desta função: o VT em Dinheiro foi calculado pelo valor cadastrado hoje × dias do pedido.</div>' : '') + '</div></div>';
+  }
+  window.hpGerar = function (t) {
+    var h = DB.g('flash-hist').find(function (x) { return x.id === HID; }); if (!h || typeof window.__depRel !== 'function') return;
+    var M = montar(pedidos(), ESC === 'per'); window.__depRel(t, { de: h.de, ate: h.ate, dep: M.dep, din: M.din });
+  };
+  // botão 📂 Abrir pedido em cada cartão do histórico
+  var _rh = window.rdHistFlash;
+  if (typeof _rh === 'function') window.rdHistFlash = function () {
+    var r = _rh.apply(this, arguments);
+    try {
+      document.querySelectorAll('#hist-flash-lista button[data-hid][onclick^="reexportFlash"]').forEach(function (b) {
+        if (b.parentNode.querySelector('.hp-btn')) return;
+        b.insertAdjacentHTML('beforebegin', '<button class="btn btn-primary btn-sm hp-btn" data-hid="' + esc(b.dataset.hid) + '" onclick="hpAbrir(this.dataset.hid)" title="Abrir o pedido: Relatório de Depósito e de VT em Dinheiro deste período">📂 Abrir pedido</button>');
+      });
+    } catch (e) { console.error(e); }
     return r;
   };
 })();
