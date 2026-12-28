@@ -5632,7 +5632,9 @@ function updDash() {
   });
   document.getElementById('alertas').innerHTML = alerts.length ? alerts.join('') : '<p style="color:var(--gray-400);font-size:13px">Nenhum alerta no momento.</p>';
   const evs = [];
-  DB.g('ferias').forEach(r => { if (r.st === 'Agendada') { const f = funcs.find(x => x.id === r.fid); evs.push(`<div style="padding:8px 0;border-bottom:1px solid var(--gray-100)"><div style="font-size:11px;color:var(--gray-400);font-weight:600">${fd(r.ini)}</div><div>&#127958; Férias – ${f?f.n:'?'}</div></div>`); } });
+  // férias agendadas em andamento ou futuras, só de quem está no cadastro (ignora registros antigos sem funcionário e repetidos), por data
+  const _fvis = {};
+  DB.g('ferias').filter(r => r.st === 'Agendada' && r.ini && (r.fim || r.ini) >= hoje).sort((a, b) => String(a.ini).localeCompare(String(b.ini))).forEach(r => { const f = funcs.find(x => x.id === r.fid); if (!f || f.st === 'Desligado') return; const k = r.fid + '|' + r.ini; if (_fvis[k]) return; _fvis[k] = 1; evs.push(`<div style="padding:8px 0;border-bottom:1px solid var(--gray-100)"><div style="font-size:11px;color:var(--gray-400);font-weight:600">${fd(r.ini)}${r.fim ? ' a ' + fd(r.fim) : ''}</div><div>&#127958; Férias – ${f.n}</div></div>`); });
   DB.g('exames').forEach(e => { if (!e.res && e.data >= hoje) { const f = funcs.find(x => x.id === e.fid); evs.push(`<div style="padding:8px 0;border-bottom:1px solid var(--gray-100)"><div style="font-size:11px;color:var(--gray-400);font-weight:600">${fd(e.data)}</div><div>&#129657; Exame ${e.tipo} – ${f?f.n:'?'}</div></div>`); } });
   document.getElementById('eventos').innerHTML = evs.length ? evs.join('') : '<p style="color:var(--gray-400);font-size:13px">Nenhum evento próximo.</p>';
 }
@@ -15091,6 +15093,12 @@ function abrirManual() {
         <li><strong>📲 Enviar:</strong> WhatsApp individual, um por um, com {nome}, {titulo}, {link} e {prazo}; marca para quem foi enviado.</li>
         <li><strong>📊 Resultados:</strong> 🔄 Buscar respostas → média e % por questão, distribuição por alternativa, pontuação total por pessoa (ex.: máximo 24 pontos) e respostas abertas. 🖨️ Relatório (A4) e ⬇️ Excel.</li>
         <li>Usa o mesmo Apps Script da Pesquisa de Clima — depois desta versão é preciso <strong>atualizar o código do Apps Script</strong> e publicar uma nova versão da implantação.</li>
+      </ul>`],
+    ['s39', '39. 🏠 Dashboard — Férias nos próximos eventos', `
+      <ul>
+        <li>O quadro de eventos do <strong>Dashboard</strong> mostra as férias <em>Agendadas</em> que estão em andamento ou ainda vão começar, em ordem de data, com o período (início a fim).</li>
+        <li>Não aparecem mais: registros antigos de férias cujo funcionário não existe mais no cadastro (apareciam como "Férias – ?"), registros repetidos da mesma pessoa e data, férias já terminadas e de funcionários desligados. Nenhum registro foi apagado — eles continuam no menu Férias.</li>
+        <li>Férias que já terminaram e continuam como <em>Agendada</em> devem ser marcadas como <em>Concluída</em> no menu Férias.</li>
       </ul>`]
   ];
   var html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -15114,7 +15122,7 @@ td{padding:8px 14px;border-bottom:1px solid #eee;vertical-align:top;}
 @media print{body{background:#fff;}.btn-print,.indice{display:none;}.sec{box-shadow:none;border:1px solid #eee;page-break-inside:avoid;}
 .topo,th,.sec h2{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
 </style></head><body>
-<div class="topo"><div><h1>📘 Manual do Sistema de RH</h1><p>${emp} · Guia de uso · Versão 5.7 · atualizado em 28/12/2026</p></div>
+<div class="topo"><div><h1>📘 Manual do Sistema de RH</h1><p>${emp} · Guia de uso · Versão 5.8 · atualizado em 28/12/2026</p></div>
 <button class="btn-print" onclick="window.print()">🖨️ Exportar PDF</button></div>
 <div class="container"><div class="indice"><h2>📋 Índice</h2><div class="indice-grid">
 ${secoes.map(function (x) { return '<a href="#' + x[0] + '">' + x[1] + '</a>'; }).join('')}
