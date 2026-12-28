@@ -15016,9 +15016,9 @@ function abrirManual() {
         <li>Aba <strong>Dependentes</strong> no cadastro do funcionário: nome, nascimento, CPF, parentesco, salário-família e IRRF (até quando), plano de saúde. <em>📥 Importar PDF de dependentes</em> lê o relatório da folha (Domínio). Salário-família vencido aparece em vermelho.</li>
         <li>Aba <strong>🏦 Conta bancária</strong>: banco, tipo, agência, conta, dígito e PIX. É a única opção de conta no cadastro; a planilha de pagamento do banco usa esta conta (só contas Itaú entram no arquivo do Itaú).</li>
       </ul>`],
-    ['s28', '28. 🗳️ Pesquisa de Clima (avaliação dos gerentes)', `
+    ['s28', '28. 🗳️ Pesquisa de Clima (avaliação dos gerentes) — menu Pesquisa', `
       <ul>
-        <li>Menu <strong>Pesquisa de Clima</strong>: perguntas por tema (escala de 1 a 5 + “não sei”), nota de 0 a 10 e perguntas abertas, tudo editável; lojas e gerentes avaliados.</li>
+        <li>Menu <strong>Pesquisa › 🗳️ Pesquisa de Clima</strong>: perguntas por tema (escala de 1 a 5 + “não sei”), nota de 0 a 10 e perguntas abertas, tudo editável; lojas e gerentes avaliados.</li>
         <li><strong>💾 Salvar e publicar</strong> → <strong>📲 Enviar pelo WhatsApp</strong>: link geral, link por loja (para o grupo da loja) ou envio <strong>um por um</strong> para cada funcionário, marcando para quem já foi enviado (os gerentes ficam de fora).</li>
         <li><strong>Sigilo:</strong> o link é o mesmo para todos da loja; a pessoa escolhe se identificar ou não; só o RH vê as respostas e o relatório da diretoria nunca mostra nomes.</li>
         <li><strong>🔄 Buscar respostas</strong> → Resultados por loja, tema, pergunta e gerente, comentários, 🖨️ Relatório para a diretoria e ⬇️ Excel. Lojas com menos de 3 respostas aparecem com ⚠️.</li>
@@ -15080,6 +15080,17 @@ function abrirManual() {
       <ul>
         <li>Em <strong>Funcionários › Cadastro CLT</strong>, o quadro e a aba <strong>🏖️ Férias</strong> agora puxam do menu <strong>Férias</strong>: mostram quem está com férias em andamento hoje (mesma regra do Dashboard "Em Férias").</li>
         <li>Na lista, a pessoa continua <em>Ativo</em> e ganha a etiqueta <strong>🏖️ Em férias</strong> enquanto durar o período. Não é preciso mudar o status no cadastro — basta lançar as férias no menu Férias.</li>
+      </ul>`],
+    ['s38', '38. 📝 Pesquisa › Outras pesquisas', `
+      <ul>
+        <li>O menu <strong>Pesquisa de Clima</strong> passou a se chamar <strong>Pesquisa</strong>. Ele abre a central com a <em>🗳️ Pesquisa de Clima</em> (igual a antes) e as <em>📝 Outras pesquisas</em>.</li>
+        <li><strong>Criar:</strong> ➕ Nova pesquisa em branco, ➕ Modelo <em>Satisfação — Trilha de Desenvolvimento (RHD)</em> (já com as 9 questões, créditos da RHD e encerramento) ou <em>Copiar</em> uma pesquisa já feita.</li>
+        <li><strong>⚙️ Perguntas:</strong> título, subtítulo, apresentação, créditos/autoria, orientação, prazo, encerramento e assinatura. Escala com rótulos e pontos (ex.: Regular = 1, Bom = 2, Excelente = 3 — ou modelos prontos 1 a 5, Sim/Não, 0 a 10). Perguntas de escolha ou abertas, obrigatórias ou opcionais, com ⬆️⬇️ para mudar a ordem.</li>
+        <li><strong>Identificação:</strong> <em>Opcional</em> (a pessoa escolhe), <em>Anônima</em> ou <em>Identificada</em> — link individual por pessoa: o sistema mostra quem respondeu e quem falta; se a pessoa responder de novo, vale a última resposta.</li>
+        <li><strong>👥 Destinatários:</strong> filtre por empresa, departamento, cargo, vínculo ou nome e use <em>✅ Marcar todos da lista</em>, ou marque pessoa por pessoa. <em>👔 Incluir todos os gerentes</em> marca quem tem "gerente" no cargo (inclui subgerentes).</li>
+        <li><strong>📲 Enviar:</strong> WhatsApp individual, um por um, com {nome}, {titulo}, {link} e {prazo}; marca para quem foi enviado.</li>
+        <li><strong>📊 Resultados:</strong> 🔄 Buscar respostas → média e % por questão, distribuição por alternativa, pontuação total por pessoa (ex.: máximo 24 pontos) e respostas abertas. 🖨️ Relatório (A4) e ⬇️ Excel.</li>
+        <li>Usa o mesmo Apps Script da Pesquisa de Clima — depois desta versão é preciso <strong>atualizar o código do Apps Script</strong> e publicar uma nova versão da implantação.</li>
       </ul>`]
   ];
   var html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -15103,7 +15114,7 @@ td{padding:8px 14px;border-bottom:1px solid #eee;vertical-align:top;}
 @media print{body{background:#fff;}.btn-print,.indice{display:none;}.sec{box-shadow:none;border:1px solid #eee;page-break-inside:avoid;}
 .topo,th,.sec h2{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
 </style></head><body>
-<div class="topo"><div><h1>📘 Manual do Sistema de RH</h1><p>${emp} · Guia de uso · Versão 5.6 · atualizado em 23/12/2026</p></div>
+<div class="topo"><div><h1>📘 Manual do Sistema de RH</h1><p>${emp} · Guia de uso · Versão 5.7 · atualizado em 28/12/2026</p></div>
 <button class="btn-print" onclick="window.print()">🖨️ Exportar PDF</button></div>
 <div class="container"><div class="indice"><h2>📋 Índice</h2><div class="indice-grid">
 ${secoes.map(function (x) { return '<a href="#' + x[0] + '">' + x[1] + '</a>'; }).join('')}
@@ -31758,7 +31769,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   function menu() {
     if (document.querySelector('[data-clima]')) return;
     var ref = document.querySelector('.nav-item[data-indic]') || document.querySelector('.nav-item[data-escmural]') || document.querySelector('.nav-item[data-holerite]'); if (!ref) return;
-    ref.insertAdjacentHTML('afterend', '<div class="nav-item" data-clima onclick="rhClimaAbrir()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3 8-8"></path><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"></path></svg><span>Pesquisa de Clima</span></div>');
+    ref.insertAdjacentHTML('afterend', '<div class="nav-item" data-clima data-hub="1" onclick="(window.rhPesqHub||rhClimaAbrir)()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3 8-8"></path><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"></path></svg><span>Pesquisa</span></div>');
   }
   setTimeout(menu, 1500); setTimeout(menu, 3500);
 })();
@@ -32931,6 +32942,405 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     } catch (e) { console.error(e); }
     return r;
   };
+})();
+</script>
+
+<script>
+/* ═══════ 📋 PESQUISA — hub (Pesquisa de Clima + Outras pesquisas) ═══════
+   • Menu "Pesquisa": abre a central com a Pesquisa de Clima (já existente) e as Outras pesquisas.
+   • Outras pesquisas (lista 'pesq-geral', sincronizada): perguntas de escala com rótulos e pontos do RH
+     (ex.: Regular=1, Bom=2, Excelente=3) e perguntas abertas; destinatários por empresa, departamento,
+     cargo, vínculo ou pessoa; envio individual pelo WhatsApp; resultados, pontuação, Excel e relatório.
+   • Publicada pelo mesmo Apps Script da Pesquisa de Clima (…/exec?clima=CÓDIGO[&u=CHAVE]).
+*/
+(function () {
+  var K = 'pesq-geral';
+  if (window.RT && RT.LIST && RT.LIST.indexOf(K) === -1) { RT.LIST.push(K); if (RT.ALL && RT.ALL.indexOf(K) === -1) RT.ALL.push(K); }
+  function el(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function L() { try { return DB.g(K) || []; } catch (e) { return []; } }
+  function salvar(lista) { DB.s(K, lista); }
+  function rid(n) { var a = new Uint8Array(n || 8), c = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; (window.crypto || window.msCrypto).getRandomValues(a); return Array.prototype.map.call(a, function (b) { return c[b % c.length]; }).join(''); }
+  function url() { var u = ''; try { u = (DB.go('assdig-cfg') || {}).url || ''; } catch (e) {} return u ? u.replace(/\?.*$/, '') : ''; }
+  function br(s) { var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; }
+  function brh(s) { if (!s) return ''; var d = new Date(s); return isNaN(d) ? '' : d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }
+  function n1(v) { return v == null || isNaN(v) ? '—' : (Math.round(v * 10) / 10).toFixed(1).replace('.', ','); }
+  function pc(v) { return v == null || isNaN(v) ? '—' : Math.round(v) + '%'; }
+  function hoje() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function nrm(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim(); }
+  function telWa(t) { var d = String(t || '').replace(/\D/g, '').replace(/^0+/, ''); if (d.length === 12 || d.length === 13) d = d.replace(/^55/, ''); return d.length === 10 || d.length === 11 ? '55' + d : ''; }
+  function primeiro(n) { var s = String(n || '').trim().split(/\s+/)[0] || ''; return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase(); }
+  function toast2(t) { if (typeof toast === 'function') try { toast(t); } catch (e) {} }
+
+  var ESCALAS = {
+    rbe: [{ v: 1, t: 'Regular' }, { v: 2, t: 'Bom' }, { v: 3, t: 'Excelente' }],
+    rbe4: [{ v: 1, t: 'Ruim' }, { v: 2, t: 'Regular' }, { v: 3, t: 'Bom' }, { v: 4, t: 'Excelente' }],
+    c5: [{ v: 1, t: 'Discordo totalmente' }, { v: 2, t: 'Discordo' }, { v: 3, t: 'Neutro' }, { v: 4, t: 'Concordo' }, { v: 5, t: 'Concordo totalmente' }],
+    sn: [{ v: 1, t: 'Sim' }, { v: 0, t: 'Não' }],
+    n010: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) { return { v: n, t: String(n) }; })
+  };
+  var MSG_IND = 'Olá, {nome}! 👋 Aqui é o RH da *BIN Embalagens*.\n\nGostaríamos da sua opinião na pesquisa *{titulo}*. É rápido!\n\n👉 Responda aqui: {link}\n{prazo}\nObrigado! 💛';
+
+  // ── modelos ──
+  function base() {
+    return { id: rid(12), modo: 'gen', titulo: 'Nova pesquisa', sub: '', intro: '', instr: '', autoria: '', encerramento: 'Agradecemos por compartilhar sua opinião!', assin: 'RH · BIN Embalagens', fim: '', ativa: true, ident: 'opcional',
+      escala: JSON.parse(JSON.stringify(ESCALAS.rbe)), perguntas: [], dest: [], toks: {}, env: {}, resps: [], msgInd: MSG_IND, publicada: '', buscadoEm: '', criada: new Date().toISOString() };
+  }
+  function modeloRHD() {
+    var p = base();
+    p.titulo = 'Pesquisa de satisfação'; p.sub = 'Trilha de Desenvolvimento de Lideranças';
+    p.intro = 'A RHD Comunicação desenvolveu esta trilha especialmente para as lideranças da BIN Embalagens, com base nos desafios da gestão de equipes e na rotina das lojas.\nDenise Meira, consultora e fundadora da RHD Comunicação, foi responsável pela criação dos treinamentos, pela elaboração dos materiais e pela ministração dos encontros.\nQueremos saber como você avalia a personalização dos conteúdos e a condução dos encontros. Sua opinião nos ajudará a identificar o que funciona bem e o que podemos melhorar nas próximas ações de desenvolvimento.';
+    p.instr = 'Para cada questão de 1 a 8, escolha uma alternativa: Regular, Bom ou Excelente.';
+    p.autoria = '© 2026 RHD Comunicação | Pesquisa elaborada por Denise Meira';
+    p.encerramento = 'Agradecemos por compartilhar sua experiência! Sua contribuição nos ajudará a preparar os próximos encontros de acordo com as necessidades das lideranças da BIN Embalagens.';
+    p.assin = 'Denise Meira | RHD Comunicação';
+    p.ident = 'opcional'; p.escala = JSON.parse(JSON.stringify(ESCALAS.rbe));
+    p.perguntas = [
+      ['Personalização dos treinamentos', 'Como você avalia a adequação dos conteúdos às necessidades e aos desafios das lideranças da BIN Embalagens?'],
+      ['Qualidade dos conteúdos', 'Como você avalia a qualidade e a relevância dos conteúdos para o seu desenvolvimento profissional?'],
+      ['Conhecimento da realidade da empresa', 'Como você avalia a capacidade da facilitadora de relacionar os temas dos encontros a situações reais da BIN Embalagens?'],
+      ['Didática e comunicação', 'Como você avalia a clareza das explicações da facilitadora durante os treinamentos?'],
+      ['Domínio dos assuntos', 'Como você avalia o conhecimento e a segurança demonstrados pela facilitadora ao apresentar os temas e esclarecer dúvidas?'],
+      ['Metodologia e recursos utilizados', 'Como você avalia a contribuição dos materiais de apoio, exemplos, dinâmicas e atividades práticas para o seu aprendizado?'],
+      ['Condução e interação com os participantes', 'Como você avalia a capacidade da facilitadora de estimular a participação, promover a troca de experiências e acolher diferentes opiniões?'],
+      ['Avaliação geral dos serviços prestados', 'Considerando a criação, a personalização, a organização e a condução dos treinamentos, como você avalia o desempenho geral da RHD Comunicação?']
+    ].map(function (x, i) { return { id: 'q' + (i + 1), tipo: 'escala', t: x[0], d: x[1], obrig: true }; });
+    p.perguntas.push({ id: 'q9', tipo: 'aberta', t: 'Sugestões e observações', d: 'O que você mais apreciou nos treinamentos? Que sugestões ou observações gostaria de compartilhar para os próximos encontros?', obrig: false });
+    // destinatários: gerentes das lojas
+    p.dest = pessoas().filter(function (x) { return /GERENTE/.test(nrm(x.car)); }).map(function (x) { return x.pk; });
+    return p;
+  }
+
+  // ── pessoas (ativos) ──
+  function pessoas() {
+    var deps = {}, emps = {}; (DB.g('departamentos') || []).forEach(function (d) { deps[d.id] = d.nome; }); (DB.g('empresas') || []).forEach(function (e) { emps[e.id] = e.razao || e.nome || ''; });
+    var out = [];
+    (DB.g('funcionarios') || []).forEach(function (f) { if (!f._ext && f.st !== 'Desligado') out.push({ pk: f.id, n: f.n || '', tel: f.tel || '', car: f.car || '', dep: f.dep || '', depN: deps[f.dep] || '', emp: f.emp || '', empN: emps[f.emp] || '', g: 'CLT' }); });
+    (DB.g('colab-ext') || []).forEach(function (c) { if ((c.st || 'Ativo') === 'Ativo') out.push({ pk: 'x:' + c.id, n: c.n || '', tel: c.tel || '', car: c.car || '', dep: c.dep || '', depN: deps[c.dep] || '', emp: c.emp || '', empN: emps[c.emp] || '', g: c.tipo === 'agencia' ? 'Agência' : 'Sem registro' }); });
+    return out.sort(function (a, b) { return a.n.localeCompare(b.n, 'pt-BR'); });
+  }
+  function destDe(p) { var S = {}; (p.dest || []).forEach(function (k) { S[k] = 1; }); return pessoas().filter(function (x) { return S[x.pk]; }); }
+
+  // ── estado ──
+  var ATUAL = '', ABA = 'cfg', F = { emp: '', dep: '', car: '', g: '', q: '', so: false }, FILA = null, SOPEND = false;
+  function P() { return L().find(function (p) { return p.id === ATUAL; }); }
+  function mudar(fn) { var lista = L(); lista.forEach(function (p) { if (p.id === ATUAL) fn(p); }); salvar(lista); }
+  function tokDe(p, pk) { return (p.toks || {})[pk] || ''; }
+  function link(p, x) { var u = url(); if (!u) return ''; return u + '?clima=' + p.id + (p.ident === 'nominal' && x ? '&u=' + tokDe(p, x.pk) : ''); }
+  function garantirToks(p) { p.toks = p.toks || {}; (p.dest || []).forEach(function (k) { if (!p.toks[k]) p.toks[k] = rid(14); }); }
+
+  // ── central (hub) ──
+  function injetar() {
+    if (el('modal-pesqhub')) return;
+    var st = document.createElement('style');
+    st.textContent = '#modal-pesq .ab{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px;border-bottom:1px solid var(--gray-200,#e5e5e5);padding-bottom:8px}#modal-pesq .ab button{border:1px solid var(--gray-200,#ddd);background:#fff;border-radius:18px;padding:6px 14px;font-size:13px;cursor:pointer;font-family:inherit}' +
+      '#modal-pesq .ab button.on{border-color:#7a1215;color:#7a1215;font-weight:700;background:#fbf3f3}#modal-pesq .k{flex:1;min-width:130px;border:1px solid var(--gray-200,#e5e5e5);border-radius:9px;padding:8px 10px}#modal-pesq .k span{display:block;font-size:11.5px;color:var(--gray-600,#666)}#modal-pesq .k b{font-size:20px}' +
+      '#modal-pesq table.cl{width:100%;border-collapse:collapse;font-size:12.5px}#modal-pesq table.cl th{background:#f6f1e7;padding:6px;border:1px solid #e8e0cf;font-size:11.5px}#modal-pesq table.cl td{padding:5px 7px;border:1px solid #eee;text-align:center}#modal-pesq table.cl td.l{text-align:left}' +
+      '#modal-pesq .sec{font-weight:700;color:#7a1215;margin:14px 0 6px;font-size:13.5px}#modal-pesq textarea{font-family:inherit;font-size:13px}#modal-pesq .pq{border:1px solid var(--gray-200,#e5e5e5);border-radius:8px;padding:8px 10px;margin-bottom:8px;background:#fff}' +
+      '.ph-card{border:1px solid #e8e0cf;border-radius:12px;padding:14px 16px;margin-bottom:10px;background:#fff}.ph-card h3{margin:0 0 4px;color:#7a1215;font-size:15px}';
+    document.head.appendChild(st);
+    document.body.insertAdjacentHTML('beforeend', '<div class="modal-bg" id="modal-pesqhub"><div class="modal" style="max-width:860px;"><div class="modal-header"><span class="modal-title">📋 Pesquisas</span><button class="modal-close" onclick="closeModal(\'modal-pesqhub\')">×</button></div><div id="ph-corpo"></div></div></div>' +
+      '<div class="modal-bg" id="modal-pesq"><div class="modal" style="max-width:1250px;width:97vw;"><div class="modal-header"><span class="modal-title" id="pq-tit">📝 Pesquisa</span><button class="modal-close" onclick="closeModal(\'modal-pesq\');rhPesqHub()">×</button></div>' +
+      '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><span id="pq-st" style="font-size:12.5px;"></span></div><div class="ab" id="pq-ab"></div><div id="pq-corpo"></div></div></div>');
+  }
+  function abrirModal(id) { if (typeof openModal === 'function') openModal(id); else el(id).classList.add('open'); }
+  window.rhPesqHub = function () {
+    injetar();
+    var lista = L().slice().reverse();
+    var nClima = 0; try { nClima = (DB.g('clima-pesq') || []).length; } catch (e) {}
+    el('ph-corpo').innerHTML = '<div class="ph-card"><h3>🗳️ Pesquisa de Clima</h3><div style="font-size:13px;color:var(--gray-600);margin-bottom:8px;">Os funcionários avaliam o(a) gerente da loja (sigilosa, por loja). ' + nClima + ' pesquisa(s).</div><button class="btn btn-primary btn-sm" onclick="closeModal(\'modal-pesqhub\');rhClimaAbrir()">Abrir Pesquisa de Clima</button></div>' +
+      '<div class="ph-card"><h3>📝 Outras pesquisas</h3><div style="font-size:13px;color:var(--gray-600);margin-bottom:8px;">Monte qualquer pesquisa (satisfação de treinamento, avaliação de fornecedor, opinião…) e envie para quem quiser: por empresa, departamento, cargo, vínculo ou pessoa.</div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;"><button class="btn btn-primary btn-sm" onclick="rhPesqNova(\'branco\')">➕ Nova pesquisa em branco</button><button class="btn btn-outline btn-sm" onclick="rhPesqNova(\'rhd\')">➕ Modelo: Satisfação — Trilha de Desenvolvimento (RHD)</button>' +
+      (lista.length ? '<select id="ph-copia" style="max-width:260px;"><option value="">Copiar de uma pesquisa…</option>' + lista.map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.titulo + (p.sub ? ' — ' + p.sub : '')) + '</option>'; }).join('') + '</select><button class="btn btn-outline btn-sm" onclick="rhPesqNova(\'copia\')">Copiar</button>' : '') + '</div>' +
+      (lista.length ? '<table class="table" style="font-size:12.5px;width:100%;"><thead><tr><th>Pesquisa</th><th>Situação</th><th>Destinatários</th><th>Respostas</th><th></th></tr></thead><tbody>' + lista.map(function (p) {
+        var at = p.ativa && !(p.fim && p.fim < hoje());
+        return '<tr><td><b>' + esc(p.titulo) + '</b>' + (p.sub ? '<div style="font-size:11.5px;color:var(--gray-500);">' + esc(p.sub) + '</div>' : '') + '</td><td>' + (p.publicada ? (at ? '🟢 Recebendo' : '🔴 Encerrada') : '⚪ Rascunho') + '</td><td>' + (p.dest || []).length + '</td><td>' + (p.resps || []).length + '</td><td><button class="btn btn-outline btn-sm" onclick="rhPesqAbrir(\'' + esc(p.id) + '\')">Abrir</button></td></tr>';
+      }).join('') + '</tbody></table>' : '<div style="font-size:12.5px;color:var(--gray-500);">Nenhuma pesquisa criada ainda.</div>') + '</div>';
+    abrirModal('modal-pesqhub');
+  };
+  window.rhPesqNova = function (tipo) {
+    var p;
+    if (tipo === 'rhd') p = modeloRHD();
+    else if (tipo === 'copia') {
+      var o = L().find(function (x) { return x.id === (el('ph-copia') || {}).value; }); if (!o) { alert('Escolha a pesquisa a copiar.'); return; }
+      p = Object.assign(base(), JSON.parse(JSON.stringify(o)), { id: rid(12), titulo: o.titulo + ' (cópia)', toks: {}, env: {}, resps: [], publicada: '', buscadoEm: '', criada: new Date().toISOString() });
+    } else p = base();
+    var lista = L(); lista.push(p); salvar(lista);
+    closeModal('modal-pesqhub'); rhPesqAbrir(p.id);
+  };
+  window.rhPesqAbrir = function (id) { injetar(); ATUAL = id; ABA = 'cfg'; FILA = null; closeModal('modal-pesqhub'); abrirModal('modal-pesq'); render(); };
+  window.rhPesqAba = function (a) { if (ABA === 'cfg' && el('pq-titulo')) lerCfg(true); if (ABA === 'dest') salvarDestTela(); ABA = a; render(); };
+
+  function render() {
+    var p = P(); if (!p) return;
+    el('pq-tit').textContent = '📝 ' + p.titulo + (p.sub ? ' — ' + p.sub : '');
+    var at = p.ativa && !(p.fim && p.fim < hoje());
+    el('pq-st').innerHTML = (p.publicada ? (at ? '<b style="color:#1b5e20;">🟢 Recebendo respostas</b>' : '<b style="color:#b71c1c;">🔴 Encerrada</b>') + ' · publicada em ' + brh(p.publicada) : '<b style="color:#b26a00;">⚪ Ainda não publicada</b>') +
+      ' · ' + (p.dest || []).length + ' destinatário(s) · ' + (p.resps || []).length + ' resposta(s)' + (p.buscadoEm ? ' · buscadas em ' + brh(p.buscadoEm) : '');
+    el('pq-ab').innerHTML = [['cfg', '⚙️ Perguntas'], ['dest', '👥 Destinatários'], ['env', '📲 Enviar pelo WhatsApp'], ['res', '📊 Resultados'], ['com', '💬 Respostas abertas']].map(function (a) { return '<button class="' + (ABA === a[0] ? 'on' : '') + '" onclick="rhPesqAba(\'' + a[0] + '\')">' + a[1] + '</button>'; }).join('') +
+      '<span style="flex:1"></span><button class="btn btn-outline btn-sm" onclick="rhPesqBuscar()">🔄 Buscar respostas</button><button class="btn btn-outline btn-sm" onclick="rhPesqRelatorio()">🖨️ Relatório</button><button class="btn btn-outline btn-sm" onclick="rhPesqExcel()">⬇️ Excel</button>';
+    var c = el('pq-corpo');
+    c.innerHTML = ABA === 'cfg' ? telaCfg(p) : ABA === 'dest' ? telaDest(p) : ABA === 'env' ? telaEnv(p) : ABA === 'res' ? telaRes(p) : telaCom(p);
+    if (ABA === 'env' && FILA) filaMostra();
+  }
+
+  // ── ⚙️ perguntas ──
+  function escalaTxt(e) { return e.map(function (o) { return o.t + ' = ' + o.v; }).join('\n'); }
+  function telaCfg(p) {
+    var temResp = (p.resps || []).length;
+    return '<div class="form-grid"><div class="form-group"><label>Título</label><input id="pq-titulo" value="' + esc(p.titulo) + '"></div><div class="form-group"><label>Subtítulo (opcional)</label><input id="pq-sub" value="' + esc(p.sub || '') + '"></div>' +
+      '<div class="form-group form-full"><label>Apresentação (aparece no topo)</label><textarea id="pq-intro" rows="4">' + esc(p.intro || '') + '</textarea></div>' +
+      '<div class="form-group"><label>Créditos / autoria (opcional)</label><input id="pq-autoria" value="' + esc(p.autoria || '') + '" placeholder="Ex.: © 2026 RHD Comunicação | Pesquisa elaborada por …"></div><div class="form-group"><label>Orientação (opcional)</label><input id="pq-instr" value="' + esc(p.instr || '') + '" placeholder="Ex.: Para cada questão, escolha uma alternativa."></div>' +
+      '<div class="form-group"><label>Responder até (opcional)</label><input type="date" id="pq-fim" value="' + esc(p.fim || '') + '"></div>' +
+      '<div class="form-group"><label>Situação</label><select id="pq-ativa"><option value="1"' + (p.ativa ? ' selected' : '') + '>Recebendo respostas</option><option value="0"' + (!p.ativa ? ' selected' : '') + '>Encerrada</option></select></div>' +
+      '<div class="form-group form-full"><label>Identificação de quem responde</label><select id="pq-ident">' +
+        [['opcional', 'Opcional — a pessoa escolhe se quer se identificar'], ['anonima', 'Anônima — ninguém se identifica'], ['nominal', 'Identificada — link individual: o RH vê quem respondeu (e quem falta)']].map(function (o) { return '<option value="' + o[0] + '"' + (p.ident === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div></div>' +
+      '<div class="sec">🎚️ Escala das perguntas de múltipla escolha</div>' +
+      '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start;"><div><select onchange="rhPesqEscala(this.value)"><option value="">Usar um modelo…</option><option value="rbe">Regular / Bom / Excelente (1 a 3)</option><option value="rbe4">Ruim / Regular / Bom / Excelente (1 a 4)</option><option value="c5">Discordo … Concordo totalmente (1 a 5)</option><option value="sn">Sim / Não</option><option value="n010">Nota de 0 a 10</option></select>' +
+        '<div style="font-size:12px;color:var(--gray-600);margin-top:6px;max-width:330px;">Uma alternativa por linha, no formato <b>rótulo = pontos</b>. Os pontos são usados na apuração (média e total).</div></div>' +
+        '<textarea id="pq-escala" rows="5" style="min-width:260px;">' + esc(escalaTxt(p.escala || [])) + '</textarea></div>' +
+      '<div class="sec">❓ Perguntas</div>' +
+      (temResp ? '<div style="background:#fff8e1;border-left:3px solid #f9a825;border-radius:6px;padding:7px 10px;font-size:12.5px;margin-bottom:8px;">⚠️ Esta pesquisa já tem respostas. Corrigir textos é seguro; incluir ou tirar perguntas agora deixa os resultados incompletos.</div>' : '') +
+      '<div id="pq-lista">' + (p.perguntas || []).map(function (q, i) { return pqHtml(q, i); }).join('') + '</div>' +
+      '<div style="display:flex;gap:8px;"><button class="btn btn-outline btn-sm" onclick="rhPesqMais(\'escala\')">+ Pergunta de escolha</button><button class="btn btn-outline btn-sm" onclick="rhPesqMais(\'aberta\')">+ Pergunta aberta</button></div>' +
+      '<div class="form-grid" style="margin-top:12px;"><div class="form-group form-full"><label>Mensagem de encerramento (aparece depois de enviar)</label><textarea id="pq-enc" rows="3">' + esc(p.encerramento || '') + '</textarea></div>' +
+      '<div class="form-group"><label>Assinatura do encerramento</label><input id="pq-assin" value="' + esc(p.assin || '') + '"></div></div>' +
+      '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;"><button class="btn btn-primary" onclick="rhPesqSalvar(true)">💾 Salvar e publicar</button><button class="btn btn-outline" onclick="rhPesqSalvar(false)">Salvar sem publicar</button>' +
+      '<button class="btn btn-outline" onclick="rhPesqVer()">👁️ Ver como quem responde</button><span style="flex:1"></span><button class="btn btn-outline btn-sm" style="color:#b71c1c;" onclick="rhPesqExcluir()">🗑️ Excluir pesquisa</button></div><div id="pq-msg" style="font-size:12.5px;margin-top:8px;"></div>';
+  }
+  function pqHtml(q, i) {
+    return '<div class="pq" data-id="' + esc(q.id) + '" data-tipo="' + q.tipo + '"><div style="display:flex;gap:6px;align-items:center;margin-bottom:5px;"><b class="pq-n" style="color:#7a1215;min-width:26px;"></b>' +
+      '<span style="font-size:11.5px;background:' + (q.tipo === 'aberta' ? '#e3f2fd' : '#f3e5f5') + ';border-radius:10px;padding:1px 8px;">' + (q.tipo === 'aberta' ? 'Aberta' : 'Escolha') + '</span>' +
+      '<input class="pq-t" value="' + esc(q.t) + '" placeholder="Título da pergunta" style="flex:1;font-weight:700;"><label style="display:flex;gap:4px;align-items:center;font-size:12px;text-transform:none;margin:0;white-space:nowrap;"><input type="checkbox" class="pq-o" style="width:auto;"' + (q.obrig !== false ? ' checked' : '') + '> obrigatória</label>' +
+      '<button class="btn-icon" title="Subir" onclick="rhPesqMover(this,-1)">⬆️</button><button class="btn-icon" title="Descer" onclick="rhPesqMover(this,1)">⬇️</button><button class="btn-icon" title="Excluir" onclick="this.closest(\'.pq\').remove();rhPesqNum()">🗑️</button></div>' +
+      '<textarea class="pq-d" rows="2" style="width:100%;box-sizing:border-box;" placeholder="Texto da pergunta / explicação (opcional)">' + esc(q.d || '') + '</textarea></div>';
+  }
+  window.rhPesqNum = function () { document.querySelectorAll('#pq-lista .pq').forEach(function (d, i) { d.querySelector('.pq-n').textContent = ('0' + (i + 1)).slice(-2); }); };
+  window.rhPesqMais = function (tipo) { el('pq-lista').insertAdjacentHTML('beforeend', pqHtml({ id: 'q' + rid(5), tipo: tipo, t: '', d: '', obrig: tipo !== 'aberta' }, 0)); rhPesqNum(); };
+  window.rhPesqMover = function (b, d) { var x = b.closest('.pq'), o = d < 0 ? x.previousElementSibling : x.nextElementSibling; if (!o) return; if (d < 0) o.before(x); else o.after(x); rhPesqNum(); };
+  window.rhPesqEscala = function (k) { if (ESCALAS[k]) el('pq-escala').value = escalaTxt(ESCALAS[k]); };
+  var _rn = render; render = function () { _rn(); if (ABA === 'cfg') rhPesqNum(); };
+  function lerEscala(t) {
+    var out = [], vist = {};
+    String(t || '').split('\n').forEach(function (l, i) { l = l.trim(); if (!l) return; var m = l.match(/^(.*?)\s*=\s*(-?\d+(?:[.,]\d+)?)\s*$/), tt = m ? m[1].trim() : l, v = m ? +m[2].replace(',', '.') : i + 1; if (!tt || vist[v] !== undefined) return; vist[v] = 1; out.push({ v: v, t: tt }); });
+    return out;
+  }
+  function lerCfg(quieto) {
+    var p = P(); if (!p || !el('pq-titulo')) return p;
+    p.titulo = el('pq-titulo').value.trim() || 'Pesquisa'; p.sub = el('pq-sub').value.trim(); p.intro = el('pq-intro').value.trim(); p.autoria = el('pq-autoria').value.trim(); p.instr = el('pq-instr').value.trim();
+    p.fim = el('pq-fim').value; p.ativa = el('pq-ativa').value === '1'; p.ident = el('pq-ident').value; p.encerramento = el('pq-enc').value.trim(); p.assin = el('pq-assin').value.trim();
+    p.escala = lerEscala(el('pq-escala').value);
+    p.perguntas = Array.prototype.map.call(document.querySelectorAll('#pq-lista .pq'), function (d) { return { id: d.dataset.id, tipo: d.dataset.tipo, t: d.querySelector('.pq-t').value.trim(), d: d.querySelector('.pq-d').value.trim(), obrig: d.querySelector('.pq-o').checked }; }).filter(function (q) { return q.t || q.d; });
+    p.perguntas.forEach(function (q) { if (!q.t) { q.t = q.d; q.d = ''; } });
+    mudar(function (x) { Object.assign(x, p); });
+    return p;
+  }
+  window.rhPesqSalvar = function (publicar) {
+    var p = lerCfg(), msg = el('pq-msg');
+    if (!p.perguntas.length) { msg.innerHTML = '<span style="color:#c00;">Inclua pelo menos uma pergunta.</span>'; return; }
+    if (p.perguntas.some(function (q) { return q.tipo === 'escala'; }) && p.escala.length < 2) { msg.innerHTML = '<span style="color:#c00;">A escala precisa de pelo menos 2 alternativas.</span>'; return; }
+    if (!publicar) { msg.innerHTML = '✅ Salvo.'; render(); return; }
+    publicar_(p, function (e) { if (e) { msg.innerHTML = '<span style="color:#c00;">❌ ' + esc(e) + '</span>'; return; } if (!(p.dest || []).length) ABA = 'dest'; else ABA = 'env'; render(); toast2('📝 Pesquisa publicada'); });
+  };
+  function publicar_(p, cb) {
+    if (!url() || !window.rhAdCall) { cb('Para publicar, configure o Apps Script em Gerar Documentos ▸ 📲 Assinaturas digitais ▸ ⚙️ Configuração.'); return; }
+    garantirToks(p);
+    var toks = {}; if (p.ident === 'nominal') { var nomes = {}; pessoas().forEach(function (x) { nomes[x.pk] = x.n; }); (p.dest || []).forEach(function (k) { if (p.toks[k]) toks[p.toks[k]] = nomes[k] || ''; }); }
+    var m = el('pq-msg'); if (m) m.innerHTML = '⏳ Publicando…';
+    rhAdCall({ acao: 'climaPublicar', pesq: { modo: 'gen', id: p.id, titulo: p.titulo, sub: p.sub, intro: p.intro, instr: p.instr, autoria: p.autoria, encerramento: p.encerramento, assin: p.assin, fim: p.fim, ativa: p.ativa, ident: p.ident, escala: p.escala, perguntas: p.perguntas, toks: toks } })
+      .then(function () { mudar(function (x) { x.toks = p.toks; x.publicada = new Date().toISOString(); x.pubDest = (p.dest || []).slice(); }); cb(null); })
+      .catch(function (e) { cb((e.message || e) + (/desconhecida|inválid/i.test(String(e.message)) ? ' — atualize o código do Apps Script e publique uma nova versão.' : '')); });
+  }
+  window.rhPesqVer = function () { var p = P(); if (!p.publicada || !url()) { alert('Publique a pesquisa primeiro (💾 Salvar e publicar).'); return; } var d = destDe(p)[0]; window.open(link(p, p.ident === 'nominal' ? d : null), '_blank'); };
+  window.rhPesqExcluir = function () {
+    var p = P(); if (!p) return;
+    if (!confirm('Excluir a pesquisa “' + p.titulo + '” e as ' + (p.resps || []).length + ' resposta(s) guardadas no sistema?\n(As respostas continuam no Drive do RH, na pasta _sistema.)')) return;
+    salvar(L().filter(function (x) { return x.id !== p.id; })); closeModal('modal-pesq'); rhPesqHub();
+  };
+
+  // ── 👥 destinatários ──
+  function filtrar(T) {
+    var q = nrm(F.q), S = {}; (P().dest || []).forEach(function (k) { S[k] = 1; });
+    return T.filter(function (x) { return (!F.emp || x.emp === F.emp) && (!F.dep || x.dep === F.dep) && (!F.car || nrm(x.car) === F.car) && (!F.g || x.g === F.g) && (!q || nrm(x.n).indexOf(q) !== -1 || nrm(x.car).indexOf(q) !== -1) && (!F.so || S[x.pk]); });
+  }
+  function telaDest(p) {
+    var T = pessoas(), S = {}; (p.dest || []).forEach(function (k) { S[k] = 1; });
+    var V = filtrar(T), opt = function (arr, sel) { return arr.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === sel ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); };
+    var emps = {}, deps = {}, cars = {}; T.forEach(function (x) { if (x.emp) emps[x.emp] = x.empN || x.emp; if (x.dep) deps[x.dep] = x.depN || x.dep; if (x.car) cars[nrm(x.car)] = x.car; });
+    var ord = function (o) { return Object.keys(o).map(function (k) { return [k, o[k]]; }).sort(function (a, b) { return String(a[1]).localeCompare(String(b[1]), 'pt-BR'); }); };
+    var nSel = T.filter(function (x) { return S[x.pk]; }).length;
+    return '<div style="font-size:12.5px;color:var(--gray-600);margin-bottom:8px;line-height:1.5;">Escolha quem vai receber a pesquisa. Use os filtros e <b>✅ Marcar todos da lista</b> para incluir um departamento, um cargo ou uma empresa inteira — ou marque pessoa por pessoa. Pode combinar: por exemplo, todos os gerentes + uma pessoa do escritório.</div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;">' +
+      '<select onchange="rhPesqF(\'emp\',this.value)"><option value="">Todas as empresas</option>' + opt(ord(emps), F.emp) + '</select>' +
+      '<select onchange="rhPesqF(\'dep\',this.value)"><option value="">Todos os departamentos</option>' + opt(ord(deps), F.dep) + '</select>' +
+      '<select onchange="rhPesqF(\'car\',this.value)"><option value="">Todos os cargos</option>' + opt(ord(cars), F.car) + '</select>' +
+      '<select onchange="rhPesqF(\'g\',this.value)"><option value="">Todos os vínculos</option>' + opt([['CLT', 'CLT'], ['Agência', 'Agência'], ['Sem registro', 'Sem registro']], F.g) + '</select>' +
+      '<input type="search" placeholder="🔍 Nome ou cargo" value="' + esc(F.q) + '" oninput="rhPesqF(\'q\',this.value,1)" style="min-width:170px;">' +
+      '<label style="display:flex;gap:5px;align-items:center;font-size:12.5px;text-transform:none;margin:0;"><input type="checkbox" style="width:auto;"' + (F.so ? ' checked' : '') + ' onchange="rhPesqF(\'so\',this.checked)"> só os escolhidos</label></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;"><button class="btn btn-outline btn-sm" onclick="rhPesqMarcar(true)">✅ Marcar todos da lista (' + V.length + ')</button><button class="btn btn-outline btn-sm" onclick="rhPesqMarcar(false)">✖ Desmarcar todos da lista</button>' +
+      '<button class="btn btn-outline btn-sm" onclick="rhPesqGerentes()">👔 Incluir todos os gerentes</button><span style="flex:1"></span><b id="pq-nsel">' + nSel + ' escolhido(s)</b></div>' +
+      '<div style="max-height:440px;overflow:auto;" id="pq-dl"><table class="cl"><tr><th style="width:34px;"></th><th>Nome</th><th>Cargo</th><th>Departamento</th><th>Empresa</th><th>Vínculo</th><th>Celular</th></tr>' +
+      (V.length ? V.map(function (x) { return '<tr' + (S[x.pk] ? ' style="background:#f1f8e9;"' : '') + '><td><input type="checkbox" class="pq-dk" data-k="' + esc(x.pk) + '" style="width:auto;"' + (S[x.pk] ? ' checked' : '') + ' onchange="rhPesqDk(this)"></td><td class="l"><b>' + esc(x.n) + '</b></td><td class="l">' + esc(x.car) + '</td><td>' + esc(x.depN) + '</td><td class="l" style="font-size:11.5px;">' + esc(x.empN) + '</td><td>' + esc(x.g) + '</td><td>' + (telWa(x.tel) ? esc(x.tel) : '<span style="color:#c62828;">sem celular</span>') + '</td></tr>'; }).join('') : '<tr><td colspan="7">Ninguém com esses filtros.</td></tr>') + '</table></div>' +
+      (p.publicada && p.ident === 'nominal' ? '<div style="font-size:12px;color:#b26a00;margin-top:6px;">Pesquisa identificada: ao incluir pessoas novas depois de publicar, o sistema publica de novo sozinho para liberar o link individual delas.</div>' : '');
+  }
+  function salvarDestTela() {}
+  window.rhPesqF = function (k, v, foco) { F[k] = v; render(); if (foco) { var i = document.querySelector('#pq-corpo input[type=search]'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } } };
+  function setDest(fn) { mudar(function (x) { var S = {}; (x.dest || []).forEach(function (k) { S[k] = 1; }); fn(S); x.dest = Object.keys(S); garantirToks(x); }); }
+  window.rhPesqDk = function (c) { setDest(function (S) { if (c.checked) S[c.dataset.k] = 1; else delete S[c.dataset.k]; }); c.closest('tr').style.background = c.checked ? '#f1f8e9' : ''; el('pq-nsel').textContent = (P().dest || []).length + ' escolhido(s)'; republicarSePreciso(); };
+  window.rhPesqMarcar = function (on) { var V = filtrar(pessoas()); setDest(function (S) { V.forEach(function (x) { if (on) S[x.pk] = 1; else delete S[x.pk]; }); }); render(); republicarSePreciso(); };
+  window.rhPesqGerentes = function () { setDest(function (S) { pessoas().forEach(function (x) { if (/GERENTE/.test(nrm(x.car))) S[x.pk] = 1; }); }); render(); republicarSePreciso(); };
+  var _rpT = null;
+  function republicarSePreciso() {
+    var p = P(); if (!p || !p.publicada || p.ident !== 'nominal') return;
+    var ja = {}; (p.pubDest || []).forEach(function (k) { ja[k] = 1; }); if (!(p.dest || []).some(function (k) { return !ja[k]; })) return;
+    clearTimeout(_rpT); _rpT = setTimeout(function () { publicar_(P(), function (e) { if (e) toast2('⚠️ Não consegui atualizar os links individuais: ' + e); }); }, 1500);
+  }
+
+  // ── 📲 envio ──
+  function msgInd(p, x) { return String(p.msgInd || MSG_IND).replace(/\{nome\}/g, primeiro(x.n)).replace(/\{titulo\}/g, p.titulo + (p.sub ? ' — ' + p.sub : '')).replace(/\{link\}/g, link(p, x)).replace(/\{prazo\}/g, p.fim ? '📅 Responda até ' + br(p.fim) + '.\n' : ''); }
+  function respondeu(p) { var S = {}; if (p.ident !== 'nominal') return S; var inv = {}; Object.keys(p.toks || {}).forEach(function (k) { inv[p.toks[k]] = k; }); (p.resps || []).forEach(function (r) { if (r.u && inv[r.u]) S[inv[r.u]] = r.em; }); return S; }
+  function telaEnv(p) {
+    if (!url()) return '<p>Para enviar, configure o Apps Script em <b>Gerar Documentos ▸ 📲 Assinaturas digitais ▸ ⚙️ Configuração</b>.</p>';
+    if (!p.publicada) return '<p>A pesquisa ainda não foi publicada. Vá em <b>⚙️ Perguntas</b> e clique em <b>💾 Salvar e publicar</b>.</p>';
+    var T = destDe(p); if (!T.length) return '<p>Nenhum destinatário escolhido. Vá em <b>👥 Destinatários</b>.</p>';
+    var env = p.env || {}, R = respondeu(p), V = T.filter(function (x) { return !SOPEND || !env[x.pk]; });
+    var nEnv = T.filter(function (x) { return env[x.pk]; }).length, semTel = T.filter(function (x) { return !telWa(x.tel); }).length, pend = V.filter(function (x) { return !env[x.pk] && telWa(x.tel); }).length;
+    return '<div style="font-size:12.5px;color:var(--gray-600);margin-bottom:8px;line-height:1.5;">Cada pessoa recebe a mensagem no WhatsApp dela. ' + (p.ident === 'nominal' ? 'O link é <b>individual</b>: o sistema mostra quem já respondeu.' : 'O link é o mesmo para todos — por isso o sistema mostra só para quem foi enviado, não quem respondeu.') + '</div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;"><div class="k"><span>Destinatários</span><b>' + T.length + '</b></div><div class="k"><span>📨 Enviados</span><b style="color:#1b5e20;">' + nEnv + '</b></div><div class="k"><span>⏳ Falta enviar</span><b style="color:#b26a00;">' + (T.length - nEnv) + '</b></div>' +
+      (p.ident === 'nominal' ? '<div class="k"><span>✅ Responderam</span><b>' + Object.keys(R).length + '</b></div>' : '<div class="k"><span>Respostas recebidas</span><b>' + (p.resps || []).length + '</b></div>') + '<div class="k"><span>Sem celular</span><b style="color:#c62828;">' + semTel + '</b></div></div>' +
+      '<details style="margin-bottom:8px;"><summary style="cursor:pointer;font-size:12.5px;">✏️ Mensagem ({nome} = primeiro nome · {titulo} · {link} · {prazo})</summary><textarea rows="8" style="width:100%;box-sizing:border-box;margin-top:6px;" oninput="rhPesqMsg(this.value)">' + esc(p.msgInd || MSG_IND) + '</textarea></details>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px;"><label style="display:flex;gap:5px;align-items:center;font-size:12.5px;text-transform:none;"><input type="checkbox" style="width:auto;"' + (SOPEND ? ' checked' : '') + ' onchange="rhPesqSoPend(this.checked)"> Só quem falta enviar</label>' +
+      '<button class="btn btn-primary btn-sm" onclick="rhPesqFila()"' + (pend ? '' : ' disabled') + '>📲 Enviar para todos da lista, um por um (' + pend + ')</button>' + (p.ident !== 'nominal' ? '<button class="btn btn-outline btn-sm" onclick="rhPesqCopiarLink()">📋 Copiar link geral</button>' : '') + '<span id="pq-cp" style="font-size:12px;color:#1b5e20;"></span></div><div id="pq-fila"></div>' +
+      '<div style="max-height:420px;overflow:auto;"><table class="cl"><tr><th>Nome</th><th>Departamento</th><th>Celular</th><th>Envio</th>' + (p.ident === 'nominal' ? '<th>Respondeu?</th>' : '') + '<th></th></tr>' +
+      V.map(function (x) {
+        var e = env[x.pk], t = telWa(x.tel);
+        return '<tr' + (e ? ' style="background:#f1f8e9;"' : '') + '><td class="l"><b>' + esc(x.n) + '</b><div style="font-size:11px;color:var(--gray-500);">' + esc(x.car) + '</div></td><td>' + esc(x.depN) + '</td><td style="white-space:nowrap;">' + (t ? esc(x.tel) : '<span style="color:#c62828;">sem celular</span>') + '</td>' +
+          '<td style="white-space:nowrap;">' + (e ? '📨 ' + brh(e.em) + (e.n > 1 ? ' (' + e.n + 'x)' : '') : '⏳ Não enviado') + '</td>' + (p.ident === 'nominal' ? '<td>' + (R[x.pk] ? '✅ ' + brh(R[x.pk]) : '—') + '</td>' : '') +
+          '<td style="white-space:nowrap;">' + (t ? '<button class="btn btn-outline btn-sm" onclick="rhPesqInd(\'' + esc(x.pk) + '\')">💬 ' + (e ? 'Reenviar' : 'Enviar') + '</button>' : '') + ' <button class="btn-icon" title="Copiar mensagem" onclick="rhPesqCopiar(\'' + esc(x.pk) + '\')">📋</button>' + (e ? ' <button class="btn-icon" title="Desmarcar envio" onclick="rhPesqDesm(\'' + esc(x.pk) + '\')">↺</button>' : '') + '</td></tr>';
+      }).join('') + '</table></div>';
+  }
+  window.rhPesqMsg = function (v) { mudar(function (x) { x.msgInd = v; }); };
+  window.rhPesqSoPend = function (v) { SOPEND = v; render(); };
+  function marcar(pk, tel) { mudar(function (x) { x.env = x.env || {}; var a = x.env[pk]; x.env[pk] = { em: new Date().toISOString(), tel: String(tel || '').replace(/\D/g, ''), n: (a && a.n || 0) + 1 }; }); }
+  function abrirWa(p, x) { window.open('https://wa.me/' + telWa(x.tel) + '?text=' + encodeURIComponent(msgInd(p, x)), '_blank'); marcar(x.pk, x.tel); }
+  window.rhPesqInd = function (pk) { var p = P(), x = destDe(p).find(function (y) { return y.pk === pk; }); if (!x || !telWa(x.tel)) return; abrirWa(p, x); render(); };
+  window.rhPesqDesm = function (pk) { mudar(function (x) { if (x.env) delete x.env[pk]; }); render(); };
+  function copiar(t) { var ok = function () { var c = el('pq-cp'); if (c) c.textContent = '✔ Copiado — cole no WhatsApp.'; }; if (navigator.clipboard) navigator.clipboard.writeText(t).then(ok, function () { prompt('Copie:', t); }); else prompt('Copie:', t); }
+  window.rhPesqCopiar = function (pk) { var p = P(), x = destDe(p).find(function (y) { return y.pk === pk; }); if (x) copiar(msgInd(p, x)); };
+  window.rhPesqCopiarLink = function () { copiar(link(P(), null)); };
+  window.rhPesqFila = function () { var p = P(), env = p.env || {}; FILA = destDe(p).filter(function (x) { return !env[x.pk] && telWa(x.tel); }).map(function (x) { return x.pk; }); filaMostra(); };
+  function filaMostra() {
+    var box = el('pq-fila'); if (!box) return; var p = P();
+    if (!FILA || !FILA.length) { FILA = null; box.innerHTML = ''; return; }
+    var x = destDe(p).find(function (y) { return y.pk === FILA[0]; }); if (!x) { FILA.shift(); return filaMostra(); }
+    box.innerHTML = '<div style="border:2px solid #1f8a4c;border-radius:10px;padding:10px 12px;margin:6px 0 10px;background:#f6fbf6;display:flex;gap:10px;align-items:center;flex-wrap:wrap;"><div style="flex:1;min-width:220px;"><div style="font-size:11.5px;color:var(--gray-600);">Próximo (faltam ' + FILA.length + ')</div><b>' + esc(x.n) + '</b> · ' + esc(x.tel) + '</div>' +
+      '<button class="btn btn-primary btn-sm" onclick="rhPesqFilaEnv()">💬 Abrir WhatsApp de ' + esc(primeiro(x.n)) + '</button><button class="btn btn-outline btn-sm" onclick="rhPesqFilaPular()">Pular</button><button class="btn btn-outline btn-sm" onclick="rhPesqFilaParar()">Parar</button></div>';
+  }
+  window.rhPesqFilaEnv = function () { var p = P(), x = destDe(p).find(function (y) { return y.pk === FILA[0]; }); FILA.shift(); if (x) abrirWa(p, x); render(); };
+  window.rhPesqFilaPular = function () { FILA.shift(); filaMostra(); };
+  window.rhPesqFilaParar = function () { FILA = null; filaMostra(); };
+
+  // ── 🔄 respostas ──
+  window.rhPesqBuscar = function () {
+    var p = P(); if (!p) return;
+    if (!url() || !window.rhAdCall) { alert('Configure o Apps Script em 📲 Assinaturas digitais ▸ ⚙️ Configuração.'); return; }
+    if (!p.publicada) { alert('A pesquisa ainda não foi publicada.'); return; }
+    el('pq-st').innerHTML = '⏳ Buscando respostas…';
+    rhAdCall({ acao: 'climaRespostas', id: p.id }).then(function (j) {
+      var R = (j.respostas || []).filter(function (r) { return r && r.id; });
+      mudar(function (x) { x.resps = R; x.buscadoEm = new Date().toISOString(); });
+      if (ABA === 'cfg' || ABA === 'dest') ABA = 'res'; render();
+    }).catch(function (e) { el('pq-st').innerHTML = '<span style="color:#c00;">❌ ' + esc(e.message || e) + '</span>'; });
+  };
+
+  // ── 📊 apuração ──
+  function calc(p) {
+    var E = p.escala || [], VS = E.length ? E.map(function (o) { return +o.v; }) : [0], vmax = Math.max.apply(null, VS), vmin = Math.min.apply(null, VS);
+    var QE = (p.perguntas || []).filter(function (q) { return q.tipo !== 'aberta'; }), R = p.resps || [], Q = {};
+    QE.forEach(function (q) { Q[q.id] = { s: 0, n: 0, d: {} }; E.forEach(function (o) { Q[q.id].d[o.v] = 0; }); });
+    var tots = [];
+    R.forEach(function (r) {
+      var t = 0, n = 0;
+      QE.forEach(function (q) { var v = (r.resp || {})[q.id]; if (v === undefined || v === null) return; v = +v; var x = Q[q.id]; x.s += v; x.n++; x.d[v] = (x.d[v] || 0) + 1; t += v; n++; });
+      r._tot = n ? t : null; r._n = n; if (n) tots.push(t);
+    });
+    Object.keys(Q).forEach(function (k) { var x = Q[k]; x.m = x.n ? x.s / x.n : null; x.p = x.m == null || vmax === vmin ? null : (x.m - vmin) * 100 / (vmax - vmin); });
+    var sm = 0, sn = 0; Object.keys(Q).forEach(function (k) { sm += Q[k].s; sn += Q[k].n; });
+    var mg = sn ? sm / sn : null;
+    return { n: R.length, Q: Q, QE: QE, E: E, vmax: vmax, vmin: vmin, maxTot: vmax * QE.length, mTot: tots.length ? tots.reduce(function (a, b) { return a + b; }, 0) / tots.length : null, mg: mg, pg: mg == null || vmax === vmin ? null : (mg - vmin) * 100 / (vmax - vmin), ident: R.filter(function (r) { return r.ident; }).length };
+  }
+  function corE(i, n) { var C = ['#e53935', '#ff8a65', '#ffd54f', '#aed581', '#66bb6a', '#2e7d32']; if (n <= 1) return C[5]; return C[Math.round(i * 5 / (n - 1))]; }
+  function telaRes(p) {
+    var c = calc(p), T = destDe(p);
+    if (!c.n) return '<p style="color:var(--gray-600);">Nenhuma resposta ainda. Clique em <b>🔄 Buscar respostas</b>.</p>';
+    var E = c.E.slice().sort(function (a, b) { return a.v - b.v; });
+    var h = '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;"><div class="k"><span>Respostas</span><b>' + c.n + '</b></div><div class="k"><span>Adesão (respostas ÷ destinatários)</span><b>' + pc(T.length ? c.n * 100 / T.length : null) + '</b></div>' +
+      '<div class="k"><span>Média por questão (' + c.vmin + ' a ' + c.vmax + ')</span><b>' + n1(c.mg) + '</b></div><div class="k"><span>Aproveitamento geral</span><b>' + pc(c.pg) + '</b></div>' +
+      (c.QE.length ? '<div class="k"><span>Pontuação média (máx. ' + c.maxTot + ')</span><b>' + n1(c.mTot) + '</b></div>' : '') + (p.ident === 'opcional' ? '<div class="k"><span>Se identificaram</span><b>' + c.ident + '</b></div>' : '') + '</div>' +
+      '<div class="sec">Resultado por questão</div><table class="cl"><tr><th>Nº</th><th>Questão</th><th>Média</th><th>%</th><th style="width:260px;">Distribuição</th>' + E.map(function (o) { return '<th>' + esc(o.t) + '</th>'; }).join('') + '</tr>' +
+      c.QE.map(function (q) {
+        var x = c.Q[q.id], tt = x.n, num = p.perguntas.indexOf(q) + 1;
+        var bar = tt ? '<div style="display:flex;height:14px;border-radius:4px;overflow:hidden;">' + E.map(function (o, i) { return x.d[o.v] ? '<div title="' + esc(o.t) + ': ' + x.d[o.v] + '" style="width:' + (x.d[o.v] * 100 / tt) + '%;background:' + corE(i, E.length) + ';"></div>' : ''; }).join('') + '</div>' : '';
+        return '<tr><td>' + ('0' + num).slice(-2) + '</td><td class="l"><b>' + esc(q.t) + '</b></td><td><b>' + n1(x.m) + '</b></td><td>' + pc(x.p) + '</td><td>' + bar + '</td>' + E.map(function (o) { return '<td>' + (x.d[o.v] || 0) + '</td>'; }).join('') + '</tr>';
+      }).join('') + '</table>' +
+      '<div style="font-size:11.5px;color:var(--gray-600);margin-top:4px;">Pontos: ' + E.map(function (o) { return esc(o.t) + ' = ' + o.v; }).join(' · ') + '. % = posição da média entre o mínimo e o máximo da escala.</div>';
+    if (p.ident !== 'anonima' && (p.resps || []).some(function (r) { return r.ident; })) {
+      h += '<div class="sec">Pontuação por pessoa (quem se identificou)</div><table class="cl"><tr><th>Nome</th><th>Data</th><th>Pontos</th></tr>' +
+        (p.resps || []).filter(function (r) { return r.ident; }).sort(function (a, b) { return (b._tot || 0) - (a._tot || 0); }).map(function (r) { return '<tr><td class="l">' + esc(r.nome) + '</td><td>' + brh(r.em) + '</td><td><b>' + (r._tot == null ? '—' : r._tot) + '</b> / ' + c.maxTot + '</td></tr>'; }).join('') + '</table>';
+    }
+    if (p.ident === 'nominal') { var R = respondeu(p), falta = T.filter(function (x) { return !R[x.pk]; }); if (falta.length) h += '<div class="sec">⏳ Ainda não responderam (' + falta.length + ')</div><div style="font-size:12.5px;">' + falta.map(function (x) { return esc(x.n); }).join(' · ') + '</div>'; }
+    return h;
+  }
+  function telaCom(p) {
+    var QA = (p.perguntas || []).filter(function (q) { return q.tipo === 'aberta'; });
+    if (!QA.length) return '<p style="color:var(--gray-600);">Esta pesquisa não tem perguntas abertas.</p>';
+    return QA.map(function (q) {
+      var X = (p.resps || []).filter(function (r) { return (r.txt || {})[q.id]; });
+      return '<div class="sec">' + esc(q.t) + ' (' + X.length + ')</div>' + (X.length ? X.map(function (r) { return '<div style="border-left:3px solid #e0d6c2;padding:5px 10px;margin:5px 0;font-size:13px;line-height:1.45;"><div style="font-size:11px;color:var(--gray-500);">' + brh(r.em) + (r.ident && r.nome ? ' · ' + esc(r.nome) : ' · sem identificação') + '</div>' + esc(r.txt[q.id]).replace(/\n/g, '<br>') + '</div>'; }).join('') : '<div style="font-size:12.5px;color:var(--gray-500);">Nenhuma resposta.</div>');
+    }).join('');
+  }
+
+  // ── 🖨️ relatório ──
+  window.rhPesqRelatorio = function () {
+    var p = P(); if (!p) return; var c = calc(p), T = destDe(p);
+    if (!c.n) { alert('Ainda não há respostas. Clique em 🔄 Buscar respostas.'); return; }
+    var E = c.E.slice().sort(function (a, b) { return a.v - b.v; });
+    var logo = typeof LOGO_MODELO_DOC_B64 !== 'undefined' ? '<img src="' + LOGO_MODELO_DOC_B64 + '" style="height:46px;">' : '';
+    var css = '@page{size:A4;margin:12mm}body{font-family:Arial,sans-serif;color:#222;font-size:10pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}h1{font-size:16pt;color:#7a1215;margin:0}h2{font-size:11.5pt;color:#7a1215;margin:14px 0 5px}.m{color:#666;margin:2px 0 8px}' +
+      '.ks{display:flex;gap:8px}.k{flex:1;border:1px solid #e6dcc3;border-radius:6px;padding:6px 8px}.k span{display:block;font-size:8pt;color:#666}.k b{font-size:14pt}table{width:100%;border-collapse:collapse;margin-top:3px}th{background:#f6f1e7;border:1px solid #e0d6c2;padding:4px;font-size:8.5pt}td{border:1px solid #eee;padding:4px 6px;text-align:center;font-size:9pt}td.l{text-align:left}' +
+      '.cm{border-left:3px solid #e0d6c2;padding:3px 8px;margin:4px 0;font-size:9.5pt}.av{font-size:8.5pt;color:#666;margin-top:10px}';
+    var h = '<div style="display:flex;justify-content:space-between;align-items:center;"><div><h1>' + esc(p.titulo) + '</h1>' + (p.sub ? '<div style="font-size:12pt;color:#7a1215;">' + esc(p.sub) + '</div>' : '') + '<div class="m">Resultado · emitido em ' + new Date().toLocaleDateString('pt-BR') + (p.publicada ? ' · publicada em ' + br(p.publicada) : '') + (p.autoria ? ' · ' + esc(p.autoria) : '') + '</div></div>' + logo + '</div>' +
+      '<div class="ks"><div class="k"><span>Respostas</span><b>' + c.n + (T.length ? ' de ' + T.length : '') + '</b></div><div class="k"><span>Média por questão (' + c.vmin + ' a ' + c.vmax + ')</span><b>' + n1(c.mg) + '</b></div><div class="k"><span>Aproveitamento geral</span><b>' + pc(c.pg) + '</b></div>' + (c.QE.length ? '<div class="k"><span>Pontuação média</span><b>' + n1(c.mTot) + ' / ' + c.maxTot + '</b></div>' : '') + '</div>' +
+      '<h2>Resultado por questão</h2><table><tr><th>Nº</th><th style="text-align:left;">Questão</th>' + E.map(function (o) { return '<th>' + esc(o.t) + '</th>'; }).join('') + '<th>Média</th><th>%</th></tr>' +
+      c.QE.map(function (q) { var x = c.Q[q.id]; return '<tr><td>' + ('0' + (p.perguntas.indexOf(q) + 1)).slice(-2) + '</td><td class="l"><b>' + esc(q.t) + '</b></td>' + E.map(function (o) { return '<td>' + (x.d[o.v] || 0) + '</td>'; }).join('') + '<td><b>' + n1(x.m) + '</b></td><td>' + pc(x.p) + '</td></tr>'; }).join('') + '</table>' +
+      '<div class="av">Pontos: ' + E.map(function (o) { return esc(o.t) + ' = ' + o.v; }).join(' · ') + (c.QE.length ? ' · total máximo por pessoa: ' + c.maxTot + ' pontos' : '') + '.</div>';
+    (p.perguntas || []).filter(function (q) { return q.tipo === 'aberta'; }).forEach(function (q) {
+      var X = (p.resps || []).filter(function (r) { return (r.txt || {})[q.id]; }); if (!X.length) return;
+      h += '<h2>' + esc(q.t) + '</h2>' + X.map(function (r) { return '<div class="cm">' + esc(r.txt[q.id]).replace(/\n/g, '<br>') + '</div>'; }).join('');
+    });
+    var html = '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>' + esc(p.titulo) + '</title><style>' + css + '</style></head><body>' + h + '</body></html>';
+    if (window.rhCertImpr) rhCertImpr(html); else if (typeof _abrirDocSimples === 'function') _abrirDocSimples(html, p.titulo);
+  };
+  window.rhPesqExcel = function () {
+    var p = P(); if (!p) return; if (typeof XLSX === 'undefined') { alert('Biblioteca do Excel não carregou.'); return; }
+    var c = calc(p), E = c.E.slice().sort(function (a, b) { return a.v - b.v; }), wb = XLSX.utils.book_new(), r2 = function (v) { return v == null ? '' : Math.round(v * 100) / 100; };
+    var a1 = [['Nº', 'Questão'].concat(E.map(function (o) { return o.t + ' (' + o.v + ')'; })).concat(['Respostas', 'Média', '%'])];
+    c.QE.forEach(function (q) { var x = c.Q[q.id]; a1.push([p.perguntas.indexOf(q) + 1, q.t].concat(E.map(function (o) { return x.d[o.v] || 0; })).concat([x.n, r2(x.m), r2(x.p)])); });
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(a1), 'Por questão');
+    var a2 = [['Data', 'Identificação'].concat(p.perguntas.map(function (q, i) { return ('0' + (i + 1)).slice(-2) + ' ' + q.t; })).concat(c.QE.length ? ['Pontos (máx. ' + c.maxTot + ')'] : [])];
+    var lab = {}; E.forEach(function (o) { lab[o.v] = o.t; });
+    (p.resps || []).forEach(function (r) { a2.push([brh(r.em), r.ident ? r.nome : 'Não identificado'].concat(p.perguntas.map(function (q) { if (q.tipo === 'aberta') return (r.txt || {})[q.id] || ''; var v = (r.resp || {})[q.id]; return v == null ? '' : lab[v] || v; })).concat(c.QE.length ? [r._tot == null ? '' : r._tot] : [])); });
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(a2), 'Respostas');
+    XLSX.writeFile(wb, (p.titulo + (p.sub ? ' - ' + p.sub : '')).replace(/[\\\/:*?"<>|]+/g, '-') + '.xlsx');
+  };
+
+  // ── menu: "Pesquisa de Clima" passa a se chamar "Pesquisa" e abre a central ──
+  function menu() {
+    var it = document.querySelector('.nav-item[data-clima]'); if (!it || it.dataset.hub) return;
+    it.dataset.hub = '1'; it.setAttribute('onclick', 'rhPesqHub()');
+    var sp = it.querySelector('span'); if (sp) sp.textContent = 'Pesquisa';
+  }
+  setTimeout(menu, 1700); setTimeout(menu, 3700); setTimeout(menu, 8000);
 })();
 </script>
 
