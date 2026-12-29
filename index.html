@@ -15111,7 +15111,7 @@ function abrirManual() {
       <ul>
         <li>Menu <strong>Despesas do RH</strong> (logo abaixo de Pesquisa): lance tudo o que o RH gasta — endomarketing, lembrancinhas de aniversariantes, premiações, vouchers/vale-presente, tempo de casa, confraternização, datas comemorativas, treinamentos, integração, recrutamento, saúde e segurança, uniformes, materiais e outros.</li>
         <li><strong>➕ Lançar despesa:</strong> data, categoria, descrição, fornecedor, ação/referência (ex.: Dia das Mulheres), quantidade × valor unitário (calcula o total), forma de pagamento, comprovante (link ou nº da nota), orçamento aprovado e observação. <em>Salvar e lançar outra</em> mantém categoria e data. 📥 Importar planilha aceita colunas Data, Categoria, Descrição, Fornecedor, Qtd, Valor, Pagamento, Obs.</li>
-        <li><strong>📑 Orçamentos:</strong> 📤 Enviar orçamento (PDF ou imagem). O sistema lê o PDF e já preenche título, valor, data, ano e categoria — confira e salve. O arquivo vai para o Drive, pasta <em>Orçamentos RH</em> (Drive precisa estar conectado). Situação: Aguardando aprovação, Aprovado, Aprovado parcialmente (com o valor aprovado) ou Recusado. Ligando as despesas ao orçamento, o sistema mostra quanto já foi gasto do aprovado.</li>
+        <li><strong>📑 Orçamentos:</strong> 📤 Enviar orçamento (PDF ou imagem). O sistema lê o PDF e já preenche título, valor, data, ano e categoria — confira e salve. O arquivo vai para o Drive, pasta <em>Orçamentos RH</em> (Drive precisa estar conectado). Situação: Aguardando aprovação, Aprovado, Aprovado parcialmente (com o valor aprovado) ou Recusado. Ligando as despesas ao orçamento, o sistema mostra quanto já foi gasto do aprovado. No lançamento da despesa, o campo <em>Orçamento</em> lista os orçamentos cadastrados (aprovados primeiro; recusados não aparecem) e tem o botão <em>📤 Enviar novo orçamento</em> para cadastrar ali mesmo — ele já fica escolhido na despesa.</li>
         <li>Filtros por ano, mês, categoria e busca. Abas <em>Por categoria</em> (total, %, orçamento da categoria) e <em>Por mês</em> (gráfico e tabela mês × categoria). Em <em>⚙️ Categorias e orçamento</em> você renomeia, muda a cor, cria categorias e define o orçamento anual de cada uma.</li>
         <li><strong>🖨️ Relatório para a diretoria:</strong> total investido no ano, média mensal, custo por colaborador, comparação com o orçamento (ou com o ano anterior), onde o dinheiro foi aplicado, gráfico mês a mês, orçamentos apresentados (orçado × aprovado × realizado) e o detalhamento de cada despesa. ⬇️ Excel com os lançamentos e a tabela por mês.</li>
       </ul>`],
@@ -15156,7 +15156,7 @@ td{padding:8px 14px;border-bottom:1px solid #eee;vertical-align:top;}
 @media print{body{background:#fff;}.btn-print,.indice{display:none;}.sec{box-shadow:none;border:1px solid #eee;page-break-inside:avoid;}
 .topo,th,.sec h2{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
 </style></head><body>
-<div class="topo"><div><h1>📘 Manual do Sistema de RH</h1><p>${emp} · Guia de uso · Versão 6.3 · atualizado em 29/12/2026</p></div>
+<div class="topo"><div><h1>📘 Manual do Sistema de RH</h1><p>${emp} · Guia de uso · Versão 6.4 · atualizado em 29/12/2026</p></div>
 <button class="btn-print" onclick="window.print()">🖨️ Exportar PDF</button></div>
 <div class="container"><div class="indice"><h2>📋 Índice</h2><div class="indice-grid">
 ${secoes.map(function (x) { return '<a href="#' + x[0] + '">' + x[1] + '</a>'; }).join('')}
@@ -33476,7 +33476,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       '<div class="form-group"><label>Fornecedor / loja</label><input id="rde-forn"></div><div class="form-group"><label>Ação / referência (opcional)</label><input id="rde-ref" placeholder="Ex.: Dia das Mulheres, Natal 2026"></div>' +
       '<div class="form-group"><label>Quantidade</label><input type="number" min="0" step="1" id="rde-qtd" oninput="rdCalcTot()"></div><div class="form-group"><label>Valor unitário (opcional)</label><input id="rde-vu" inputmode="decimal" oninput="rdCalcTot()" placeholder="0,00"></div>' +
       '<div class="form-group"><label>Valor total (R$) *</label><input id="rde-valor" inputmode="decimal" placeholder="0,00"></div><div class="form-group"><label>Forma de pagamento</label><select id="rde-pag"><option value=""></option>' + PAGS.map(function (p) { return '<option>' + p + '</option>'; }).join('') + '</select></div>' +
-      '<div class="form-group form-full"><label>Orçamento aprovado (opcional)</label><select id="rde-orc"></select></div>' +
+      '<div class="form-group form-full"><label style="display:flex;align-items:center;gap:8px;">Orçamento (opcional) <button type="button" class="btn btn-outline btn-sm" style="padding:1px 8px;font-size:11px;text-transform:none;" onclick="rdOrcUpload()">📤 Enviar novo orçamento</button></label><select id="rde-orc"></select></div>' +
       '<div class="form-group form-full"><label>Comprovante / nota (link do Drive, nº da nota…)</label><input id="rde-comp"></div>' +
       '<div class="form-group form-full"><label>Observação</label><textarea id="rde-obs" rows="2"></textarea></div></div>' +
       '<div class="modal-footer"><button class="btn btn-outline" id="rde-del" style="margin-right:auto;color:#b71c1c;" onclick="rdExcluir()">🗑️ Excluir</button><button class="btn btn-outline" onclick="closeModal(\'modal-rhdesp-ed\')">Cancelar</button><button class="btn btn-outline" id="rde-mais" onclick="rdSalvar(true)">💾 Salvar e lançar outra</button><button class="btn btn-primary" onclick="rdSalvar(false)">💾 Salvar</button></div></div></div>');
@@ -33652,7 +33652,11 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     }
     var lista = O();
     if (OE) lista = lista.map(function (x) { return x.id === OE.id ? Object.assign({}, x, o) : x; }); else lista.push(Object.assign({ id: uid(), em: new Date().toISOString() }, o));
-    DB.s(KO, lista); OARQ = null; closeModal('modal-rhorc'); F.ano = String(o.ref || o.data || F.ano).slice(0, 4); ABA = 'orc'; render(); if (typeof toast === 'function') toast('📑 Orçamento salvo');
+    DB.s(KO, lista); OARQ = null; closeModal('modal-rhorc');
+    var edAberto = el('modal-rhdesp-ed') && el('modal-rhdesp-ed').classList.contains('open');
+    if (edAberto) { var novo = OE ? OE.id : lista[lista.length - 1].id; preencherOrc(novo); el('rde-orc').value = novo; if (!el('rde-cat').value && o.cat) el('rde-cat').value = o.cat; }
+    else { F.ano = String(o.ref || o.data || F.ano).slice(0, 4); ABA = 'orc'; }
+    render(); if (typeof toast === 'function') toast('📑 Orçamento salvo');
   };
   window.rdOrcExcluir = function () {
     if (!OE || !confirm('Excluir este orçamento do sistema? (O arquivo continua no Drive, na pasta Orçamentos RH.)')) return;
@@ -33660,13 +33664,21 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     closeModal('modal-rhorc'); render();
   };
 
+  // lista de orçamentos no lançamento da despesa (todos, menos os recusados; aprovados primeiro)
+  function preencherOrc(sel) {
+    var s = el('rde-orc'); if (!s) return;
+    var ord = { 'Aprovado': 0, 'Aprovado parcialmente': 1, 'Aguardando aprovação': 2, 'Recusado': 3 };
+    var OR = O().filter(function (o) { return o.st !== 'Recusado' || o.id === sel; }).sort(function (a, b) { return (ord[a.st] - ord[b.st]) || String(b.data).localeCompare(String(a.data)); });
+    s.innerHTML = (OR.length ? '<option value="">— nenhum —</option>' : '<option value="">Nenhum orçamento cadastrado ainda — use 📤 Enviar novo orçamento</option>') +
+      OR.map(function (o) { return '<option value="' + o.id + '"' + (o.id === sel ? ' selected' : '') + '>' + esc(o.titulo) + ' · ' + brl(o.st === 'Aprovado parcialmente' ? o.aprov : o.valor) + ' · ' + esc(o.st) + (o.ref ? ' · ' + esc(o.ref) : '') + '</option>'; }).join('');
+  }
+
   // ── lançar / editar ──
   function form(d) {
     var C = cfg(); el('rde-cat').innerHTML = '<option value=""></option>' + C.cats.map(function (c) { return '<option' + (c.n === d.cat ? ' selected' : '') + '>' + esc(c.n) + '</option>'; }).join('');
     el('rde-data').value = d.data || hoje(); el('rde-desc').value = d.desc || ''; el('rde-forn').value = d.forn || ''; el('rde-ref').value = d.ref || ''; el('rde-qtd').value = d.qtd || '';
     el('rde-vu').value = d.vu ? String(d.vu).replace('.', ',') : ''; el('rde-valor').value = d.valor ? (+d.valor).toFixed(2).replace('.', ',') : ''; el('rde-pag').value = d.pag || ''; el('rde-comp').value = d.comp || ''; el('rde-obs').value = d.obs || '';
-    var OR = O().filter(function (o) { return o.st !== 'Recusado' || o.id === d.orc; }).sort(function (a, b) { return String(b.data).localeCompare(String(a.data)); });
-    el('rde-orc').innerHTML = '<option value="">— nenhum —</option>' + OR.map(function (o) { return '<option value="' + o.id + '"' + (o.id === d.orc ? ' selected' : '') + '>' + esc(o.titulo) + ' · ' + brl(o.valor) + ' (' + esc(o.st) + ')</option>'; }).join('');
+    preencherOrc(d.orc);
     el('rde-del').style.display = ED ? '' : 'none'; el('rde-mais').style.display = ED ? 'none' : ''; el('rde-tit').textContent = ED ? '✏️ Editar despesa' : '➕ Nova despesa';
   }
   window.rdNovo = function () { injetar(); ED = ''; form({ cat: F.cat, data: F.mes && F.ano ? (new Date().getFullYear() + '' === F.ano && +F.mes === new Date().getMonth() + 1 ? hoje() : F.ano + '-' + ('0' + F.mes).slice(-2) + '-01') : hoje() }); abrir('modal-rhdesp-ed'); setTimeout(function () { el('rde-desc').focus(); }, 80); };
