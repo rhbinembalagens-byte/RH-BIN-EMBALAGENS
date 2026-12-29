@@ -15139,7 +15139,7 @@ function abrirManual() {
         <li>Em <strong>Funcionários › Aniversário de Empresa</strong>, botão <strong>✉️ Carta e Vale</strong>.</li>
         <li>Escolha o mês e o ano. Aparecem os aniversariantes de empresa, já com o tempo de casa e o valor do vale da regra (3, 6 e 10 anos). Dá para mudar o valor ou deixar em branco (sem vale).</li>
         <li>A <strong>carta</strong> segue o modelo "Nosso muito obrigado", já preenchida com nome, anos de casa e data (o dia do aniversário de empresa ou uma data só para todos). Assinatura editável (padrão: Diretoria). Dá para citar ou não a placa e o vale na carta.</li>
-        <li>O <strong>vale-presente</strong> é simbólico: mostra o valor e avisa que ele será disponibilizado no cartão iFood. Sai 2 por folha A4, com linha de corte.</li>
+        <li>O <strong>vale-presente</strong> (verde-claro, no estilo de uma nota de dinheiro) é simbólico: mostra o valor e avisa que ele será disponibilizado no cartão iFood. Sai 2 por folha A4, com linha de corte.</li>
         <li>Botões: <em>Imprimir cartas</em>, <em>Imprimir vales</em> ou <em>Cartas + vales</em>. Use papel cartão A4 e, na impressão, Margens: Nenhuma, Escala 100% e Gráficos de fundo ligado.</li>
       </ul>`]
   ];
@@ -15164,7 +15164,7 @@ td{padding:8px 14px;border-bottom:1px solid #eee;vertical-align:top;}
 @media print{body{background:#fff;}.btn-print,.indice{display:none;}.sec{box-shadow:none;border:1px solid #eee;page-break-inside:avoid;}
 .topo,th,.sec h2{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
 </style></head><body>
-<div class="topo"><div><h1>📘 Manual do Sistema de RH</h1><p>${emp} · Guia de uso · Versão 6.6 · atualizado em 29/12/2026</p></div>
+<div class="topo"><div><h1>📘 Manual do Sistema de RH</h1><p>${emp} · Guia de uso · Versão 6.7 · atualizado em 29/12/2026</p></div>
 <button class="btn-print" onclick="window.print()">🖨️ Exportar PDF</button></div>
 <div class="container"><div class="indice"><h2>📋 Índice</h2><div class="indice-grid">
 ${secoes.map(function (x) { return '<a href="#' + x[0] + '">' + x[1] + '</a>'; }).join('')}
@@ -34414,13 +34414,13 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       '.corpo{font:400 12.8pt/1.7 Spectral,Georgia,serif;color:#2a211c}.corpo p{margin-bottom:4.2mm}.corpo .nm{font-size:16pt;margin-bottom:6mm}' +
       '.ass{margin-top:auto;padding-top:8mm;text-align:center}.ass .ln{width:78mm;border-top:.8pt solid #2a211c;margin:0 auto 3mm}.an{font:600 13pt Montserrat,Arial,sans-serif;color:#2a211c}.ae{font:400 11pt Montserrat,Arial,sans-serif;color:#2a211c;margin-top:1mm}.ad{font:400 11.5pt Spectral,Georgia,serif;color:#2a211c;margin-top:5mm}' +
       '.vales{padding:16mm 15mm;display:flex;flex-direction:column;justify-content:space-between}.corte{text-align:center;color:#aaa;font:10pt Arial;white-space:nowrap;overflow:hidden}' +
-      '.vale{height:118mm;display:flex;border:1.4pt solid #c08a3e;border-radius:5mm;overflow:hidden;background:#fff}.vale.vazio{border:0}' +
-      '.vl{width:68mm;background:linear-gradient(160deg,#5a0f12,#2b0708);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8mm}.vl img{width:50mm}' +
-      '.vt{margin-top:10mm;text-align:center;font:700 26pt Montserrat,Arial,sans-serif;color:#e7c27a}.vt small{display:block;font:500 9.5pt Montserrat,Arial,sans-serif;letter-spacing:.12em;color:#f3dfb4;margin-top:1mm;text-transform:uppercase}' +
-      '.vr{flex:1;padding:10mm 12mm;display:flex;flex-direction:column;background:radial-gradient(circle at 100% 0,#fbf3e2,#fff 60%)}' +
-      '.vk{font:600 12pt Montserrat,Arial,sans-serif;letter-spacing:.38em;color:#8a5a12}.vv{font:700 38pt Montserrat,Arial,sans-serif;color:#5a0f12;margin:3mm 0 5mm}' +
-      '.vp{border-bottom:.8pt solid #d9b98a;padding-bottom:2mm;margin-bottom:5mm}.vp span{font:500 9pt Montserrat,Arial,sans-serif;letter-spacing:.2em;color:#8a5a12;text-transform:uppercase;margin-right:4mm}.vp b{font:600 15pt Spectral,Georgia,serif;color:#2a211c}' +
-      '.vm{font:400 12pt/1.5 Spectral,Georgia,serif;color:#3a2d24}.vi{margin-top:auto;display:flex;align-items:center;gap:4mm;font:400 10.5pt/1.4 Montserrat,Arial,sans-serif;color:#3a2d24;background:#fff7f7;border:.8pt solid #f1c9c9;border-radius:3mm;padding:3mm 4mm}' +
+      '.vale{height:118mm;display:flex;border:1.4pt solid #6f9f72;border-radius:5mm;overflow:hidden;position:relative;background:#eef8ea repeating-radial-gradient(circle at 30% 50%,rgba(90,150,95,.07) 0 1.2mm,transparent 1.2mm 2.6mm);box-shadow:inset 0 0 0 2.2mm #eef8ea,inset 0 0 0 2.6mm #a9cfa6}.vale.vazio{border:0;background:none;box-shadow:none}' +
+      '.vl{width:68mm;background:linear-gradient(160deg,#d6edcf,#b9dcb0);border-right:.8pt dashed #7fae80;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8mm;margin:2.6mm 0 2.6mm 2.6mm;border-radius:3.5mm 0 0 3.5mm}.vl img{width:50mm;filter:drop-shadow(0 .4mm .5mm rgba(40,80,40,.35))}' +
+      '.vt{margin-top:10mm;text-align:center;font:700 26pt Montserrat,Arial,sans-serif;color:#2c5a31}.vt small{display:block;font:500 9.5pt Montserrat,Arial,sans-serif;letter-spacing:.12em;color:#3f6f43;margin-top:1mm;text-transform:uppercase}' +
+      '.vr{flex:1;padding:10mm 12mm;display:flex;flex-direction:column;background:radial-gradient(ellipse at 85% 50%,rgba(160,205,155,.35),transparent 60%)}' +
+      '.vk{font:600 12pt Montserrat,Arial,sans-serif;letter-spacing:.38em;color:#3f6f43}.vv{font:700 38pt Montserrat,Arial,sans-serif;color:#1f4d26;margin:3mm 0 5mm;text-shadow:0 .3mm 0 #fff}' +
+      '.vp{border-bottom:.8pt solid #8fbf8c;padding-bottom:2mm;margin-bottom:5mm}.vp span{font:500 9pt Montserrat,Arial,sans-serif;letter-spacing:.2em;color:#3f6f43;text-transform:uppercase;margin-right:4mm}.vp b{font:600 15pt Spectral,Georgia,serif;color:#1f3a22}' +
+      '.vm{font:400 12pt/1.5 Spectral,Georgia,serif;color:#2d4430}.vi{margin-top:auto;display:flex;align-items:center;gap:4mm;font:400 10.5pt/1.4 Montserrat,Arial,sans-serif;color:#2d4430;background:rgba(255,255,255,.75);border:.8pt solid #a9cfa6;border-radius:3mm;padding:3mm 4mm}' +
       '.if{flex:none;background:#ea1d2c;color:#fff;font:700 13pt Arial,sans-serif;font-style:italic;padding:1.5mm 3.5mm;border-radius:2mm}' +
       '</style></head><body>' + pags + '<script>var L=' + JSON.stringify(LOGO) + ';document.querySelectorAll("img[data-lg]").forEach(function(i){i.src=L});(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(function(){setTimeout(function(){window.print()},400)});<\/script></body></html>';
     var w = window.open('', '_blank'); if (!w) { alert('O navegador bloqueou a janela. Libere os pop-ups para o sistema.'); return; }
