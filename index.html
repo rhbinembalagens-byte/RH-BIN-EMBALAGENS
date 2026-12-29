@@ -15111,7 +15111,7 @@ function abrirManual() {
       <ul>
         <li>Menu <strong>Despesas do RH</strong> (logo abaixo de Pesquisa): lance tudo o que o RH gasta — endomarketing, lembrancinhas de aniversariantes, premiações, vouchers/vale-presente, tempo de casa, confraternização, datas comemorativas, treinamentos, integração, recrutamento, saúde e segurança, uniformes, materiais e outros.</li>
         <li><strong>➕ Lançar despesa:</strong> data, categoria, descrição, fornecedor, ação/referência (ex.: Dia das Mulheres), quantidade × valor unitário (calcula o total), forma de pagamento, comprovante (link ou nº da nota), orçamento aprovado e observação. <em>Salvar e lançar outra</em> mantém categoria e data. 📥 Importar planilha aceita colunas Data, Categoria, Descrição, Fornecedor, Qtd, Valor, Pagamento, Obs.</li>
-        <li><strong>📑 Orçamentos:</strong> 📤 Enviar orçamento (PDF ou imagem). O sistema lê o PDF e já preenche título, valor, data, ano e categoria — confira e salve. O arquivo vai para o Drive, pasta <em>Orçamentos RH</em> (Drive precisa estar conectado). Situação: Aguardando aprovação, Aprovado, Aprovado parcialmente (com o valor aprovado) ou Recusado. Ligando as despesas ao orçamento, o sistema mostra quanto já foi gasto do aprovado. No lançamento da despesa, o campo <em>Orçamento</em> lista os orçamentos cadastrados (aprovados primeiro; recusados não aparecem) e tem o botão <em>📤 Enviar novo orçamento</em> para cadastrar ali mesmo — ele já fica escolhido na despesa.</li>
+        <li><strong>📑 Orçamentos:</strong> 📤 Enviar orçamento (PDF ou imagem). O sistema lê o PDF e já preenche título, valor, data, ano e categoria — confira e salve. O arquivo vai para o Drive do RH, pasta <em>Orçamentos RH</em>, pela mesma sincronização automática do sistema. Situação: Aguardando aprovação, Aprovado, Aprovado parcialmente (com o valor aprovado) ou Recusado. Ligando as despesas ao orçamento, o sistema mostra quanto já foi gasto do aprovado. No lançamento da despesa, o campo <em>Orçamento</em> lista os orçamentos cadastrados (aprovados primeiro; recusados não aparecem) e tem o botão <em>📤 Enviar novo orçamento</em> para cadastrar ali mesmo — ele já fica escolhido na despesa.</li>
         <li>Filtros por ano, mês, categoria e busca. Abas <em>Por categoria</em> (total, %, orçamento da categoria) e <em>Por mês</em> (gráfico e tabela mês × categoria). Em <em>⚙️ Categorias e orçamento</em> você renomeia, muda a cor, cria categorias e define o orçamento anual de cada uma.</li>
         <li><strong>🖨️ Relatório para a diretoria:</strong> total investido no ano, média mensal, custo por colaborador, comparação com o orçamento (ou com o ano anterior), onde o dinheiro foi aplicado, gráfico mês a mês, orçamentos apresentados (orçado × aprovado × realizado) e o detalhamento de cada despesa. ⬇️ Excel com os lançamentos e a tabela por mês.</li>
       </ul>`],
@@ -15156,7 +15156,7 @@ td{padding:8px 14px;border-bottom:1px solid #eee;vertical-align:top;}
 @media print{body{background:#fff;}.btn-print,.indice{display:none;}.sec{box-shadow:none;border:1px solid #eee;page-break-inside:avoid;}
 .topo,th,.sec h2{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
 </style></head><body>
-<div class="topo"><div><h1>📘 Manual do Sistema de RH</h1><p>${emp} · Guia de uso · Versão 6.4 · atualizado em 29/12/2026</p></div>
+<div class="topo"><div><h1>📘 Manual do Sistema de RH</h1><p>${emp} · Guia de uso · Versão 6.5 · atualizado em 29/12/2026</p></div>
 <button class="btn-print" onclick="window.print()">🖨️ Exportar PDF</button></div>
 <div class="container"><div class="indice"><h2>📋 Índice</h2><div class="indice-grid">
 ${secoes.map(function (x) { return '<a href="#' + x[0] + '">' + x[1] + '</a>'; }).join('')}
@@ -33645,9 +33645,17 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     if (OE && OE.st !== o.st) o.stEm = hoje(); else if (!OE && o.st !== STS[0]) o.stEm = hoje();
     if (OARQ) {
       try {
-        if (typeof uploadFileToDrive !== 'function' || typeof driveReady === 'undefined' || !driveReady) throw new Error('Drive não conectado');
         el('rdo-arq').innerHTML = '⏳ Enviando o arquivo para o Drive…';
-        var up = await uploadFileToDrive(OARQ, 'Orçamentos RH'); o.fileId = up.id; o.link = up.webViewLink || ('https://drive.google.com/file/d/' + up.id + '/view'); o.arquivo = OARQ.name;
+        var up;
+        if (window.RHB && RHB.ativo()) {
+          // mesma sincronização automática do sistema (servidor do RH) — pasta "Orçamentos RH" no Drive do RH
+          if (OARQ.size > 35 * 1024 * 1024) throw new Error('arquivo maior que 35 MB');
+          var b64 = await new Promise(function (ok, er) { var fr = new FileReader(); fr.onload = function () { ok(String(fr.result).split(',')[1] || ''); }; fr.onerror = function () { er(new Error('falha ao ler o arquivo')); }; fr.readAsDataURL(OARQ); });
+          var j = await RHB.call({ acao: 'upload', partes: ['Orçamentos RH'], nomeArq: OARQ.name, mime: OARQ.type || 'application/pdf', b64: b64 });
+          up = { id: j.id, webViewLink: j.url };
+        } else if (typeof uploadFileToDrive === 'function' && typeof driveReady !== 'undefined' && driveReady) up = await uploadFileToDrive(OARQ, 'Orçamentos RH');
+        else throw new Error('Drive não conectado');
+        o.fileId = up.id; o.link = up.webViewLink || ('https://drive.google.com/file/d/' + up.id + '/view'); o.arquivo = OARQ.name;
       } catch (e) { if (!confirm('Não consegui guardar o arquivo no Drive (' + (e.message || e) + ').\nSalvar o orçamento mesmo assim, sem o arquivo? (Depois você pode excluir e enviar de novo com o Drive conectado.)')) return; o.arquivo = OARQ.name; }
     }
     var lista = O();
