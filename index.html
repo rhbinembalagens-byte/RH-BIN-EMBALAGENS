@@ -15106,6 +15106,14 @@ function abrirManual() {
         <li>Sai um cartaz no mesmo padrão do template de aniversariantes: fundo branco, foto grande, nome, departamento, <strong>anos de casa</strong>, dia do aniversário de empresa e "desde" (mês/ano de início), com mensagem de parabéns e agradecimento.</li>
         <li>Quem completa marco do programa (3, 6 ou 10 anos) ganha destaque dourado "🏆 Marco de X anos" — o valor do vale-presente <strong>não</strong> aparece no cartaz.</li>
         <li>O tempo segue a forma de contagem escolhida na tela (início considerado, admissão ou data de início). Sai em A4 paisagem, pronto para imprimir ou salvar em PDF.</li>
+      </ul>`],
+    ['s41', '41. 💰 Despesas do RH e 📑 Orçamentos', `
+      <ul>
+        <li>Menu <strong>Despesas do RH</strong> (logo abaixo de Pesquisa): lance tudo o que o RH gasta — endomarketing, lembrancinhas de aniversariantes, premiações, vouchers/vale-presente, tempo de casa, confraternização, datas comemorativas, treinamentos, integração, recrutamento, saúde e segurança, uniformes, materiais e outros.</li>
+        <li><strong>➕ Lançar despesa:</strong> data, categoria, descrição, fornecedor, ação/referência (ex.: Dia das Mulheres), quantidade × valor unitário (calcula o total), forma de pagamento, comprovante (link ou nº da nota), orçamento aprovado e observação. <em>Salvar e lançar outra</em> mantém categoria e data. 📥 Importar planilha aceita colunas Data, Categoria, Descrição, Fornecedor, Qtd, Valor, Pagamento, Obs.</li>
+        <li><strong>📑 Orçamentos:</strong> 📤 Enviar orçamento (PDF ou imagem). O sistema lê o PDF e já preenche título, valor, data, ano e categoria — confira e salve. O arquivo vai para o Drive, pasta <em>Orçamentos RH</em> (Drive precisa estar conectado). Situação: Aguardando aprovação, Aprovado, Aprovado parcialmente (com o valor aprovado) ou Recusado. Ligando as despesas ao orçamento, o sistema mostra quanto já foi gasto do aprovado.</li>
+        <li>Filtros por ano, mês, categoria e busca. Abas <em>Por categoria</em> (total, %, orçamento da categoria) e <em>Por mês</em> (gráfico e tabela mês × categoria). Em <em>⚙️ Categorias e orçamento</em> você renomeia, muda a cor, cria categorias e define o orçamento anual de cada uma.</li>
+        <li><strong>🖨️ Relatório para a diretoria:</strong> total investido no ano, média mensal, custo por colaborador, comparação com o orçamento (ou com o ano anterior), onde o dinheiro foi aplicado, gráfico mês a mês, orçamentos apresentados (orçado × aprovado × realizado) e o detalhamento de cada despesa. ⬇️ Excel com os lançamentos e a tabela por mês.</li>
       </ul>`]
   ];
   var html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -15129,7 +15137,7 @@ td{padding:8px 14px;border-bottom:1px solid #eee;vertical-align:top;}
 @media print{body{background:#fff;}.btn-print,.indice{display:none;}.sec{box-shadow:none;border:1px solid #eee;page-break-inside:avoid;}
 .topo,th,.sec h2{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
 </style></head><body>
-<div class="topo"><div><h1>📘 Manual do Sistema de RH</h1><p>${emp} · Guia de uso · Versão 5.9 · atualizado em 29/12/2026</p></div>
+<div class="topo"><div><h1>📘 Manual do Sistema de RH</h1><p>${emp} · Guia de uso · Versão 6.0 · atualizado em 29/12/2026</p></div>
 <button class="btn-print" onclick="window.print()">🖨️ Exportar PDF</button></div>
 <div class="container"><div class="indice"><h2>📋 Índice</h2><div class="indice-grid">
 ${secoes.map(function (x) { return '<a href="#' + x[0] + '">' + x[1] + '</a>'; }).join('')}
@@ -33394,6 +33402,366 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     var sp = it.querySelector('span'); if (sp) sp.textContent = 'Pesquisa';
   }
   setTimeout(menu, 1700); setTimeout(menu, 3700); setTimeout(menu, 8000);
+})();
+</script>
+
+<script>
+/* ═══════ 💰 DESPESAS DO RH (menu próprio) ═══════
+   Lista 'rh-despesas' (sincronizada): { id, data:'AAAA-MM-DD', cat, desc, forn, qtd, valor, pag, ref, comp, obs, em }
+   Categorias em 'rh-desp-cfg' { cats:[{n, cor}], orc:{ano:{cat:valor}} }.
+   Relatório anual para a diretoria (A4) + Excel + importação de planilha.                                   */
+(function () {
+  var K = 'rh-despesas', KC = 'rh-desp-cfg', KO = 'rh-desp-orc';
+  if (window.RT) {
+    if (RT.LIST && RT.LIST.indexOf(KO) === -1) { RT.LIST.push(KO); if (RT.ALL && RT.ALL.indexOf(KO) === -1) RT.ALL.push(KO); }
+    if (RT.LIST && RT.LIST.indexOf(K) === -1) { RT.LIST.push(K); if (RT.ALL && RT.ALL.indexOf(K) === -1) RT.ALL.push(K); }
+    if (RT.OBJ && RT.OBJ.indexOf(KC) === -1) { RT.OBJ.push(KC); if (RT.ALL && RT.ALL.indexOf(KC) === -1) RT.ALL.push(KC); }
+  }
+  var MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+  var MA = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+  var CATS0 = [
+    ['Endomarketing', '#7a1215'], ['Aniversariantes do mês (lembrancinhas)', '#e65100'], ['Premiações e reconhecimento', '#c9a44c'], ['Vouchers / vale-presente', '#2e7d32'],
+    ['Tempo de casa', '#8d6e63'], ['Confraternização / eventos', '#6a1b9a'], ['Datas comemorativas', '#d81b60'], ['Treinamentos e desenvolvimento', '#1565c0'],
+    ['Integração de novos funcionários', '#00838f'], ['Recrutamento e seleção', '#5d4037'], ['Saúde e segurança (exames, EPIs)', '#455a64'], ['Uniformes', '#f9a825'], ['Materiais e impressos', '#78909c'], ['Outros', '#9e9e9e']
+  ];
+  var PAGS = ['Pix', 'Cartão de crédito', 'Cartão corporativo', 'Boleto', 'Dinheiro', 'Transferência', 'Reembolso', 'Outro'];
+  function el(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function brl(v) { return 'R$ ' + (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function num(s) { s = String(s == null ? '' : s).replace(/[R$\s]/g, ''); if (/,\d{1,2}$/.test(s)) s = s.replace(/\./g, '').replace(',', '.'); return parseFloat(s) || 0; }
+  function fd(s) { var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function hoje() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function L() { return DB.g(K) || []; }
+  function cfg() { var c = DB.go(KC); c = c && typeof c === 'object' ? c : {}; if (!Array.isArray(c.cats) || !c.cats.length) c.cats = CATS0.map(function (x) { return { n: x[0], cor: x[1] }; }); c.orc = c.orc || {}; return c; }
+  function corDe(n) { var c = cfg().cats.find(function (x) { return x.n === n; }); return c ? c.cor : '#9e9e9e'; }
+  function ativos() { var n = 0; (DB.g('funcionarios') || []).forEach(function (f) { if (!f._ext && f.st !== 'Desligado') n++; }); (DB.g('colab-ext') || []).forEach(function (c) { if ((c.st || 'Ativo') === 'Ativo') n++; }); return n; }
+
+  var F = { ano: String(new Date().getFullYear()), mes: '', cat: '', q: '' }, ABA = 'lanc', ED = '';
+  function filtrados() {
+    var q = String(F.q || '').toLowerCase();
+    return L().filter(function (d) { return String(d.data || '').slice(0, 4) === F.ano && (!F.mes || +String(d.data).slice(5, 7) === +F.mes) && (!F.cat || d.cat === F.cat) && (!q || [d.desc, d.forn, d.ref, d.obs, d.cat].join(' ').toLowerCase().indexOf(q) !== -1); })
+      .sort(function (a, b) { return String(b.data).localeCompare(String(a.data)) || String(b.em || '').localeCompare(String(a.em || '')); });
+  }
+  function anos() { var S = {}; S[new Date().getFullYear()] = 1; L().forEach(function (d) { var a = String(d.data || '').slice(0, 4); if (/^\d{4}$/.test(a)) S[a] = 1; }); return Object.keys(S).sort().reverse(); }
+
+  function injetar() {
+    if (el('modal-rhdesp')) return;
+    document.body.insertAdjacentHTML('beforeend',
+      '<div class="modal-bg" id="modal-rhdesp"><div class="modal" style="max-width:1200px;width:96vw;"><div class="modal-header"><span class="modal-title">💰 Despesas do RH</span><button class="modal-close" onclick="closeModal(\'modal-rhdesp\')">×</button></div>' +
+      '<div id="rd-filt" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;"></div><div id="rd-kpi" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;"></div>' +
+      '<div class="tabs" id="rd-abas" style="margin-bottom:10px;"></div><div id="rd-corpo"></div></div></div>' +
+      '<div class="modal-bg" id="modal-rhdesp-ed" style="z-index:1300;"><div class="modal" style="max-width:640px;"><div class="modal-header"><span class="modal-title" id="rde-tit">➕ Nova despesa</span><button class="modal-close" onclick="closeModal(\'modal-rhdesp-ed\')">×</button></div>' +
+      '<div class="form-grid"><div class="form-group"><label>Data *</label><input type="date" id="rde-data"></div><div class="form-group"><label>Categoria *</label><select id="rde-cat"></select></div>' +
+      '<div class="form-group form-full"><label>Descrição *</label><input id="rde-desc" placeholder="Ex.: Bolos dos aniversariantes de janeiro"></div>' +
+      '<div class="form-group"><label>Fornecedor / loja</label><input id="rde-forn"></div><div class="form-group"><label>Ação / referência (opcional)</label><input id="rde-ref" placeholder="Ex.: Dia das Mulheres, Natal 2026"></div>' +
+      '<div class="form-group"><label>Quantidade</label><input type="number" min="0" step="1" id="rde-qtd" oninput="rdCalcTot()"></div><div class="form-group"><label>Valor unitário (opcional)</label><input id="rde-vu" inputmode="decimal" oninput="rdCalcTot()" placeholder="0,00"></div>' +
+      '<div class="form-group"><label>Valor total (R$) *</label><input id="rde-valor" inputmode="decimal" placeholder="0,00"></div><div class="form-group"><label>Forma de pagamento</label><select id="rde-pag"><option value=""></option>' + PAGS.map(function (p) { return '<option>' + p + '</option>'; }).join('') + '</select></div>' +
+      '<div class="form-group form-full"><label>Orçamento aprovado (opcional)</label><select id="rde-orc"></select></div>' +
+      '<div class="form-group form-full"><label>Comprovante / nota (link do Drive, nº da nota…)</label><input id="rde-comp"></div>' +
+      '<div class="form-group form-full"><label>Observação</label><textarea id="rde-obs" rows="2"></textarea></div></div>' +
+      '<div class="modal-footer"><button class="btn btn-outline" id="rde-del" style="margin-right:auto;color:#b71c1c;" onclick="rdExcluir()">🗑️ Excluir</button><button class="btn btn-outline" onclick="closeModal(\'modal-rhdesp-ed\')">Cancelar</button><button class="btn btn-outline" id="rde-mais" onclick="rdSalvar(true)">💾 Salvar e lançar outra</button><button class="btn btn-primary" onclick="rdSalvar(false)">💾 Salvar</button></div></div></div>');
+  }
+  function abrir(id) { if (typeof openModal === 'function') openModal(id); else el(id).classList.add('open'); }
+  window.rhDespAbrir = function () { injetar(); render(); abrir('modal-rhdesp'); };
+  window.rdF = function (k, v) { F[k] = v; render(); if (k === 'q') { var i = el('rd-q'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } } };
+  window.rdAba = function (a) { ABA = a; render(); };
+  function render() {
+    var C = cfg();
+    el('rd-filt').innerHTML = '<select onchange="rdF(\'ano\',this.value)">' + anos().map(function (a) { return '<option' + (a === F.ano ? ' selected' : '') + '>' + a + '</option>'; }).join('') + '</select>' +
+      '<select onchange="rdF(\'mes\',this.value)"><option value="">Ano inteiro</option>' + MESES.map(function (m, i) { return '<option value="' + (i + 1) + '"' + (+F.mes === i + 1 ? ' selected' : '') + '>' + m + '</option>'; }).join('') + '</select>' +
+      '<select onchange="rdF(\'cat\',this.value)" style="max-width:260px;"><option value="">Todas as categorias</option>' + C.cats.map(function (c) { return '<option' + (c.n === F.cat ? ' selected' : '') + '>' + esc(c.n) + '</option>'; }).join('') + '</select>' +
+      '<input type="search" id="rd-q" placeholder="🔍 Descrição, fornecedor…" value="' + esc(F.q) + '" oninput="rdF(\'q\',this.value)" style="min-width:180px;">' +
+      '<span style="flex:1"></span><button class="btn btn-primary btn-sm" onclick="rdNovo()">➕ Lançar despesa</button><button class="btn btn-outline btn-sm" onclick="rdImportar()">📥 Importar planilha</button>' +
+      '<button class="btn btn-outline btn-sm" onclick="rdExcel()">⬇️ Excel</button><button class="btn btn-outline btn-sm" onclick="rdRelatorio()">🖨️ Relatório para a diretoria</button>';
+    var V = filtrados(), tot = V.reduce(function (s, d) { return s + (+d.valor || 0); }, 0), n = ativos();
+    var meses = {}; V.forEach(function (d) { meses[String(d.data).slice(5, 7)] = 1; });
+    var orcAno = C.orc[F.ano] || {}, orcT = Object.keys(orcAno).reduce(function (s, k) { return s + (+orcAno[k] || 0); }, 0);
+    var k = function (t, v, s) { return '<div style="flex:1;min-width:150px;border:1px solid var(--gray-200,#e5e5e5);border-radius:9px;padding:8px 12px;"><div style="font-size:11.5px;color:var(--gray-600);">' + t + '</div><div style="font-size:19px;font-weight:700;color:#7a1215;">' + v + '</div>' + (s ? '<div style="font-size:11px;color:var(--gray-500);">' + s + '</div>' : '') + '</div>'; };
+    el('rd-kpi').innerHTML = k('Total ' + (F.mes ? MESES[F.mes - 1] + '/' : '') + F.ano + (F.cat ? ' · ' + esc(F.cat) : ''), brl(tot), V.length + ' lançamento(s)') +
+      (!F.mes ? k('Média por mês com gasto', brl(Object.keys(meses).length ? tot / Object.keys(meses).length : 0), Object.keys(meses).length + ' mês(es)') : '') +
+      k('Custo por colaborador', brl(n ? tot / n : 0), n + ' colaboradores ativos hoje') +
+      (orcT && !F.mes && !F.cat ? k('Orçamento ' + F.ano, brl(orcT), 'usado ' + Math.round(tot * 100 / orcT) + '%') : '');
+    el('rd-abas').innerHTML = [['lanc', '📋 Lançamentos'], ['orc', '📑 Orçamentos'], ['cat', '📊 Por categoria'], ['mes', '📅 Por mês'], ['cfg', '⚙️ Categorias e orçamento']].map(function (a) { return '<div class="tab' + (ABA === a[0] ? ' active' : '') + '" onclick="rdAba(\'' + a[0] + '\')">' + a[1] + '</div>'; }).join('');
+    el('rd-corpo').innerHTML = ABA === 'lanc' ? telaLanc(V) : ABA === 'orc' ? telaOrc() : ABA === 'cat' ? telaCat(V, tot) : ABA === 'mes' ? telaMes() : telaCfg();
+  }
+  function tag(c) { return '<span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:' + corDe(c) + ';margin-right:5px;"></span>' + esc(c); }
+  function telaLanc(V) {
+    if (!V.length) return '<div style="padding:24px;text-align:center;color:var(--gray-500);">Nenhuma despesa neste filtro. Clique em <b>➕ Lançar despesa</b>.</div>';
+    return '<div style="max-height:54vh;overflow:auto;"><table class="table" style="font-size:12.5px;width:100%;"><thead><tr><th>Data</th><th>Categoria</th><th>Descrição</th><th>Fornecedor</th><th>Qtd</th><th style="text-align:right;">Valor</th><th>Pagamento</th><th></th></tr></thead><tbody>' +
+      V.map(function (d) {
+        return '<tr><td>' + fd(d.data) + '</td><td style="white-space:nowrap;">' + tag(d.cat) + '</td><td><b>' + esc(d.desc) + '</b>' + (d.ref ? '<div style="font-size:11px;color:var(--gray-500);">' + esc(d.ref) + '</div>' : '') + (d.obs ? '<div style="font-size:11px;color:var(--gray-500);">' + esc(d.obs) + '</div>' : '') + '</td>' +
+          '<td>' + esc(d.forn) + '</td><td>' + (d.qtd || '') + '</td><td style="text-align:right;white-space:nowrap;"><b>' + brl(d.valor) + '</b></td><td>' + esc(d.pag) + (d.comp ? (/^https?:\/\//.test(d.comp) ? ' <a href="' + esc(d.comp) + '" target="_blank" title="Comprovante">📎</a>' : ' <span title="' + esc(d.comp) + '">📎</span>') : '') + '</td>' +
+          '<td><button class="btn btn-outline btn-sm" onclick="rdEditar(\'' + d.id + '\')">✏️</button></td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+  function porCat(V) { var G = {}; V.forEach(function (d) { var g = G[d.cat] = G[d.cat] || { n: d.cat, t: 0, q: 0 }; g.t += +d.valor || 0; g.q++; }); return Object.keys(G).map(function (k) { return G[k]; }).sort(function (a, b) { return b.t - a.t; }); }
+  function telaCat(V, tot) {
+    var G = porCat(V); if (!G.length) return '<div style="padding:24px;text-align:center;color:var(--gray-500);">Sem despesas neste filtro.</div>';
+    var orc = (cfg().orc[F.ano] || {});
+    return '<table class="table" style="font-size:13px;width:100%;"><thead><tr><th>Categoria</th><th>Lançamentos</th><th style="text-align:right;">Total</th><th>% do total</th><th style="width:35%;"></th>' + (F.mes ? '' : '<th>Orçamento</th>') + '</tr></thead><tbody>' +
+      G.map(function (g) { var p = tot ? g.t * 100 / tot : 0, o = +orc[g.n] || 0; return '<tr><td>' + tag(g.n) + '</td><td>' + g.q + '</td><td style="text-align:right;"><b>' + brl(g.t) + '</b></td><td>' + p.toFixed(1).replace('.', ',') + '%</td><td><div style="height:12px;border-radius:6px;background:' + corDe(g.n) + ';width:' + Math.max(1, p) + '%;"></div></td>' + (F.mes ? '' : '<td style="white-space:nowrap;">' + (o ? brl(o) + ' · <b style="color:' + (g.t > o ? '#c62828' : '#2e7d32') + ';">' + Math.round(g.t * 100 / o) + '%</b>' : '—') + '</td>') + '</tr>'; }).join('') +
+      '<tr style="background:#f6f1e7;"><td><b>Total</b></td><td><b>' + V.length + '</b></td><td style="text-align:right;"><b>' + brl(tot) + '</b></td><td>100%</td><td></td>' + (F.mes ? '' : '<td></td>') + '</tr></tbody></table>';
+  }
+  function matriz() {
+    var V = L().filter(function (d) { return String(d.data || '').slice(0, 4) === F.ano && (!F.cat || d.cat === F.cat); }), M = {}, T = Array(12).fill(0);
+    V.forEach(function (d) { var m = +String(d.data).slice(5, 7) - 1; if (m < 0 || m > 11) return; M[d.cat] = M[d.cat] || Array(12).fill(0); M[d.cat][m] += +d.valor || 0; T[m] += +d.valor || 0; });
+    return { M: M, T: T, cats: Object.keys(M).sort(function (a, b) { return M[b].reduce(function (s, v) { return s + v; }, 0) - M[a].reduce(function (s, v) { return s + v; }, 0); }) };
+  }
+  function telaMes() {
+    var X = matriz(), mx = Math.max.apply(null, X.T.concat([1]));
+    var barras = '<div style="display:flex;gap:6px;align-items:flex-end;height:170px;padding:8px 4px;border-bottom:1px solid #ddd;margin-bottom:12px;">' + X.T.map(function (v, i) {
+      return '<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;"><div style="font-size:10px;color:#555;margin-bottom:2px;white-space:nowrap;">' + (v ? Math.round(v).toLocaleString('pt-BR') : '') + '</div><div style="width:70%;display:flex;flex-direction:column-reverse;height:' + (v * 130 / mx) + 'px;">' +
+        X.cats.map(function (c) { var w = X.M[c][i]; return w ? '<div title="' + esc(c) + ': ' + brl(w) + '" style="height:' + (w * 100 / v) + '%;background:' + corDe(c) + ';"></div>' : ''; }).join('') + '</div><div style="font-size:11px;margin-top:3px;">' + MA[i] + '</div></div>';
+    }).join('') + '</div>';
+    return barras + '<div style="overflow:auto;"><table class="table" style="font-size:11.5px;width:100%;"><thead><tr><th>Categoria</th>' + MA.map(function (m) { return '<th style="text-align:right;">' + m + '</th>'; }).join('') + '<th style="text-align:right;">Total</th></tr></thead><tbody>' +
+      X.cats.map(function (c) { var t = X.M[c].reduce(function (s, v) { return s + v; }, 0); return '<tr><td style="white-space:nowrap;">' + tag(c) + '</td>' + X.M[c].map(function (v) { return '<td style="text-align:right;">' + (v ? v.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '') + '</td>'; }).join('') + '<td style="text-align:right;"><b>' + brl(t) + '</b></td></tr>'; }).join('') +
+      '<tr style="background:#f6f1e7;font-weight:700;"><td>Total</td>' + X.T.map(function (v) { return '<td style="text-align:right;">' + (v ? v.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '') + '</td>'; }).join('') + '<td style="text-align:right;">' + brl(X.T.reduce(function (s, v) { return s + v; }, 0)) + '</td></tr></tbody></table></div>';
+  }
+  function telaCfg() {
+    var C = cfg(), orc = C.orc[F.ano] || {}, usadas = {}; L().forEach(function (d) { usadas[d.cat] = (usadas[d.cat] || 0) + 1; });
+    return '<div style="font-size:12.5px;color:var(--gray-600);margin-bottom:8px;">Renomeie, mude a cor ou inclua categorias. O <b>orçamento ' + F.ano + '</b> (opcional) aparece no relatório comparado com o gasto. Categorias com lançamentos não podem ser apagadas.</div>' +
+      '<table class="table" style="font-size:13px;max-width:720px;"><thead><tr><th>Cor</th><th>Categoria</th><th>Lançamentos</th><th>Orçamento ' + F.ano + ' (R$)</th><th></th></tr></thead><tbody id="rd-cats">' +
+      C.cats.map(function (c, i) { return '<tr><td><input type="color" class="rdc-cor" value="' + esc(c.cor) + '" style="width:42px;padding:0;height:28px;"></td><td><input class="rdc-n" data-old="' + esc(c.n) + '" value="' + esc(c.n) + '" style="min-width:260px;"></td><td>' + (usadas[c.n] || 0) + '</td><td><input class="rdc-o" inputmode="decimal" value="' + (orc[c.n] ? String(orc[c.n]).replace('.', ',') : '') + '" style="width:120px;"></td><td>' + (usadas[c.n] ? '' : '<button class="btn-icon" onclick="this.closest(\'tr\').remove()">🗑️</button>') + '</td></tr>'; }).join('') +
+      '</tbody></table><div style="display:flex;gap:8px;margin-top:8px;"><button class="btn btn-outline btn-sm" onclick="rdCatMais()">+ Categoria</button><button class="btn btn-primary btn-sm" onclick="rdCatSalvar()">💾 Salvar</button></div>';
+  }
+  window.rdCatMais = function () { el('rd-cats').insertAdjacentHTML('beforeend', '<tr><td><input type="color" class="rdc-cor" value="#607d8b" style="width:42px;padding:0;height:28px;"></td><td><input class="rdc-n" data-old="" style="min-width:260px;"></td><td>0</td><td><input class="rdc-o" inputmode="decimal" style="width:120px;"></td><td><button class="btn-icon" onclick="this.closest(\'tr\').remove()">🗑️</button></td></tr>'); };
+  window.rdCatSalvar = function () {
+    var C = cfg(), cats = [], ren = {}, orc = {}, vist = {};
+    document.querySelectorAll('#rd-cats tr').forEach(function (tr) {
+      var n = tr.querySelector('.rdc-n').value.trim(), old = tr.querySelector('.rdc-n').dataset.old; if (!n || vist[n]) return; vist[n] = 1;
+      cats.push({ n: n, cor: tr.querySelector('.rdc-cor').value }); if (old && old !== n) ren[old] = n; var o = num(tr.querySelector('.rdc-o').value); if (o > 0) orc[n] = o;
+    });
+    // categorias em uso que sumiram da tabela continuam
+    L().forEach(function (d) { var n = ren[d.cat] || d.cat; if (n && !vist[n]) { vist[n] = 1; cats.push({ n: n, cor: corDe(d.cat) }); } });
+    C.cats = cats; C.orc[F.ano] = orc; DB.so(KC, C);
+    if (Object.keys(ren).length) DB.s(K, L().map(function (d) { return ren[d.cat] ? Object.assign({}, d, { cat: ren[d.cat] }) : d; }));
+    if (ren[F.cat]) F.cat = ren[F.cat];
+    if (typeof toast === 'function') toast('Categorias salvas ✅'); render();
+  };
+
+  // ── 📑 orçamentos (PDF/imagem guardado no Drive, pasta "Orçamentos RH") ──
+  var STS = ['Aguardando aprovação', 'Aprovado', 'Aprovado parcialmente', 'Recusado'];
+  function O() { return DB.g(KO) || []; }
+  function gastoOrc(id) { return L().filter(function (d) { return d.orc === id; }).reduce(function (s, d) { return s + (+d.valor || 0); }, 0); }
+  function orcAno(o) { return String(o.ref || o.data || '').slice(0, 4); }
+  function corSt(st) { return { 'Aguardando aprovação': ['#fff8e1', '#b26a00'], 'Aprovado': ['#e8f5e9', '#1b5e20'], 'Aprovado parcialmente': ['#e3f2fd', '#0d47a1'], 'Recusado': ['#ffebee', '#b71c1c'] }[st] || ['#eee', '#555']; }
+  function badgeSt(st) { var c = corSt(st); return '<span style="background:' + c[0] + ';color:' + c[1] + ';border-radius:10px;padding:2px 9px;font-size:11.5px;font-weight:600;white-space:nowrap;">' + esc(st) + '</span>'; }
+  function telaOrc() {
+    var V = O().filter(function (o) { return orcAno(o) === F.ano && (!F.cat || o.cat === F.cat); }).sort(function (a, b) { return String(b.data).localeCompare(String(a.data)); });
+    var tO = 0, tA = 0, tG = 0; V.forEach(function (o) { tO += +o.valor || 0; if (/^Aprovado/.test(o.st)) { tA += +(o.st === 'Aprovado parcialmente' ? o.aprov : o.valor) || 0; tG += gastoOrc(o.id); } });
+    return '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;"><button class="btn btn-primary btn-sm" onclick="rdOrcUpload()">📤 Enviar orçamento (PDF ou imagem)</button><span style="font-size:12.5px;color:var(--gray-600);">O sistema lê o PDF e já preenche título, valor e data — é só conferir. O arquivo fica no Drive, na pasta <b>Orçamentos RH</b>.</span></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;font-size:13px;"><div style="flex:1;min-width:150px;border:1px solid #e5e5e5;border-radius:9px;padding:7px 11px;">Orçado ' + F.ano + '<br><b>' + brl(tO) + '</b></div><div style="flex:1;min-width:150px;border:1px solid #e5e5e5;border-radius:9px;padding:7px 11px;">Aprovado<br><b style="color:#1b5e20;">' + brl(tA) + '</b></div><div style="flex:1;min-width:150px;border:1px solid #e5e5e5;border-radius:9px;padding:7px 11px;">Gasto nas despesas ligadas<br><b>' + brl(tG) + '</b>' + (tA ? ' (' + Math.round(tG * 100 / tA) + '%)' : '') + '</div></div>' +
+      (V.length ? '<table class="table" style="font-size:12.5px;width:100%;"><thead><tr><th>Data</th><th>Orçamento</th><th>Categoria</th><th style="text-align:right;">Valor orçado</th><th>Situação</th><th style="text-align:right;">Gasto realizado</th><th></th></tr></thead><tbody>' +
+        V.map(function (o) {
+          var ap = o.st === 'Aprovado parcialmente' ? +o.aprov || 0 : +o.valor || 0, g = gastoOrc(o.id);
+          return '<tr><td>' + fd(o.data) + '</td><td><b>' + esc(o.titulo) + '</b>' + (o.obs ? '<div style="font-size:11px;color:var(--gray-500);">' + esc(o.obs) + '</div>' : '') + '</td><td>' + (o.cat ? tag(o.cat) : '—') + '</td><td style="text-align:right;white-space:nowrap;"><b>' + brl(o.valor) + '</b>' + (o.st === 'Aprovado parcialmente' ? '<div style="font-size:11px;color:#0d47a1;">aprovado ' + brl(o.aprov) + '</div>' : '') + '</td>' +
+            '<td>' + badgeSt(o.st) + (o.stEm ? '<div style="font-size:10.5px;color:var(--gray-500);">' + fd(o.stEm) + '</div>' : '') + '</td><td style="text-align:right;white-space:nowrap;">' + (/^Aprovado/.test(o.st) ? brl(g) + (ap ? '<div style="font-size:11px;color:' + (g > ap ? '#c62828' : 'var(--gray-500)') + ';">' + Math.round(g * 100 / ap) + '% do aprovado</div>' : '') : '—') + '</td>' +
+            '<td style="white-space:nowrap;">' + (o.link ? '<a class="btn btn-outline btn-sm" href="' + esc(o.link) + '" target="_blank">📄 Abrir</a> ' : '<span title="Arquivo não foi para o Drive" style="color:#c62828;">sem arquivo</span> ') + '<button class="btn btn-outline btn-sm" onclick="rdOrcEd(\'' + o.id + '\')">✏️</button></td></tr>';
+        }).join('') + '</tbody></table>' : '<div style="padding:22px;text-align:center;color:var(--gray-500);">Nenhum orçamento de ' + F.ano + '. Clique em <b>📤 Enviar orçamento</b>.</div>') +
+      '<div style="font-size:11.5px;color:var(--gray-500);margin-top:8px;">Para acompanhar o realizado, ao lançar a despesa escolha o orçamento no campo <b>Orçamento aprovado</b>.</div>';
+  }
+  function injetarOrc() {
+    if (el('modal-rhorc')) return;
+    document.body.insertAdjacentHTML('beforeend', '<div class="modal-bg" id="modal-rhorc" style="z-index:1300;"><div class="modal" style="max-width:640px;"><div class="modal-header"><span class="modal-title" id="rdo-tit">📑 Orçamento</span><button class="modal-close" onclick="closeModal(\'modal-rhorc\')">×</button></div>' +
+      '<div id="rdo-arq" style="font-size:12.5px;margin-bottom:8px;"></div><div class="form-grid">' +
+      '<div class="form-group form-full"><label>Título *</label><input id="rdo-titulo"></div>' +
+      '<div class="form-group"><label>Data do orçamento</label><input type="date" id="rdo-data"></div><div class="form-group"><label>Ano de referência</label><input type="number" id="rdo-ref" min="2020" max="2100"></div>' +
+      '<div class="form-group"><label>Valor orçado (R$) *</label><input id="rdo-valor" inputmode="decimal"></div><div class="form-group"><label>Categoria</label><select id="rdo-cat"></select></div>' +
+      '<div class="form-group"><label>Situação</label><select id="rdo-st" onchange="rdOrcSt()">' + STS.map(function (x) { return '<option>' + x + '</option>'; }).join('') + '</select></div><div class="form-group" id="rdo-apw"><label>Valor aprovado (R$)</label><input id="rdo-aprov" inputmode="decimal"></div>' +
+      '<div class="form-group form-full"><label>Observação (ex.: aprovado por…, ajustes pedidos)</label><textarea id="rdo-obs" rows="2"></textarea></div></div>' +
+      '<div class="modal-footer"><button class="btn btn-outline" id="rdo-del" style="margin-right:auto;color:#b71c1c;" onclick="rdOrcExcluir()">🗑️ Excluir</button><button class="btn btn-outline" onclick="closeModal(\'modal-rhorc\')">Cancelar</button><button class="btn btn-primary" onclick="rdOrcSalvar()">💾 Salvar</button></div></div></div>');
+  }
+  var OE = null, OARQ = null;
+  window.rdOrcSt = function () { el('rdo-apw').style.display = el('rdo-st').value === 'Aprovado parcialmente' ? '' : 'none'; };
+  function formOrc(o) {
+    injetarOrc();
+    el('rdo-cat').innerHTML = '<option value="">— várias / não definida —</option>' + cfg().cats.map(function (c) { return '<option' + (c.n === o.cat ? ' selected' : '') + '>' + esc(c.n) + '</option>'; }).join('');
+    el('rdo-titulo').value = o.titulo || ''; el('rdo-data').value = o.data || hoje(); el('rdo-ref').value = o.ref || (o.data || hoje()).slice(0, 4); el('rdo-valor').value = o.valor ? (+o.valor).toFixed(2).replace('.', ',') : '';
+    el('rdo-st').value = o.st || STS[0]; el('rdo-aprov').value = o.aprov ? (+o.aprov).toFixed(2).replace('.', ',') : ''; el('rdo-obs').value = o.obs || ''; rdOrcSt();
+    el('rdo-del').style.display = OE ? '' : 'none'; el('rdo-tit').textContent = OE ? '✏️ Orçamento' : '📑 Novo orçamento';
+    el('rdo-arq').innerHTML = o.link ? '📄 <a href="' + esc(o.link) + '" target="_blank">' + esc(o.arquivo || 'arquivo') + '</a>' : (OARQ ? '📄 ' + esc(OARQ.name) + ' <span style="color:var(--gray-500);">(vai para o Drive ao salvar)</span>' : '');
+    if (typeof openModal === 'function') openModal('modal-rhorc'); else el('modal-rhorc').classList.add('open');
+  }
+  window.rdOrcEd = function (id) { OE = O().find(function (x) { return x.id === id; }); OARQ = null; if (OE) formOrc(OE); };
+  function script(src) { return new Promise(function (ok, er) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = er; document.head.appendChild(s); }); }
+  async function textoPdf(file) {
+    if (!window.pdfjsLib) await script('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
+    if (!pdfjsLib.GlobalWorkerOptions.workerSrc) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    var doc = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise, out = [];
+    for (var p = 1; p <= Math.min(doc.numPages, 6); p++) { var tc = await (await doc.getPage(p)).getTextContent(), R = {}; tc.items.forEach(function (it) { if (!String(it.str).trim()) return; var y = Math.round(it.transform[5] / 3) * 3; (R[y] = R[y] || []).push(it); }); Object.keys(R).map(Number).sort(function (a, b) { return b - a; }).forEach(function (y) { out.push(R[y].sort(function (a, b) { return a.transform[4] - b.transform[4]; }).map(function (i) { return i.str; }).join(' ').replace(/\s+/g, ' ').trim()); }); }
+    return out;
+  }
+  var MESN = { jan: 1, fev: 2, mar: 3, abr: 4, mai: 5, jun: 6, jul: 7, ago: 8, set: 9, out: 10, nov: 11, dez: 12 };
+  function ler(linhas, nome) {
+    var t = linhas.join('\n'), o = { titulo: (linhas[0] || nome.replace(/\.[a-z]+$/i, '').replace(/[_-]+/g, ' ')).slice(0, 140) };
+    var m = t.match(/aprova[çc][ãa]o de R\$\s*([\d.]+,\d{2})/i) || t.match(/\bTotal\b[^\n]*?R\$\s*([\d.]+,\d{2})\s*$/im) || t.match(/R\$\s*([\d.]+,\d{2})/);
+    if (m) o.valor = num(m[1]);
+    var d = t.match(/(\d{1,2}) de ([a-zç]{3})[a-zç.]* de (\d{4})/i) || t.match(/(\d{2})\/(\d{2})\/(\d{4})/);
+    if (d) { var mm = isNaN(+d[2]) ? MESN[d[2].toLowerCase().slice(0, 3)] : +d[2]; if (mm) o.data = d[3] + '-' + ('0' + mm).slice(-2) + '-' + ('0' + d[1]).slice(-2); }
+    var a = (o.titulo + ' ' + nome).match(/\b(20\d{2})\b/); if (a) o.ref = a[1];
+    var low = (o.titulo + ' ' + nome + ' ' + t.slice(0, 600)).toLowerCase(), cats = cfg().cats.map(function (c) { return c.n; });
+    var pega = function (re) { return cats.find(function (c) { return re.test(c.toLowerCase()); }); };
+    var temAn = /aniversariant/.test(low), temTc = /tempo de casa/.test(low);
+    if (temAn && !temTc) o.cat = pega(/aniversariant/); else if (temTc && !temAn) o.cat = pega(/tempo de casa/);
+    else if (!temAn && /janeiro branco|outubro rosa|novembro azul|setembro amarelo|campanha|lembrancinha/.test(low)) o.cat = pega(/endomarketing/);
+    else if (/treinamento|trilha/.test(low)) o.cat = pega(/treinamento/);
+    else if (/confraterniza|festa/.test(low)) o.cat = pega(/confraterniza/);
+    if (temAn && temTc) o.obs = 'Aniversariantes + tempo de casa';
+    return o;
+  }
+  window.rdOrcUpload = function () {
+    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.pdf,image/*';
+    inp.onchange = async function () {
+      var f = inp.files[0]; if (!f) return; if (f.size > 15 * 1024 * 1024) { alert('Arquivo muito grande (máx. 15 MB).'); return; }
+      OE = null; OARQ = f; var o = { titulo: f.name.replace(/\.[a-z]+$/i, '').replace(/[_]+/g, ' ') };
+      if (/\.pdf$/i.test(f.name)) { try { o = ler(await textoPdf(f), f.name); } catch (e) { console.warn(e); } }
+      formOrc(o);
+    };
+    inp.click();
+  };
+  window.rdOrcSalvar = async function () {
+    var o = { titulo: el('rdo-titulo').value.trim(), data: el('rdo-data').value, ref: el('rdo-ref').value, valor: Math.round(num(el('rdo-valor').value) * 100) / 100, cat: el('rdo-cat').value, st: el('rdo-st').value, aprov: Math.round(num(el('rdo-aprov').value) * 100) / 100, obs: el('rdo-obs').value.trim() };
+    if (!o.titulo || !(o.valor > 0)) { alert('Preencha o título e o valor orçado.'); return; }
+    if (OE && OE.st !== o.st) o.stEm = hoje(); else if (!OE && o.st !== STS[0]) o.stEm = hoje();
+    if (OARQ) {
+      try {
+        if (typeof uploadFileToDrive !== 'function' || typeof driveReady === 'undefined' || !driveReady) throw new Error('Drive não conectado');
+        el('rdo-arq').innerHTML = '⏳ Enviando o arquivo para o Drive…';
+        var up = await uploadFileToDrive(OARQ, 'Orçamentos RH'); o.fileId = up.id; o.link = up.webViewLink || ('https://drive.google.com/file/d/' + up.id + '/view'); o.arquivo = OARQ.name;
+      } catch (e) { if (!confirm('Não consegui guardar o arquivo no Drive (' + (e.message || e) + ').\nSalvar o orçamento mesmo assim, sem o arquivo? (Depois você pode excluir e enviar de novo com o Drive conectado.)')) return; o.arquivo = OARQ.name; }
+    }
+    var lista = O();
+    if (OE) lista = lista.map(function (x) { return x.id === OE.id ? Object.assign({}, x, o) : x; }); else lista.push(Object.assign({ id: uid(), em: new Date().toISOString() }, o));
+    DB.s(KO, lista); OARQ = null; closeModal('modal-rhorc'); F.ano = String(o.ref || o.data || F.ano).slice(0, 4); ABA = 'orc'; render(); if (typeof toast === 'function') toast('📑 Orçamento salvo');
+  };
+  window.rdOrcExcluir = function () {
+    if (!OE || !confirm('Excluir este orçamento do sistema? (O arquivo continua no Drive, na pasta Orçamentos RH.)')) return;
+    DB.s(KO, O().filter(function (x) { return x.id !== OE.id; })); DB.s(K, L().map(function (d) { return d.orc === OE.id ? Object.assign({}, d, { orc: '' }) : d; }));
+    closeModal('modal-rhorc'); render();
+  };
+
+  // ── lançar / editar ──
+  function form(d) {
+    var C = cfg(); el('rde-cat').innerHTML = '<option value=""></option>' + C.cats.map(function (c) { return '<option' + (c.n === d.cat ? ' selected' : '') + '>' + esc(c.n) + '</option>'; }).join('');
+    el('rde-data').value = d.data || hoje(); el('rde-desc').value = d.desc || ''; el('rde-forn').value = d.forn || ''; el('rde-ref').value = d.ref || ''; el('rde-qtd').value = d.qtd || '';
+    el('rde-vu').value = d.vu ? String(d.vu).replace('.', ',') : ''; el('rde-valor').value = d.valor ? (+d.valor).toFixed(2).replace('.', ',') : ''; el('rde-pag').value = d.pag || ''; el('rde-comp').value = d.comp || ''; el('rde-obs').value = d.obs || '';
+    var OR = O().filter(function (o) { return o.st !== 'Recusado' || o.id === d.orc; }).sort(function (a, b) { return String(b.data).localeCompare(String(a.data)); });
+    el('rde-orc').innerHTML = '<option value="">— nenhum —</option>' + OR.map(function (o) { return '<option value="' + o.id + '"' + (o.id === d.orc ? ' selected' : '') + '>' + esc(o.titulo) + ' · ' + brl(o.valor) + ' (' + esc(o.st) + ')</option>'; }).join('');
+    el('rde-del').style.display = ED ? '' : 'none'; el('rde-mais').style.display = ED ? 'none' : ''; el('rde-tit').textContent = ED ? '✏️ Editar despesa' : '➕ Nova despesa';
+  }
+  window.rdNovo = function () { injetar(); ED = ''; form({ cat: F.cat, data: F.mes && F.ano ? (new Date().getFullYear() + '' === F.ano && +F.mes === new Date().getMonth() + 1 ? hoje() : F.ano + '-' + ('0' + F.mes).slice(-2) + '-01') : hoje() }); abrir('modal-rhdesp-ed'); setTimeout(function () { el('rde-desc').focus(); }, 80); };
+  window.rdEditar = function (id) { var d = L().find(function (x) { return x.id === id; }); if (!d) return; ED = id; form(d); abrir('modal-rhdesp-ed'); };
+  window.rdCalcTot = function () { var q = +el('rde-qtd').value || 0, vu = num(el('rde-vu').value); if (q > 0 && vu > 0) el('rde-valor').value = (q * vu).toFixed(2).replace('.', ','); };
+  window.rdSalvar = function (outra) {
+    var d = { data: el('rde-data').value, cat: el('rde-cat').value, desc: el('rde-desc').value.trim(), forn: el('rde-forn').value.trim(), ref: el('rde-ref').value.trim(), qtd: +el('rde-qtd').value || '', vu: num(el('rde-vu').value) || '', valor: Math.round(num(el('rde-valor').value) * 100) / 100, pag: el('rde-pag').value, comp: el('rde-comp').value.trim(), obs: el('rde-obs').value.trim(), orc: el('rde-orc').value };
+    if (!d.data || !d.cat || !d.desc || !(d.valor > 0)) { alert('Preencha data, categoria, descrição e valor.'); return; }
+    var lista = L();
+    if (ED) lista = lista.map(function (x) { return x.id === ED ? Object.assign({}, x, d, { alt: new Date().toISOString() }) : x; });
+    else lista.push(Object.assign({ id: uid(), em: new Date().toISOString() }, d));
+    DB.s(K, lista); if (typeof toast === 'function') toast('Despesa salva ✅');
+    F.ano = d.data.slice(0, 4);
+    if (outra) { var keep = { cat: d.cat, data: d.data, pag: d.pag, ref: d.ref, forn: d.forn, orc: d.orc }; ED = ''; form(keep); el('rde-desc').focus(); render(); return; }
+    closeModal('modal-rhdesp-ed'); render();
+  };
+  window.rdExcluir = function () { if (!ED || !confirm('Excluir esta despesa?')) return; DB.s(K, L().filter(function (x) { return x.id !== ED; })); closeModal('modal-rhdesp-ed'); render(); };
+
+  // ── importar planilha (Data | Categoria | Descrição | Fornecedor | Qtd | Valor | Pagamento | Obs) ──
+  window.rdImportar = function () {
+    if (typeof XLSX === 'undefined') { alert('A biblioteca de planilhas ainda não carregou.'); return; }
+    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.xlsx,.xls,.csv';
+    inp.onchange = function () {
+      var f = inp.files[0]; if (!f) return; var r = new FileReader();
+      r.onload = function () {
+        try {
+          var wb = XLSX.read(new Uint8Array(r.result), { type: 'array', cellDates: true }), A = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' });
+          var nr = function (s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim(); };
+          var hi = A.findIndex(function (r) { var h = r.map(nr); return h.some(function (x) { return /^VALOR/.test(x); }) && h.some(function (x) { return /^DATA/.test(x); }); });
+          if (hi < 0) { alert('Não achei as colunas. A planilha precisa ter pelo menos: Data, Descrição e Valor (e de preferência Categoria).'); return; }
+          var H = A[hi].map(nr), c = function (re) { return H.findIndex(function (x) { return re.test(x); }); };
+          var cD = c(/^DATA/), cC = c(/^CATEG/), cS = c(/^DESC|^ITEM|^HISTOR/), cF = c(/^FORNEC|^LOJA/), cQ = c(/^QTD|^QUANT/), cV = c(/^VALOR/), cP = c(/^PAG|^FORMA/), cO = c(/^OBS/);
+          var C = cfg(), cats = {}; C.cats.forEach(function (x) { cats[nr(x.n)] = x.n; });
+          var novos = [], novasCats = {};
+          A.slice(hi + 1).forEach(function (row) {
+            var v = typeof row[cV] === 'number' ? row[cV] : num(row[cV]); if (!(v > 0)) return;
+            var dt = row[cD], ds = '';
+            if (dt instanceof Date) ds = dt.getFullYear() + '-' + ('0' + (dt.getMonth() + 1)).slice(-2) + '-' + ('0' + dt.getDate()).slice(-2);
+            else { var m = String(dt).match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); if (m) ds = (m[3].length === 2 ? '20' + m[3] : m[3]) + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2); else if (/^\d{4}-\d{2}-\d{2}/.test(String(dt))) ds = String(dt).slice(0, 10); }
+            if (!ds) return;
+            var cat = cC >= 0 ? String(row[cC] || '').trim() : ''; cat = cats[nr(cat)] || cat || 'Outros'; if (!cats[nr(cat)]) novasCats[cat] = 1;
+            novos.push({ id: uid(), em: new Date().toISOString(), data: ds, cat: cat, desc: String(cS >= 0 ? row[cS] : '').trim() || cat, forn: cF >= 0 ? String(row[cF] || '').trim() : '', qtd: cQ >= 0 ? +row[cQ] || '' : '', valor: Math.round(v * 100) / 100, pag: cP >= 0 ? String(row[cP] || '').trim() : '', obs: cO >= 0 ? String(row[cO] || '').trim() : '', imp: f.name });
+          });
+          if (!novos.length) { alert('Nenhuma linha com data e valor encontrada.'); return; }
+          var tot = novos.reduce(function (s, d) { return s + d.valor; }, 0);
+          if (!confirm('Importar ' + novos.length + ' despesa(s), total ' + brl(tot) + '?' + (Object.keys(novasCats).length ? '\nCategorias novas que serão criadas: ' + Object.keys(novasCats).join(', ') : ''))) return;
+          Object.keys(novasCats).forEach(function (n) { C.cats.push({ n: n, cor: '#607d8b' }); }); DB.so(KC, C);
+          DB.s(K, L().concat(novos)); if (typeof toast === 'function') toast('📥 ' + novos.length + ' despesa(s) importada(s)'); render();
+        } catch (e) { alert('❌ Não consegui ler a planilha: ' + (e.message || e)); }
+      };
+      r.readAsArrayBuffer(f);
+    };
+    inp.click();
+  };
+
+  // ── Excel ──
+  window.rdExcel = function () {
+    if (typeof XLSX === 'undefined') { alert('A biblioteca de planilhas ainda não carregou.'); return; }
+    var V = filtrados(), wb = XLSX.utils.book_new();
+    var a1 = [['Data', 'Categoria', 'Descrição', 'Ação / referência', 'Fornecedor', 'Qtd', 'Valor (R$)', 'Pagamento', 'Comprovante', 'Observação']].concat(V.slice().reverse().map(function (d) { return [fd(d.data), d.cat, d.desc, d.ref || '', d.forn || '', d.qtd || '', +d.valor || 0, d.pag || '', d.comp || '', d.obs || '']; }));
+    var ws = XLSX.utils.aoa_to_sheet(a1); ws['!cols'] = [12, 32, 40, 22, 22, 6, 12, 16, 30, 40].map(function (w) { return { wch: w }; }); XLSX.utils.book_append_sheet(wb, ws, 'Lançamentos');
+    var X = matriz(), a2 = [['Categoria'].concat(MA).concat(['Total'])];
+    X.cats.forEach(function (c) { a2.push([c].concat(X.M[c].map(function (v) { return Math.round(v * 100) / 100; })).concat([Math.round(X.M[c].reduce(function (s, v) { return s + v; }, 0) * 100) / 100])); });
+    a2.push(['Total'].concat(X.T.map(function (v) { return Math.round(v * 100) / 100; })).concat([Math.round(X.T.reduce(function (s, v) { return s + v; }, 0) * 100) / 100]));
+    var ws2 = XLSX.utils.aoa_to_sheet(a2); ws2['!cols'] = [{ wch: 34 }]; XLSX.utils.book_append_sheet(wb, ws2, 'Por mês ' + F.ano);
+    XLSX.writeFile(wb, 'Despesas_RH_' + F.ano + (F.mes ? '_' + ('0' + F.mes).slice(-2) : '') + '.xlsx');
+  };
+
+  // ── relatório para a diretoria ──
+  window.rdRelatorio = function () {
+    var ano = F.ano, V = L().filter(function (d) { return String(d.data || '').slice(0, 4) === ano; }), tot = V.reduce(function (s, d) { return s + (+d.valor || 0); }, 0);
+    if (!V.length) { alert('Nenhuma despesa lançada em ' + ano + '.'); return; }
+    var G = porCat(V), X = (function () { var f0 = F.cat; F.cat = ''; var x = matriz(); F.cat = f0; return x; })(), n = ativos(), orc = cfg().orc[ano] || {}, orcT = Object.keys(orc).reduce(function (s, k) { return s + (+orc[k] || 0); }, 0);
+    var antT = L().filter(function (d) { return String(d.data || '').slice(0, 4) === String(+ano - 1); }).reduce(function (s, d) { return s + (+d.valor || 0); }, 0);
+    var mx = Math.max.apply(null, X.T.concat([1])), mesesC = X.T.filter(function (v) { return v > 0; }).length;
+    var logo = typeof LOGO_EMP_B64 !== 'undefined' && LOGO_EMP_B64 ? '<img src="' + LOGO_EMP_B64 + '" style="max-height:48px;">' : '';
+    var css = '@page{size:A4;margin:12mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#222;font-size:9.5pt;-webkit-print-color-adjust:exact;print-color-adjust:exact;margin:0}h1{font-size:17pt;color:#7a1215;margin:0}h2{font-size:11.5pt;color:#7a1215;margin:16px 0 6px;border-bottom:1.5px solid #c9a44c;padding-bottom:3px}' +
+      '.ks{display:flex;gap:8px;margin-top:10px}.k{flex:1;border:1px solid #e6dcc3;border-top:3px solid #7a1215;border-radius:6px;padding:7px 9px}.k span{display:block;font-size:7.8pt;color:#666;text-transform:uppercase;letter-spacing:.04em}.k b{font-size:14pt;color:#7a1215}.k small{display:block;font-size:7.8pt;color:#777}' +
+      'table{width:100%;border-collapse:collapse}th{background:#f6f1e7;border:1px solid #e0d6c2;padding:4px 5px;font-size:8pt;text-align:left}td{border:1px solid #eee;padding:3.5px 5px;font-size:8.6pt}td.r,th.r{text-align:right}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}' +
+      '.bars{display:flex;gap:5px;align-items:flex-end;height:130px;border-bottom:1px solid #ccc;padding:0 4px}.bars>div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}.bars small{font-size:7pt;color:#555}.st{width:72%;display:flex;flex-direction:column-reverse}.ml{display:flex;gap:5px;padding:2px 4px 0}.ml div{flex:1;text-align:center;font-size:7.5pt}' +
+      '.pb{page-break-before:always}.ft{margin-top:14px;font-size:7.5pt;color:#888;text-align:center}';
+    var h = '<div style="display:flex;justify-content:space-between;align-items:center;"><div><h1>Despesas do RH — ' + ano + '</h1><div style="color:#666;margin-top:3px;">Relatório para a diretoria · emitido em ' + new Date().toLocaleDateString('pt-BR') + '</div></div>' + logo + '</div>' +
+      '<div class="ks"><div class="k"><span>Total investido</span><b>' + brl(tot) + '</b><small>' + V.length + ' lançamentos</small></div><div class="k"><span>Média mensal</span><b>' + brl(mesesC ? tot / mesesC : 0) + '</b><small>' + mesesC + ' mês(es) com gasto</small></div>' +
+      '<div class="k"><span>Por colaborador</span><b>' + brl(n ? tot / n : 0) + '</b><small>' + n + ' colaboradores ativos</small></div>' +
+      (orcT ? '<div class="k"><span>Orçamento</span><b>' + Math.round(tot * 100 / orcT) + '%</b><small>' + brl(tot) + ' de ' + brl(orcT) + '</small></div>' : (antT ? '<div class="k"><span>Comparado a ' + (+ano - 1) + '</span><b>' + (tot >= antT ? '+' : '') + Math.round((tot - antT) * 100 / antT) + '%</b><small>' + brl(antT) + ' em ' + (+ano - 1) + '</small></div>' : '')) + '</div>' +
+      '<h2>Onde o investimento foi aplicado</h2><table><tr><th>Categoria</th><th class="r">Lançamentos</th><th class="r">Total</th><th class="r">%</th><th style="width:30%;"></th>' + (orcT ? '<th class="r">Orçamento</th>' : '') + '</tr>' +
+      G.map(function (g) { var p = g.t * 100 / tot, o = +orc[g.n] || 0; return '<tr><td><span class="dot" style="background:' + corDe(g.n) + '"></span>' + esc(g.n) + '</td><td class="r">' + g.q + '</td><td class="r"><b>' + brl(g.t) + '</b></td><td class="r">' + p.toFixed(1).replace('.', ',') + '%</td><td><div style="height:9px;border-radius:5px;background:' + corDe(g.n) + ';width:' + Math.max(1, p) + '%"></div></td>' + (orcT ? '<td class="r">' + (o ? brl(o) + ' (' + Math.round(g.t * 100 / o) + '%)' : '—') + '</td>' : '') + '</tr>'; }).join('') +
+      '<tr style="background:#f6f1e7;font-weight:bold;"><td>Total</td><td class="r">' + V.length + '</td><td class="r">' + brl(tot) + '</td><td class="r">100%</td><td></td>' + (orcT ? '<td class="r">' + brl(orcT) + '</td>' : '') + '</tr></table>' +
+      '<h2>Investimento mês a mês</h2><div class="bars">' + X.T.map(function (v, i) { return '<div><small>' + (v ? Math.round(v).toLocaleString('pt-BR') : '') + '</small><div class="st" style="height:' + (v * 105 / mx) + 'px;">' + X.cats.map(function (c) { var w = X.M[c][i]; return w ? '<div style="height:' + (w * 100 / v) + '%;background:' + corDe(c) + ';"></div>' : ''; }).join('') + '</div></div>'; }).join('') + '</div><div class="ml">' + MA.map(function (m) { return '<div>' + m + '</div>'; }).join('') + '</div>' +
+      '<table style="margin-top:8px;"><tr><th>Categoria</th>' + MA.map(function (m) { return '<th class="r">' + m + '</th>'; }).join('') + '<th class="r">Total</th></tr>' +
+      X.cats.map(function (c) { return '<tr><td style="font-size:7.8pt;"><span class="dot" style="background:' + corDe(c) + '"></span>' + esc(c) + '</td>' + X.M[c].map(function (v) { return '<td class="r" style="font-size:7.6pt;">' + (v ? Math.round(v).toLocaleString('pt-BR') : '') + '</td>'; }).join('') + '<td class="r" style="font-size:7.8pt;"><b>' + Math.round(X.M[c].reduce(function (s, v) { return s + v; }, 0)).toLocaleString('pt-BR') + '</b></td></tr>'; }).join('') +
+      '<tr style="background:#f6f1e7;font-weight:bold;"><td>Total</td>' + X.T.map(function (v) { return '<td class="r" style="font-size:7.6pt;">' + (v ? Math.round(v).toLocaleString('pt-BR') : '') + '</td>'; }).join('') + '<td class="r">' + Math.round(tot).toLocaleString('pt-BR') + '</td></tr></table>' +
+      (function () {
+        var OV = O().filter(function (o) { return orcAno(o) === ano; }).sort(function (a, b) { return String(a.data).localeCompare(String(b.data)); }); if (!OV.length) return '';
+        return '<h2>Orçamentos apresentados</h2><table><tr><th>Data</th><th>Orçamento</th><th>Situação</th><th class="r">Orçado</th><th class="r">Aprovado</th><th class="r">Realizado</th></tr>' +
+          OV.map(function (o) { var ap = /^Aprovado/.test(o.st) ? (o.st === 'Aprovado parcialmente' ? +o.aprov || 0 : +o.valor || 0) : 0, g = gastoOrc(o.id); return '<tr><td>' + fd(o.data) + '</td><td>' + esc(o.titulo) + '</td><td>' + esc(o.st) + '</td><td class="r">' + brl(o.valor) + '</td><td class="r">' + (ap ? brl(ap) : '—') + '</td><td class="r">' + (ap ? brl(g) : '—') + '</td></tr>'; }).join('') + '</table>';
+      })() +
+      '<h2 class="pb">Detalhamento das despesas</h2>' +
+      G.map(function (g) {
+        var I = V.filter(function (d) { return d.cat === g.n; }).sort(function (a, b) { return String(a.data).localeCompare(String(b.data)); });
+        return '<div style="margin:10px 0 3px;font-weight:bold;color:#7a1215;"><span class="dot" style="background:' + corDe(g.n) + '"></span>' + esc(g.n) + ' — ' + brl(g.t) + '</div><table><tr><th style="width:62px;">Data</th><th>Descrição</th><th>Fornecedor</th><th class="r" style="width:40px;">Qtd</th><th class="r" style="width:85px;">Valor</th></tr>' +
+          I.map(function (d) { return '<tr><td>' + fd(d.data) + '</td><td>' + esc(d.desc) + (d.ref ? ' <span style="color:#888;">· ' + esc(d.ref) + '</span>' : '') + '</td><td>' + esc(d.forn || '') + '</td><td class="r">' + (d.qtd || '') + '</td><td class="r">' + brl(d.valor) + '</td></tr>'; }).join('') + '</table>';
+      }).join('') + '<div class="ft">RH · BIN Embalagens — Despesas do departamento de Recursos Humanos ' + ano + '</div>';
+    var html = '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Despesas do RH ' + ano + '</title><style>' + css + '</style></head><body>' + h + '</body></html>';
+    var w = window.open('', '_blank'); if (w) { w.document.write(html); w.document.close(); setTimeout(function () { try { w.print(); } catch (e) {} }, 800); }
+  };
+
+  // ── menu ──
+  function menu() {
+    if (document.querySelector('.nav-item[data-rhdesp]')) return;
+    var ref = document.querySelector('.nav-item[data-clima]') || document.querySelector('.nav-item[data-indic]'); if (!ref) return;
+    ref.insertAdjacentHTML('afterend', '<div class="nav-item" data-rhdesp onclick="rhDespAbrir()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"></rect><path d="M2 10h20"></path><path d="M6 15h4"></path></svg><span>Despesas do RH</span></div>');
+  }
+  setTimeout(menu, 1800); setTimeout(menu, 4000); setTimeout(menu, 8500);
 })();
 </script>
 
