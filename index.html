@@ -15099,6 +15099,13 @@ function abrirManual() {
         <li>O quadro de eventos do <strong>Dashboard</strong> mostra as férias <em>Agendadas</em> que estão em andamento ou ainda vão começar, em ordem de data, com o período (início a fim).</li>
         <li>Não aparecem mais: registros antigos de férias cujo funcionário não existe mais no cadastro (apareciam como "Férias – ?"), registros repetidos da mesma pessoa e data, férias já terminadas e de funcionários desligados. Nenhum registro foi apagado — eles continuam no menu Férias.</li>
         <li>Férias que já terminaram e continuam como <em>Agendada</em> devem ser marcadas como <em>Concluída</em> no menu Férias.</li>
+      </ul>`],
+    ['s40', '40. 🖼️ Template de Aniversário de Empresa', `
+      <ul>
+        <li>Em <strong>Funcionários › 🏢 Aniversário de Empresa</strong>, escolha <em>Este mês</em> ou um mês específico (e, se quiser, a empresa) e clique em <strong>🖼️ Gerar Template</strong>.</li>
+        <li>Sai um cartaz no mesmo padrão do template de aniversariantes: fundo branco, foto grande, nome, departamento, <strong>anos de casa</strong>, dia do aniversário de empresa e "desde" (mês/ano de início), com mensagem de parabéns e agradecimento.</li>
+        <li>Quem completa marco do programa (3, 6 ou 10 anos) ganha destaque dourado "🏆 Marco de X anos" — o valor do vale-presente <strong>não</strong> aparece no cartaz.</li>
+        <li>O tempo segue a forma de contagem escolhida na tela (início considerado, admissão ou data de início). Sai em A4 paisagem, pronto para imprimir ou salvar em PDF.</li>
       </ul>`]
   ];
   var html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -15122,7 +15129,7 @@ td{padding:8px 14px;border-bottom:1px solid #eee;vertical-align:top;}
 @media print{body{background:#fff;}.btn-print,.indice{display:none;}.sec{box-shadow:none;border:1px solid #eee;page-break-inside:avoid;}
 .topo,th,.sec h2{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
 </style></head><body>
-<div class="topo"><div><h1>📘 Manual do Sistema de RH</h1><p>${emp} · Guia de uso · Versão 5.8 · atualizado em 28/12/2026</p></div>
+<div class="topo"><div><h1>📘 Manual do Sistema de RH</h1><p>${emp} · Guia de uso · Versão 5.9 · atualizado em 29/12/2026</p></div>
 <button class="btn-print" onclick="window.print()">🖨️ Exportar PDF</button></div>
 <div class="container"><div class="indice"><h2>📋 Índice</h2><div class="indice-grid">
 ${secoes.map(function (x) { return '<a href="#' + x[0] + '">' + x[1] + '</a>'; }).join('')}
@@ -17764,6 +17771,7 @@ async function anmGerarBytes(modeloBytes, d, padrao) {
     else lista.sort(function (a, b) { return a._m - b._m || a._d - b._d || (a.n || '').localeCompare(b.n || ''); });
     return { lista: lista, filtro: filtro, hm: hm, hoje: hoje };
   }
+  window.rhTcLista = _tcLista;
   window.rdTempoCasa = function () {
     var se = el('tc-emp');
     if (se) { var cur = se.value; se.innerHTML = '<option value="">Todas as empresas</option>' + DB.g('empresas').map(function (e) { return '<option value="' + esc(e.id) + '">' + esc(e.razao) + '</option>'; }).join(''); se.value = cur; if (window.addExtOpts) { addExtOpts(se); if (cur === '__ag' || cur === '__sr') se.value = cur; } }
@@ -32650,7 +32658,7 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   // ── botão na tela do Aniversário de Empresa + contador na aba ──
   function botao() {
     var t = el('func-view-tempo'); if (!t || el('tcv-btn')) return;
-    var b = t.querySelector('.card-header button'); if (b) b.insertAdjacentHTML('beforebegin', '<button class="btn btn-primary btn-sm" id="tcv-btn" onclick="tcvAbrir()">🎁 Vale-presente</button>');
+    var b = t.querySelector('.card-header button'); if (b) b.insertAdjacentHTML('beforebegin', '<button class="btn btn-outline btn-sm" id="tct-btn" onclick="tcTemplate()" title="Cartaz dos aniversariantes de empresa do mês escolhido">🖼️ Gerar Template</button><button class="btn btn-primary btn-sm" id="tcv-btn" onclick="tcvAbrir()">🎁 Vale-presente</button>');
   }
   function contador() {
     var tab = document.querySelector('#func-main-tabs .tab[data-v="tempo"]'); if (!tab) return;
@@ -32660,6 +32668,43 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
   }
   var _rt = window.rdTempoCasa;
   if (typeof _rt === 'function') window.rdTempoCasa = function () { semear(); var r = _rt.apply(this, arguments); try { botao(); contador(); } catch (e) {} return r; };
+
+  // ── 🖼️ template (cartaz) dos aniversariantes de empresa do mês ──
+  window.tcTemplate = function () {
+    var R = window.rhTcLista ? rhTcLista() : null; if (!R) return;
+    if (R.filtro !== 'mes') { alert('Para o template, escolha "Este mês" ou um mês específico no filtro.'); return; }
+    var mes = R.hm, ano = R.hoje.getFullYear(), L = R.lista.slice().sort(function (a, b) { return a._d - b._d || (a.n || '').localeCompare(b.n || ''); });
+    // mês que já passou neste ano = próximo ano (ex.: em dezembro, o template de janeiro é do ano que vem)
+    if (mes < R.hoje.getMonth() + 1) { ano++; L = L.map(function (f) { return Object.assign({}, f, { _anos: f._anos + 1 }); }); }
+    var empSel = el('tc-emp'), empNome = empSel && empSel.value ? empSel.options[empSel.selectedIndex].text : '';
+    if (!L.length) { alert('Nenhum aniversariante de empresa em ' + MESES[mes - 1] + '.'); return; }
+    var deps = {}; DB.g('departamentos').forEach(function (d) { deps[d.id] = d.nome; });
+    var ABR = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+    var cards = L.map(function (f) {
+      var nome = String(f.n || '').replace(/\s*\((Agência|Sem registro)\)\s*$/i, '').trim(), pt = nome.split(/\s+/);
+      var nomeExib = ((pt[0] || '') + (pt[1] ? ' ' + pt[1] : '')).toUpperCase();
+      var foto = typeof fotoStoreGet === 'function' && !/^x:/.test(f.id) ? fotoStoreGet(f.id) : '';
+      var fotoHtml = foto ? '<img src="' + foto + '" class="ft">' : '<div class="ft ini">' + esc((pt[0] || '?')[0].toUpperCase()) + '</div>';
+      var p = String(f._dt).split('-').map(Number), marco = marcoValor(f._anos) > 0;
+      return '<div class="card' + (marco ? ' mc' : '') + '">' + (marco ? '<div class="rb">🏆 Marco de ' + f._anos + ' anos</div>' : '') + fotoHtml +
+        '<div class="cn">' + esc(nomeExib) + '</div>' + (deps[f.dep] ? '<div class="cd">' + esc(deps[f.dep]) + '</div>' : '') +
+        '<div class="ca">' + f._anos + ' ano' + (f._anos > 1 ? 's' : '') + ' de casa</div><div class="cs">🗓️ ' + f._d + ' de ' + ABR[f._m - 1] + ' · desde ' + ABR[p[1] - 1] + '/' + p[0] + '</div></div>';
+    }).join('');
+    var logo = typeof LOGO_EMP_B64 !== 'undefined' && LOGO_EMP_B64 ? '<img src="' + LOGO_EMP_B64 + '" style="max-height:52px;max-width:170px;object-fit:contain;display:block;margin:0 auto 10px;">' : '';
+    var doc = '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Aniversário de Empresa ' + MESES[mes - 1] + ' ' + ano + (empNome ? ' - ' + esc(empNome) : '') + '</title><style>' +
+      '*{box-sizing:border-box;margin:0;padding:0}body{font-family:Calibri,Arial,sans-serif;background:#fff;padding:18px 22px}' +
+      '.pg{background:#fff;padding:22px 26px;border:2px solid #c9a44c;border-radius:12px}.hdr{text-align:center;margin-bottom:14px}.title{font-size:26pt;font-weight:700;color:#7a1215}.sub{font-size:12pt;color:#8a5a12;margin-top:4px}' +
+      '.msg{max-width:880px;margin:12px auto 20px;padding:14px 22px;background:#fdf8ee;border-left:5px solid #c9a44c;border-radius:8px;font-size:13pt;line-height:1.55;color:#4a3a2a;text-align:center;font-style:italic}.msg b{color:#7a1215;font-style:normal}' +
+      '.grid{display:flex;flex-wrap:wrap;gap:16px;justify-content:center}.card{position:relative;background:#fff;border:2px solid #ead9b5;border-top:5px solid #7a1215;border-radius:16px;padding:18px 14px;text-align:center;width:210px;box-shadow:0 3px 12px rgba(0,0,0,.08);break-inside:avoid;page-break-inside:avoid}' +
+      '.card.mc{border-color:#c9a44c;border-top-color:#c9a44c;background:#fffdf6}.rb{position:absolute;top:-13px;left:50%;transform:translateX(-50%);background:#c9a44c;color:#fff;font-size:9pt;font-weight:700;padding:3px 12px;border-radius:12px;white-space:nowrap}' +
+      '.ft{width:130px;height:130px;border-radius:50%;object-fit:cover;border:4px solid #c9a44c;display:block;margin:4px auto 12px;box-shadow:0 3px 10px rgba(0,0,0,.15)}.ft.ini{background:#7a1215;display:flex;align-items:center;justify-content:center;font-size:40pt;font-weight:700;color:#fff}' +
+      '.cn{font-weight:700;font-size:13pt;color:#7a1215;line-height:1.25;margin-bottom:4px}.cd{font-size:10pt;color:#8a5a12;margin-bottom:8px}.ca{display:inline-block;background:#7a1215;color:#fff;font-size:12.5pt;font-weight:700;padding:4px 14px;border-radius:14px;margin-bottom:6px}.card.mc .ca{background:#c9a44c}.cs{font-size:10pt;color:#e65100;font-weight:700}' +
+      '.ftr{margin-top:18px;text-align:center;font-size:8.5pt;color:#999}@media print{html,body{-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{margin:.8cm;size:A4 landscape}}</style></head><body><div class="pg">' +
+      '<div class="hdr">' + logo + '<div class="title">🏢 Parabéns pelo tempo de casa!</div><div class="sub">Aniversário de Empresa · ' + MESES[mes - 1] + ' ' + ano + (empNome ? ' &nbsp;|&nbsp; ' + esc(empNome) : '') + ' &nbsp;|&nbsp; Família BIN Embalagens 💛</div></div>' +
+      '<div class="msg">Celebramos com muito orgulho a trajetória de quem constrói a BIN Embalagens todos os dias! 🎉<br>A cada aniversariante de empresa de <b>' + MESES[mes - 1] + '</b>, nosso <b>muito obrigado</b> pela dedicação, pelo comprometimento e por cada ano de parceria. Que venham muitos outros anos de crescimento e conquistas juntos!</div>' +
+      '<div class="grid">' + cards + '</div><div class="ftr">Sistema de RH · ' + new Date().toLocaleDateString('pt-BR') + '</div></div></body></html>';
+    var w = window.open('', '_blank'); if (w) { w.document.write(doc); w.document.close(); setTimeout(function () { try { w.print(); } catch (e) {} }, 900); }
+  };
 
   // ── alerta no Dashboard: aniversariantes de empresa do mês ──
   window.tcvIrMes = function () {
