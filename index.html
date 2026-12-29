@@ -15114,6 +15114,16 @@ function abrirManual() {
         <li><strong>📑 Orçamentos:</strong> 📤 Enviar orçamento (PDF ou imagem). O sistema lê o PDF e já preenche título, valor, data, ano e categoria — confira e salve. O arquivo vai para o Drive, pasta <em>Orçamentos RH</em> (Drive precisa estar conectado). Situação: Aguardando aprovação, Aprovado, Aprovado parcialmente (com o valor aprovado) ou Recusado. Ligando as despesas ao orçamento, o sistema mostra quanto já foi gasto do aprovado.</li>
         <li>Filtros por ano, mês, categoria e busca. Abas <em>Por categoria</em> (total, %, orçamento da categoria) e <em>Por mês</em> (gráfico e tabela mês × categoria). Em <em>⚙️ Categorias e orçamento</em> você renomeia, muda a cor, cria categorias e define o orçamento anual de cada uma.</li>
         <li><strong>🖨️ Relatório para a diretoria:</strong> total investido no ano, média mensal, custo por colaborador, comparação com o orçamento (ou com o ano anterior), onde o dinheiro foi aplicado, gráfico mês a mês, orçamentos apresentados (orçado × aprovado × realizado) e o detalhamento de cada despesa. ⬇️ Excel com os lançamentos e a tabela por mês.</li>
+      </ul>`],
+    ['s42', '42. 📲 Férias — programação pelos gerentes', `
+      <ul>
+        <li>Em <strong>Férias</strong>, botão <strong>📲 Programação pelos gerentes</strong>.</li>
+        <li><strong>📥 Saldos da contabilidade:</strong> importe os PDFs "Programação de Férias" (um por empresa, pode escolher todos de uma vez). O sistema guarda, por funcionário, o período aquisitivo, os dias restantes e o limite para gozo — é o que o gerente vê. Não altera nada no Controle de Férias.</li>
+        <li><strong>📤 Enviar aos gerentes:</strong> marque os gerentes (cargo com "gerente"); cada um recebe a equipe do <em>departamento dele</em> (empresários ficam fora). Dá para tirar pessoas da lista, definir o prazo e ver o que vai para cada um. Clique em <em>Preparar envio</em> e mande pelo WhatsApp, um por um.</li>
+        <li><strong>O gerente</strong> abre o link, vê cada pessoa com o período, o saldo, a partir de quando pode começar e a data limite, escolhe início e dias (pode dividir em até 3 períodos: um com 14 dias ou mais e os outros com 5 ou mais) e envia. O link avisa quando duas pessoas ficam de férias ao mesmo tempo e bloqueia datas fora das regras. Ele pode corrigir e reenviar até o prazo.</li>
+        <li><strong>A resposta fica salva no Drive</strong> (RH BIN Embalagens › Férias › Programações dos gerentes, em planilha) e o sistema busca sozinho ao abrir Férias (ou em <em>📋 Envios e respostas › 🔄 Buscar respostas</em>). Entra no Controle de Férias como <strong>📝 Programado pelo gerente · aguardando RH</strong>.</li>
+        <li><strong>✅ Autorizar:</strong> na própria linha do Controle de Férias ou na aba Autorizar (uma a uma ou todas). Autorizado vira ⚪ Programada com "✅ Autorizado pelo RH". <strong>✖ Recusar</strong> pede o motivo e volta para 🟡 A programar. Para ajustar uma data antes de autorizar, use ✏️.</li>
+        <li>Usa o Apps Script das assinaturas — depois desta versão é preciso <strong>atualizar o código do Apps Script</strong> e publicar nova versão.</li>
       </ul>`]
   ];
   var html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -15137,7 +15147,7 @@ td{padding:8px 14px;border-bottom:1px solid #eee;vertical-align:top;}
 @media print{body{background:#fff;}.btn-print,.indice{display:none;}.sec{box-shadow:none;border:1px solid #eee;page-break-inside:avoid;}
 .topo,th,.sec h2{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
 </style></head><body>
-<div class="topo"><div><h1>📘 Manual do Sistema de RH</h1><p>${emp} · Guia de uso · Versão 6.0 · atualizado em 29/12/2026</p></div>
+<div class="topo"><div><h1>📘 Manual do Sistema de RH</h1><p>${emp} · Guia de uso · Versão 6.1 · atualizado em 29/12/2026</p></div>
 <button class="btn-print" onclick="window.print()">🖨️ Exportar PDF</button></div>
 <div class="container"><div class="indice"><h2>📋 Índice</h2><div class="indice-grid">
 ${secoes.map(function (x) { return '<a href="#' + x[0] + '">' + x[1] + '</a>'; }).join('')}
@@ -16683,7 +16693,7 @@ function rhPodeEnviar() {
         '<td>' + (r.ini ? fdx(r.ini) : '<span style="color:var(--gray-400)">—</span>') + '</td><td>' + fdx(r.fim || (r.ret ? addDias(r.ret, -1) : '')) + '</td>' +
         '<td>' + esc(ferDias(r)) + '</td><td>' + esc(r.saldo) + '</td>' +
         '<td class="obs">' + esc(r.obs) + '</td>' +
-        '<td><strong>' + statusTxt(r) + '</strong></td>' +
+        '<td><strong>' + statusTxt(r) + '</strong>' + (window.ferProgCel ? window.ferProgCel(r) : '') + '</td>' +
         '<td style="white-space:nowrap;">' + ctbCel(r) + '</td>' +
         '<td><div class="fer-acoes">' +
           '<button class="btn-icon" title="Editar / Programar" onclick="editFer(\'' + r.id + '\')">✏️</button>' +
@@ -33762,6 +33772,316 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     ref.insertAdjacentHTML('afterend', '<div class="nav-item" data-rhdesp onclick="rhDespAbrir()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"></rect><path d="M2 10h20"></path><path d="M6 15h4"></path></svg><span>Despesas do RH</span></div>');
   }
   setTimeout(menu, 1800); setTimeout(menu, 4000); setTimeout(menu, 8500);
+})();
+</script>
+
+<script>
+/* ═══════ 📲 FÉRIAS › PROGRAMAÇÃO PELOS GERENTES ═══════
+   • O RH escolhe os gerentes; cada um recebe no WhatsApp um link (Apps Script …/exec?fp=CÓDIGO) com a equipe
+     e os períodos a programar (saldo e data limite). O gerente escolhe início e dias (até 3 períodos) e envia.
+   • A resposta fica no Drive (_sistema/ferias-programacao.json + planilha em Férias/Programações dos gerentes)
+     e o sistema lança sozinho no Controle de Férias como "📝 Programado pelo gerente — aguardando RH".
+   • O RH autoriza (vira ⚪ Programada) ou recusa (volta para 🟡 A programar).
+   • 📥 Saldos da contabilidade: lê os PDFs "Programação de Férias" (dias restantes e limite p/ gozo) — chave 'fer-ctb'.
+   Listas: 'fer-prog' (envios) · 'fer-ctb' (saldos por funcionário).                                            */
+(function () {
+  var KL = 'fer-prog', KC = 'fer-ctb';
+  if (window.RT) {
+    if (RT.LIST && RT.LIST.indexOf(KL) === -1) { RT.LIST.push(KL); if (RT.ALL && RT.ALL.indexOf(KL) === -1) RT.ALL.push(KL); }
+    if (RT.OBJ && RT.OBJ.indexOf(KC) === -1) { RT.OBJ.push(KC); if (RT.ALL && RT.ALL.indexOf(KC) === -1) RT.ALL.push(KC); }
+  }
+  function el(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function nrm(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z ]/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function fd(s) { var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; }
+  function brh(s) { if (!s) return ''; var d = new Date(s); return isNaN(d) ? '' : d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }
+  function hoje() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function soma(d, n) { var p = d.split('-').map(Number), x = new Date(Date.UTC(p[0], p[1] - 1, p[2] + n)); return x.toISOString().slice(0, 10); }
+  function iso(br) { var m = String(br || '').match(/(\d{2})\/(\d{2})\/(\d{4})/); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; }
+  function rid(n) { var a = new Uint8Array(n || 20), c = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; crypto.getRandomValues(a); return Array.prototype.map.call(a, function (b) { return c[b % c.length]; }).join(''); }
+  function url() { var u = ''; try { u = (DB.go('assdig-cfg') || {}).url || ''; } catch (e) {} return u ? u.replace(/\?.*$/, '') : ''; }
+  function telWa(t) { var d = String(t || '').replace(/\D/g, '').replace(/^0+/, ''); if (d.length === 12 || d.length === 13) d = d.replace(/^55/, ''); return d.length === 10 || d.length === 11 ? '55' + d : ''; }
+  function primeiro(n) { var s = String(n || '').trim().split(/\s+/)[0] || ''; return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase(); }
+  function toast2(t) { if (typeof toast === 'function') try { toast(t); } catch (e) {} }
+  function lotes() { return DB.g(KL) || []; }
+  function salvarLotes(L) { DB.s(KL, L); }
+  function ctb() { var o = DB.go(KC); return o && typeof o === 'object' ? o : {}; }
+  function funcs() { return (DB.g('funcionarios') || []).filter(function (f) { return !f._ext && f.st !== 'Desligado'; }); }
+  function deps() { var D = {}; (DB.g('departamentos') || []).forEach(function (d) { D[d.id] = d.nome; }); return D; }
+  function ehGerente(f) { return /GERENTE/.test(nrm(f.car)); }
+  function n0(v) { return parseFloat(String(v == null ? '' : v).replace(',', '.')) || 0; }
+
+  // ── períodos a programar de um funcionário ──
+  function pendentes(f) {
+    var R = (DB.g('ferias') || []).filter(function (r) { return r.fid === f.id; }), C = (ctb()[f.id] || {}).per || [], out = [], vistos = {};
+    var tomado = function (ai) { return R.filter(function (r) { return r.ai === ai && r.ini; }).reduce(function (s, r) { return s + n0(r.dias); }, 0); };
+    R.forEach(function (r) {
+      if (r.st !== 'A programar' || r.ini || r.prog) return;
+      var c = C.find(function (x) { return x.ai === r.ai; });
+      if (C.length && !c) return;   // com o PDF da contabilidade, vale o período que ela informa
+      var dias = c ? Math.round(n0(c.rest)) : Math.round(n0(r.dias) || 30), tk = tomado(r.ai);
+      if (tk > 0) dias = Math.min(dias, 30 - tk);
+      if (c) vistos[c.ai] = 1;
+      if (dias > 0) out.push({ k: r.id, fid: f.id, n: f.n, car: f.car || r.car || '', per: r.per || '', ai: r.ai || '', af: r.af || '', lim: (c && c.lim) || r.lim || '', dias: Math.min(30, dias), adm: f.adm || '' });
+    });
+    // períodos que a contabilidade informa e o sistema ainda não tem
+    C.forEach(function (c) {
+      if (vistos[c.ai] || !(n0(c.rest) > 0)) return;
+      if (R.some(function (r) { return r.ai === c.ai && (r.ini || r.st !== 'A programar'); })) return;
+      var a = +String(c.ai).slice(0, 4);
+      out.push({ k: 'new:' + f.id + ':' + c.ai, fid: f.id, n: f.n, car: f.car || '', per: a + '/' + (a + 1), ai: c.ai, af: c.af, lim: c.lim, dias: Math.min(30, Math.round(n0(c.rest))), adm: f.adm || '' });
+    });
+    return out.sort(function (a, b) { return String(a.lim).localeCompare(String(b.lim)); });
+  }
+  function equipe(g, fora) { var F = fora || {}; return funcs().filter(function (f) { return f.id !== g.id && f.dep && f.dep === g.dep && !F[f.id] && !/EMPRES[AÁ]RI/i.test(f.car || ''); }); }
+
+  // ── tela ──
+  var ABA = 'novo', SEL = {}, FORA = {}, PRAZO = '', FILA = null;
+  function injetar() {
+    if (el('modal-ferprog')) return;
+    document.body.insertAdjacentHTML('beforeend', '<div class="modal-bg" id="modal-ferprog"><div class="modal" style="max-width:1150px;width:96vw;"><div class="modal-header"><span class="modal-title">📲 Programação de férias pelos gerentes</span><button class="modal-close" onclick="closeModal(\'modal-ferprog\')">×</button></div>' +
+      '<div class="tabs" id="fp-abas" style="margin-bottom:10px;"></div><div id="fp-corpo"></div></div></div>');
+  }
+  window.fpAbrir = function (aba) { injetar(); if (aba) ABA = aba; if (!PRAZO) PRAZO = soma(hoje(), 7); render(); if (typeof openModal === 'function') openModal('modal-ferprog'); else el('modal-ferprog').classList.add('open'); };
+  window.fpAba = function (a) { ABA = a; render(); };
+  function aguardando() { return (DB.g('ferias') || []).filter(function (r) { return r.prog && !r.aut && !r.progBase; }); }
+  function render() {
+    var nAg = aguardando().length, L = lotes(), nResp = L.filter(function (l) { return l.resp && (!l.imp || l.imp < l.resp.em); }).length;
+    el('fp-abas').innerHTML = [['novo', '📤 Enviar aos gerentes'], ['env', '📋 Envios e respostas' + (L.length ? ' (' + L.length + ')' : '')], ['aut', '✅ Autorizar' + (nAg ? ' <b style="background:#c62828;color:#fff;border-radius:9px;padding:0 6px;">' + nAg + '</b>' : '')], ['ctb', '📥 Saldos da contabilidade']]
+      .map(function (a) { return '<div class="tab' + (ABA === a[0] ? ' active' : '') + '" onclick="fpAba(\'' + a[0] + '\')">' + a[1] + '</div>'; }).join('');
+    el('fp-corpo').innerHTML = ABA === 'novo' ? telaNovo() : ABA === 'env' ? telaEnv() : ABA === 'aut' ? telaAut() : telaCtb();
+    if (ABA === 'env' && FILA) filaMostra();
+  }
+
+  // 📤 novo envio
+  function telaNovo() {
+    var D = deps(), G = funcs().filter(ehGerente).sort(function (a, b) { return (D[a.dep] || '').localeCompare(D[b.dep] || '') || a.n.localeCompare(b.n); }), temCtb = Object.keys(ctb()).length;
+    if (!url()) return '<p>Para enviar, configure o Apps Script em <b>Gerar Documentos ▸ 📲 Assinaturas digitais ▸ ⚙️ Configuração</b>.</p>';
+    var h = '<div style="font-size:12.5px;color:var(--gray-600);line-height:1.5;margin-bottom:8px;">Escolha os gerentes. Cada um recebe no WhatsApp um link com <b>a equipe do departamento dele</b> e os períodos que precisam ser programados (saldo de dias e data limite). Ele escolhe as datas e envia — a resposta fica salva no Drive e entra sozinha aqui como <b>📝 Programado pelo gerente</b>, aguardando a sua autorização.' +
+      (temCtb ? '' : '<br><b style="color:#b26a00;">Dica:</b> importe os PDFs "Programação de Férias" da contabilidade na aba <b>📥 Saldos da contabilidade</b> para o gerente ver o saldo e a data limite exatos.') + '</div>' +
+      '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px;"><label style="margin:0;font-size:13px;">Prazo para responder <input type="date" value="' + PRAZO + '" onchange="fpPrazo(this.value)"></label><button class="btn btn-outline btn-sm" onclick="fpTodos(true)">Marcar todos</button><button class="btn btn-outline btn-sm" onclick="fpTodos(false)">Desmarcar</button></div>';
+    h += G.map(function (g) {
+      var eq = equipe(g), itens = [], sem = 0;
+      eq.forEach(function (f) { var p = pendentes(f); if (!p.length) sem++; p.forEach(function (x) { itens.push(x); }); });
+      var on = !!SEL[g.id];
+      return '<div style="border:1.5px solid ' + (on ? '#1f8a4c' : 'var(--gray-200,#e5e5e5)') + ';border-radius:10px;padding:9px 12px;margin-bottom:8px;' + (on ? 'background:#f6fbf6;' : '') + '">' +
+        '<label style="display:flex;gap:8px;align-items:center;text-transform:none;margin:0;font-size:13.5px;cursor:pointer;"><input type="checkbox" style="width:auto;"' + (on ? ' checked' : '') + ' onchange="fpSel(\'' + g.id + '\',this.checked)"> <b>' + esc(g.n) + '</b> · ' + esc(D[g.dep] || 'sem departamento') + ' · ' + (telWa(g.tel) ? esc(g.tel) : '<span style="color:#c62828;">sem celular</span>') +
+        '<span style="margin-left:auto;font-size:12px;color:var(--gray-600);">' + eq.length + ' na equipe · <b>' + itens.length + '</b> período(s) a programar</span></label>' +
+        (on ? '<div style="margin-top:6px;max-height:220px;overflow:auto;"><table class="table" style="font-size:12px;width:100%;"><thead><tr><th></th><th>Funcionário</th><th>Período aquisitivo</th><th>Saldo</th><th>Começar até</th></tr></thead><tbody>' +
+          (eq.length ? eq.map(function (f) {
+            var p = pendentes(f), dentro = !FORA[f.id];
+            return '<tr' + (dentro ? '' : ' style="opacity:.45;"') + '><td><input type="checkbox" style="width:auto;"' + (dentro ? ' checked' : '') + ' onchange="fpFora(\'' + f.id + '\',!this.checked)"></td><td><b>' + esc(f.n) + '</b><div style="font-size:11px;color:var(--gray-500);">' + esc(f.car || '') + '</div></td>' +
+              (p.length ? '<td>' + p.map(function (x) { return fd(x.ai) + ' a ' + fd(x.af); }).join('<br>') + '</td><td>' + p.map(function (x) { return x.dias + ' dias'; }).join('<br>') + '</td><td>' + p.map(function (x) { return '<span style="' + (x.lim && x.lim <= soma(hoje(), 60) ? 'color:#c62828;font-weight:700;' : '') + '">' + fd(x.lim) + '</span>'; }).join('<br>') + '</td>' : '<td colspan="3" style="color:var(--gray-500);">nada a programar agora</td>') + '</tr>';
+          }).join('') : '<tr><td colspan="5">Ninguém no departamento deste gerente.</td></tr>') + '</tbody></table></div>' : '') + '</div>';
+    }).join('') || '<p>Nenhum funcionário com "gerente" no cargo.</p>';
+    var n = Object.keys(SEL).filter(function (k) { return SEL[k]; }).length;
+    return h + '<div style="display:flex;gap:8px;align-items:center;margin-top:10px;"><button class="btn btn-primary" onclick="fpCriar()"' + (n ? '' : ' disabled') + '>📲 Preparar envio para ' + n + ' gerente(s)</button><span id="fp-msg" style="font-size:12.5px;"></span></div>';
+  }
+  window.fpPrazo = function (v) { PRAZO = v; };
+  window.fpSel = function (id, on) { SEL[id] = on; render(); };
+  window.fpFora = function (fid, fora) { FORA[fid] = fora; render(); };
+  window.fpTodos = function (on) { funcs().filter(ehGerente).forEach(function (g) { SEL[g.id] = on; }); render(); };
+  window.fpCriar = function () {
+    var D = deps(), G = funcs().filter(function (g) { return SEL[g.id]; }), novos = [];
+    G.forEach(function (g) {
+      var itens = []; equipe(g, FORA).forEach(function (f) { pendentes(f).forEach(function (x) { itens.push(x); }); });
+      if (!itens.length) return;
+      novos.push({ id: rid(20), gpk: g.id, ger: g.n, tel: g.tel || '', loja: D[g.dep] || '', prazo: PRAZO, itens: itens, criado: new Date().toISOString(), env: null, resp: null, imp: '' });
+    });
+    if (!novos.length) { alert('Os gerentes escolhidos não têm ninguém com férias a programar.'); return; }
+    el('fp-msg').innerHTML = '⏳ Publicando…';
+    publicar(novos).then(function () {
+      salvarLotes(lotes().concat(novos)); SEL = {}; FORA = {}; ABA = 'env'; FILA = novos.filter(function (l) { return telWa(l.tel); }).map(function (l) { return l.id; }); render(); toast2('📲 Programação pronta para enviar');
+    }).catch(function (e) { el('fp-msg').innerHTML = '<span style="color:#c00;">❌ ' + esc(e.message || e) + (/desconhecida/i.test(String(e.message)) ? ' — atualize o código do Apps Script e publique uma nova versão.' : '') + '</span>'; });
+  };
+  function publicar(L) {
+    if (!window.rhAdCall) return Promise.reject(new Error('Apps Script não configurado'));
+    return rhAdCall({ acao: 'ferProgPublicar', lotes: L.map(function (l) { return { id: l.id, ger: l.ger, loja: l.loja, prazo: l.prazo, ativo: l.ativo !== false, itens: l.itens }; }) });
+  }
+
+  // 📋 envios
+  function link(l) { return url() + '?fp=' + l.id; }
+  function msg(l) { return 'Olá, ' + primeiro(l.ger) + '! 👋 Aqui é o RH da *BIN Embalagens*.\n\nPrecisamos da *programação de férias da sua equipe*' + (l.loja ? ' (' + l.loja + ')' : '') + '. No link aparecem as pessoas, o saldo de dias e a data limite de cada uma — é só escolher as datas e enviar.\n\n👉 ' + link(l) + '\n' + (l.prazo ? '📅 Prazo: ' + fd(l.prazo) + '\n' : '') + '\nAs férias só ficam confirmadas depois da autorização do RH. Obrigado! 💛'; }
+  function telaEnv() {
+    var L = lotes().slice().sort(function (a, b) { return String(b.criado).localeCompare(String(a.criado)); });
+    if (!L.length) return '<p style="color:var(--gray-600);">Nenhum envio ainda. Use a aba <b>📤 Enviar aos gerentes</b>.</p>';
+    return '<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap;"><button class="btn btn-primary btn-sm" onclick="fpBuscar()">🔄 Buscar respostas e lançar no Controle de Férias</button><span id="fp-bm" style="font-size:12.5px;">' + esc(ULT) + '</span></div><div id="fp-fila"></div>' +
+      '<table class="table" style="font-size:12.5px;width:100%;"><thead><tr><th>Gerente</th><th>Equipe</th><th>Enviado</th><th>Prazo</th><th>Resposta</th><th></th></tr></thead><tbody>' +
+      L.map(function (l) {
+        var nP = l.resp ? l.resp.itens.length : 0;
+        return '<tr><td><b>' + esc(l.ger) + '</b><div style="font-size:11px;color:var(--gray-500);">' + esc(l.loja) + '</div></td><td>' + l.itens.length + ' período(s)</td><td>' + (l.env ? '📨 ' + brh(l.env.em) + (l.env.n > 1 ? ' (' + l.env.n + 'x)' : '') : '⏳ não enviado') + '</td><td>' + fd(l.prazo) + '</td>' +
+          '<td>' + (l.resp ? '✅ ' + brh(l.resp.em) + '<div style="font-size:11px;">' + nP + ' de ' + l.itens.length + ' programado(s)' + (l.imp && l.imp >= l.resp.em ? ' · lançado no sistema' : ' · <b style="color:#b26a00;">falta lançar</b>') + '</div>' + (l.resp.obs ? '<div style="font-size:11px;color:var(--gray-600);">💬 ' + esc(l.resp.obs) + '</div>' : '') : '—') + '</td>' +
+          '<td style="white-space:nowrap;">' + (telWa(l.tel) ? '<button class="btn btn-outline btn-sm" onclick="fpWa(\'' + l.id + '\')">💬 ' + (l.env ? 'Reenviar' : 'Enviar') + '</button> ' : '<span style="color:#c62828;font-size:11.5px;">sem celular</span> ') + '<button class="btn-icon" title="Copiar mensagem" onclick="fpCopiar(\'' + l.id + '\')">📋</button> <button class="btn-icon" title="Abrir o link" onclick="window.open(\'' + link(l) + '\',\'_blank\')">👁️</button></td></tr>';
+      }).join('') + '</tbody></table>';
+  }
+  function marcar(id) { var L = lotes(); L.forEach(function (l) { if (l.id === id) l.env = { em: new Date().toISOString(), n: ((l.env && l.env.n) || 0) + 1 }; }); salvarLotes(L); }
+  window.fpWa = function (id) { var l = lotes().find(function (x) { return x.id === id; }); if (!l) return; window.open('https://wa.me/' + telWa(l.tel) + '?text=' + encodeURIComponent(msg(l)), '_blank'); marcar(id); render(); };
+  window.fpCopiar = function (id) { var l = lotes().find(function (x) { return x.id === id; }); if (!l) return; var t = msg(l); if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { toast2('✔ Mensagem copiada'); }, function () { prompt('Copie:', t); }); else prompt('Copie:', t); };
+  function filaMostra() {
+    var box = el('fp-fila'); if (!box) return;
+    if (!FILA || !FILA.length) { FILA = null; box.innerHTML = ''; return; }
+    var l = lotes().find(function (x) { return x.id === FILA[0]; }); if (!l) { FILA.shift(); return filaMostra(); }
+    box.innerHTML = '<div style="border:2px solid #1f8a4c;border-radius:10px;padding:10px 12px;margin-bottom:10px;background:#f6fbf6;display:flex;gap:10px;align-items:center;flex-wrap:wrap;"><div style="flex:1;"><div style="font-size:11.5px;color:var(--gray-600);">Próximo envio (faltam ' + FILA.length + ')</div><b>' + esc(l.ger) + '</b> · ' + esc(l.loja) + '</div>' +
+      '<button class="btn btn-primary btn-sm" onclick="fpFilaEnv()">💬 Abrir WhatsApp de ' + esc(primeiro(l.ger)) + '</button><button class="btn btn-outline btn-sm" onclick="FILA_PULA()">Pular</button></div>';
+  }
+  window.fpFilaEnv = function () { var id = FILA.shift(); fpWa(id); };
+  window.FILA_PULA = function () { FILA.shift(); filaMostra(); };
+
+  // 🔄 buscar respostas e lançar
+  var buscando = false, ULT = '';
+  window.fpBuscar = function (quieto) {
+    var L = lotes().filter(function (l) { return l.ativo !== false; }); if (!L.length || buscando || !window.rhAdCall || !url()) return Promise.resolve();
+    buscando = true; var bm = el('fp-bm'); if (bm && !quieto) bm.innerHTML = '⏳ Buscando…';
+    return rhAdCall({ acao: 'ferProgStatus', ids: L.map(function (l) { return l.id; }) }).then(function (j) {
+      var st = j.status || {}, todos = lotes(), novos = 0, res = { ok: 0, pul: [] };
+      todos.forEach(function (l) { var s = st[l.id]; if (s && s.resp && (!l.resp || l.resp.em !== s.resp.em)) { l.resp = s.resp; novos++; } });
+      todos.forEach(function (l) { if (l.resp && (!l.imp || l.imp < l.resp.em)) { aplicar(l, res); l.imp = l.resp.em; } });
+      salvarLotes(todos);
+      var msgT = novos ? novos + ' resposta(s) nova(s) · ' + res.ok + ' pessoa(s) lançada(s) como "programado pelo gerente"' : 'Nenhuma resposta nova.';
+      if (res.pul.length) msgT += ' · não lançado (já mexido pelo RH): ' + res.pul.join(', ');
+      ULT = msgT; if (bm) bm.innerHTML = esc(msgT); if (novos) toast2('📲 ' + msgT);
+      if (el('modal-ferprog') && el('modal-ferprog').classList.contains('open')) render();
+      try { if (el('sec-ferias').classList.contains('active')) rdFer(); } catch (e) {}
+    }).catch(function (e) { if (bm && !quieto) bm.innerHTML = '<span style="color:#c00;">❌ ' + esc(e.message || e) + '</span>'; }).then(function () { buscando = false; });
+  };
+  function aplicar(l, res) {
+    var lista = DB.g('ferias') || [], porK = {}; l.itens.forEach(function (x) { porK[x.k] = x; });
+    l.resp.itens.forEach(function (r) {
+      var x = porK[r.k]; if (!x || !r.parc || !r.parc.length) return;
+      var base;
+      if (/^new:/.test(x.k)) {
+        var idN = 'fprog_' + x.fid + '_' + String(x.ai).replace(/-/g, '');
+        base = lista.find(function (y) { return y.id === idN; });
+        if (!base) { var f = funcs().find(function (z) { return z.id === x.fid; }) || {}; base = { id: idN, fid: x.fid, per: x.per, ai: x.ai, af: x.af, lim: x.lim, saldoAnt: String(30 - x.dias), mes: '', ini: '', fim: '', ret: '', dias: String(x.dias), saldo: '', obs: '', st: 'A programar', uTrab: '', uReg: '', car: x.car || f.car || '' }; lista.push(base); }
+      } else base = lista.find(function (y) { return y.id === x.k; });
+      if (!base) return;
+      if (base.aut === 'Autorizado' || base.st !== 'A programar' || (base.ini && !base.prog)) { res.pul.push(primeiro(x.n)); return; }
+      if (!base.progOrig) base.progOrig = { dias: base.dias, saldo: base.saldo, saldoAnt: base.saldoAnt, mes: base.mes, ini: base.ini, fim: base.fim, ret: base.ret, lim: base.lim };
+      lista = lista.filter(function (y) { return !(y.progBase === base.id && y.aut !== 'Autorizado'); });
+      var sa0 = n0(base.progOrig.saldoAnt), tot = sa0 + x.dias, acum = 0, prog = { ger: l.ger, loja: l.loja, lote: l.id, em: l.resp.em, obs: r.obs || '' };
+      r.parc.slice().sort(function (a, b) { return a.ini.localeCompare(b.ini); }).forEach(function (p, i) {
+        var fim = soma(p.ini, p.dias - 1), alvo = i === 0 ? base : { id: 'fprog_' + base.id + '_' + i, fid: base.fid, per: base.per, ai: base.ai, af: base.af, lim: base.lim, car: base.car, uTrab: base.uTrab || '', uReg: base.uReg || '', obs: '', st: 'A programar', progBase: base.id };
+        Object.assign(alvo, { ini: p.ini, fim: fim, ret: soma(fim, 1), mes: p.ini.slice(0, 7), dias: String(p.dias), saldoAnt: String(sa0 + acum), saldo: String(Math.max(0, tot - (sa0 + acum + p.dias))), prog: prog, aut: '' });
+        if (x.lim) alvo.lim = x.lim;
+        acum += p.dias; if (i > 0) lista.push(alvo);
+      });
+      res.ok++;
+    });
+    DB.s('ferias', lista);
+  }
+
+  // ✅ autorizar / recusar
+  function grupo(lista, id) { var b = lista.find(function (r) { return r.id === id; }); if (!b) return []; var bid = b.progBase || b.id; return lista.filter(function (r) { return r.id === bid || r.progBase === bid; }); }
+  window.ferAutorizar = function (id, silencioso) {
+    var lista = DB.g('ferias'), G = grupo(lista, id); if (!G.length) return;
+    if (!silencioso && !confirm('Autorizar as férias de ' + nomeDe(G[0].fid) + '?\n' + G.map(function (r) { return '• ' + fd(r.ini) + ' a ' + fd(r.fim) + ' (' + r.dias + ' dias)'; }).join('\n'))) return;
+    var agora = new Date().toISOString(); G.forEach(function (r) { r.st = 'Agendada'; r.aut = 'Autorizado'; r.autEm = agora; });
+    DB.s('ferias', lista); if (!silencioso) { toast2('✅ Férias autorizadas'); atualizar(); }
+  };
+  window.ferRecusar = function (id) {
+    var lista = DB.g('ferias'), G = grupo(lista, id); if (!G.length) return;
+    var mot = prompt('Recusar a programação de ' + nomeDe(G[0].fid) + '. Motivo (vai para a observação):', ''); if (mot === null) return;
+    var base = G.find(function (r) { return !r.progBase; }) || G[0], o = base.progOrig || {};
+    lista = lista.filter(function (r) { return r.progBase !== base.id; });
+    var b = lista.find(function (r) { return r.id === base.id; });
+    Object.assign(b, { ini: o.ini || '', fim: o.fim || '', ret: o.ret || '', mes: o.mes || '', dias: o.dias != null ? o.dias : b.dias, saldo: o.saldo != null ? o.saldo : '', saldoAnt: o.saldoAnt != null ? o.saldoAnt : b.saldoAnt, st: 'A programar' });
+    b.progRec = { ger: (b.prog || {}).ger || '', motivo: mot, em: new Date().toISOString() }; delete b.prog; delete b.progOrig; b.aut = '';
+    if (mot) b.obs = (b.obs ? b.obs + ' · ' : '') + 'Programação do gerente recusada pelo RH: ' + mot;
+    DB.s('ferias', lista); toast2('Programação recusada — voltou para "A programar"'); atualizar();
+  };
+  window.ferAutorizarTodas = function () {
+    var A = aguardando(); if (!A.length || !confirm('Autorizar as ' + A.length + ' programação(ões) dos gerentes?')) return;
+    A.forEach(function (r) { ferAutorizar(r.id, true); }); toast2('✅ ' + A.length + ' autorizada(s)'); atualizar();
+  };
+  function atualizar() { try { if (el('modal-ferprog') && el('modal-ferprog').classList.contains('open')) render(); } catch (e) {} try { rdFer(); } catch (e) {} }
+  function nomeDe(fid) { var f = (DB.g('funcionarios') || []).find(function (x) { return x.id === fid; }); return f ? f.n : '?'; }
+  function telaAut() {
+    var lista = DB.g('ferias') || [], A = aguardando().sort(function (a, b) { return String(a.ini).localeCompare(String(b.ini)); });
+    if (!A.length) return '<p style="color:var(--gray-600);">Nenhuma programação aguardando autorização. Clique em <b>🔄 Buscar respostas</b> na aba Envios para trazer as novas.</p>';
+    return '<div style="display:flex;gap:8px;margin-bottom:8px;"><button class="btn btn-primary btn-sm" onclick="ferAutorizarTodas()">✅ Autorizar todas (' + A.length + ')</button></div><table class="table" style="font-size:12.5px;width:100%;"><thead><tr><th>Funcionário</th><th>Período aquisitivo</th><th>Programado</th><th>Limite</th><th>Gerente</th><th></th></tr></thead><tbody>' +
+      A.map(function (b) {
+        var G = grupo(lista, b.id).sort(function (x, y) { return String(x.ini).localeCompare(String(y.ini)); }), fora = G.some(function (r) { return r.lim && r.ini > r.lim; });
+        return '<tr><td><b>' + esc(nomeDe(b.fid)) + '</b></td><td>' + esc(b.per || '') + '</td><td>' + G.map(function (r) { return fd(r.ini) + ' a ' + fd(r.fim) + ' · ' + r.dias + ' dias'; }).join('<br>') + ((b.prog || {}).obs ? '<div style="font-size:11px;color:var(--gray-600);">💬 ' + esc(b.prog.obs) + '</div>' : '') + '</td>' +
+          '<td style="' + (fora ? 'color:#c62828;font-weight:700;' : '') + '">' + fd(b.lim) + (fora ? ' ⚠️' : '') + '</td><td>' + esc((b.prog || {}).ger || '') + '<div style="font-size:11px;color:var(--gray-500);">' + brh((b.prog || {}).em) + '</div></td>' +
+          '<td style="white-space:nowrap;"><button class="btn btn-primary btn-sm" onclick="ferAutorizar(\'' + b.id + '\')">✅ Autorizar</button> <button class="btn btn-outline btn-sm" onclick="ferRecusar(\'' + b.id + '\')">✖ Recusar</button></td></tr>';
+      }).join('') + '</tbody></table><div style="font-size:11.5px;color:var(--gray-500);margin-top:6px;">Para mudar alguma data antes de autorizar, use ✏️ no Controle de Férias e depois autorize.</div>';
+  }
+  // célula de status no Controle de Férias
+  window.ferProgCel = function (r) {
+    if (r.prog && !r.aut) return '<div style="font-size:11px;color:#b26a00;font-weight:600;margin-top:2px;">📝 Programado pelo gerente' + (r.prog.ger ? ' ' + esc(primeiro(r.prog.ger)) : '') + ' · aguardando RH</div>' +
+      '<div style="margin-top:3px;display:flex;gap:4px;"><button class="btn btn-primary btn-sm" style="padding:2px 8px;font-size:11px;" onclick="ferAutorizar(\'' + r.id + '\')">✅ Autorizar</button><button class="btn btn-outline btn-sm" style="padding:2px 8px;font-size:11px;" onclick="ferRecusar(\'' + r.id + '\')">✖</button></div>';
+    if (r.aut === 'Autorizado') return '<div style="font-size:11px;color:#1b5e20;margin-top:2px;">✅ Autorizado pelo RH ' + fd(String(r.autEm || '').slice(0, 10)) + (r.prog && r.prog.ger ? '<br>📝 programado por ' + esc(primeiro(r.prog.ger)) : '') + '</div>';
+    if (r.progRec) return '<div style="font-size:11px;color:#c62828;margin-top:2px;">✖ Programação do gerente recusada</div>';
+    return '';
+  };
+
+  // 📥 saldos da contabilidade (PDF "Programação de Férias")
+  function telaCtb() {
+    var C = ctb(), F = funcs(), com = F.filter(function (f) { return C[f.id]; });
+    return '<div style="font-size:12.5px;color:var(--gray-600);line-height:1.5;margin-bottom:8px;">Importe os PDFs <b>"Programação de Férias"</b> que a contabilidade manda (um por empresa — pode escolher vários de uma vez). O sistema guarda, de cada funcionário, os períodos aquisitivos com <b>dias restantes</b> e <b>limite para gozo</b>, e é isso que o gerente vê no link. Não altera nenhum lançamento do Controle de Férias.</div>' +
+      '<label class="btn btn-primary btn-sm" style="cursor:pointer;">📥 Importar PDFs da contabilidade<input type="file" accept=".pdf" multiple style="display:none;" onchange="fpCtbImportar(this)"></label> <span id="fp-cm" style="font-size:12.5px;"></span>' +
+      (com.length ? '<div style="max-height:420px;overflow:auto;margin-top:10px;"><table class="table" style="font-size:12px;width:100%;"><thead><tr><th>Funcionário</th><th>Empresa (PDF)</th><th>Período aquisitivo</th><th>Direito</th><th>Gozados</th><th>Restantes</th><th>Limite p/ gozo</th><th>Emissão</th></tr></thead><tbody>' +
+        com.sort(function (a, b) { return a.n.localeCompare(b.n); }).map(function (f) { var c = C[f.id]; return (c.per || []).map(function (p, i) { return '<tr>' + (i ? '<td></td><td></td>' : '<td><b>' + esc(f.n) + '</b></td><td style="font-size:11px;">' + esc(c.emp || '') + '</td>') + '<td>' + fd(p.ai) + ' a ' + fd(p.af) + '</td><td>' + esc(p.dir) + '</td><td>' + esc(p.goz) + '</td><td><b>' + esc(p.rest) + '</b></td><td>' + fd(p.lim) + '</td><td>' + (i ? '' : fd(c.emis)) + '</td></tr>'; }).join(''); }).join('') + '</tbody></table></div>' : '<p style="margin-top:10px;color:var(--gray-500);">Nenhum PDF importado ainda.</p>');
+  }
+  function script(src) { return new Promise(function (ok, er) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = er; document.head.appendChild(s); }); }
+  async function linhasPdf(file) {
+    if (!window.pdfjsLib) await script('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
+    if (!pdfjsLib.GlobalWorkerOptions.workerSrc) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    var doc = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise, out = [];
+    for (var p = 1; p <= doc.numPages; p++) { var tc = await (await doc.getPage(p)).getTextContent(), R = {}; tc.items.forEach(function (it) { if (!String(it.str).trim()) return; var y = Math.round(it.transform[5] / 3) * 3; (R[y] = R[y] || []).push(it); }); Object.keys(R).map(Number).sort(function (a, b) { return b - a; }).forEach(function (y) { out.push(R[y].sort(function (a, b) { return a.transform[4] - b.transform[4]; }).map(function (i) { return i.str; }).join(' ').replace(/\s+/g, ' ').trim()); }); }
+    return out;
+  }
+  function parseCtb(linhas) {
+    var emp = '', emis = '', pessoas = [], cur = null, D = '(\\d{2}\\/\\d{2}\\/\\d{4})';
+    var rePer = new RegExp(D + '\\s+' + D + '[\\s.\\/]*?\\s([\\d,]+)\\s+([\\d,]+)\\s+([\\d,]+)\\s+' + D);
+    linhas.forEach(function (l, i) {
+      if (!emp && /LTDA|EIRELI|S\/A|\bME\b/i.test(l) && !/licenciado/i.test(l)) emp = l.replace(/\s+\d.*$/, '').trim();
+      var me = l.match(/Emiss[aã]o:?\s*(\d{2}\/\d{2}\/\d{4})/i) || (/Data base/i.test(l) ? null : null); if (me) emis = iso(me[1]);
+      var mh = l.match(/^(\d{1,6})\s+([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ .']+?)\s+(\d{2}\/\d{2}\/\d{4})\s+(\d{2}\/\d{2}\/\d{4})/);
+      if (mh) { cur = { cod: mh[1], n: mh[2].trim(), adm: iso(mh[3]), per: [] }; pessoas.push(cur); }
+      if (!cur) return;
+      var resto = mh ? l.slice(l.indexOf(mh[4]) + mh[4].length) : l, m = resto.match(rePer);
+      if (m) cur.per.push({ ai: iso(m[1]), af: iso(m[2]), dir: m[3], goz: m[4], rest: m[5], lim: iso(m[6]) });
+    });
+    if (!emis) { var t = linhas.join(' '), m2 = t.match(/(\d{2}\/\d{2}\/\d{4})\s*(?:CNPJ|Data base)/); if (m2) emis = iso(m2[1]); }
+    return { emp: emp, emis: emis, pessoas: pessoas.filter(function (p) { return p.per.length; }) };
+  }
+  function acharFunc(p) {
+    var F = (DB.g('funcionarios') || []).filter(function (f) { return !f._ext; }), n = nrm(p.n);
+    var cand = F.filter(function (f) { return nrm(f.n) === n; });
+    if (!cand.length) { var t = n.split(' '); cand = F.filter(function (f) { var w = nrm(f.n).split(' '); return w[0] === t[0] && t.slice(1).filter(function (x) { return x.length > 2; }).every(function (x) { return w.indexOf(x) !== -1; }); }); }
+    if (cand.length > 1 && p.adm) { var c2 = cand.filter(function (f) { return f.adm === p.adm; }); if (c2.length) cand = c2; }
+    if (cand.length > 1) { var at = cand.filter(function (f) { return f.st !== 'Desligado'; }); if (at.length) cand = at; }
+    return cand[0] || null;
+  }
+  window.fpCtbImportar = async function (inp) {
+    var files = Array.prototype.slice.call(inp.files || []); inp.value = ''; if (!files.length) return;
+    var cm = el('fp-cm'); cm.innerHTML = '⏳ Lendo ' + files.length + ' PDF(s)…';
+    var C = Object.assign({}, ctb()), ok = 0, nao = [], arqs = 0;
+    for (var i = 0; i < files.length; i++) {
+      try {
+        var R = parseCtb(await linhasPdf(files[i])); if (!R.pessoas.length) { nao.push(files[i].name + ' (não reconheci o relatório)'); continue; } arqs++;
+        R.pessoas.forEach(function (p) { var f = acharFunc(p); if (!f) { nao.push(p.n); return; } C[f.id] = { n: f.n, emp: R.emp, emis: R.emis, per: p.per, arq: files[i].name, em: new Date().toISOString() }; ok++; });
+      } catch (e) { console.error(e); nao.push(files[i].name + ' (erro ao ler)'); }
+    }
+    DB.so(KC, C); render();
+    el('fp-cm').innerHTML = '✅ ' + arqs + ' PDF(s) · ' + ok + ' funcionário(s) atualizado(s)' + (nao.length ? '<br><span style="color:#b26a00;">Não encontrados no cadastro: ' + esc(nao.join(', ')) + '</span>' : '');
+  };
+  window.fpCtbParse = parseCtb; window.fpCtbLinhas = linhasPdf;
+
+  // botão no Controle de Férias + busca automática das respostas
+  function botao() {
+    var s = el('sec-ferias'); if (!s || el('btn-ferprog')) return;
+    var b = s.querySelector('.card-header button[onclick="ferNovo()"]'); if (!b) return;
+    b.insertAdjacentHTML('beforebegin', '<button class="btn btn-outline" id="btn-ferprog" onclick="fpAbrir()" title="Enviar aos gerentes pelo WhatsApp para programarem as férias das equipes">📲 Programação pelos gerentes</button>');
+  }
+  var _rd = window.rdFer, ultBusca = 0;
+  if (typeof _rd === 'function') window.rdFer = function () {
+    var r = _rd.apply(this, arguments); try { botao(); } catch (e) {}
+    if (Date.now() - ultBusca > 10 * 60000 && lotes().some(function (l) { return l.ativo !== false && (!l.prazo || l.prazo >= soma(hoje(), -30)); })) { ultBusca = Date.now(); setTimeout(function () { fpBuscar(true); }, 800); }
+    return r;
+  };
+  setTimeout(botao, 1500); setTimeout(botao, 4000);
 })();
 </script>
 
