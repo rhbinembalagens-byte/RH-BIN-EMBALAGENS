@@ -15120,7 +15120,7 @@ function abrirManual() {
         <li>Em <strong>Férias</strong>, botão <strong>📲 Programação pelos gerentes</strong>.</li>
         <li><strong>📥 Saldos da contabilidade:</strong> importe os PDFs "Programação de Férias" (um por empresa, pode escolher todos de uma vez). O sistema guarda, por funcionário, o período aquisitivo, os dias restantes e o limite para gozo — é o que o gerente vê. Não altera nada no Controle de Férias.</li>
         <li><strong>📤 Enviar aos gerentes:</strong> marque os gerentes (cargo com "gerente"); cada um recebe a equipe do <em>departamento dele</em> (empresários ficam fora). Dá para tirar pessoas da lista, definir o prazo e ver o que vai para cada um. Clique em <em>Preparar envio</em> e mande pelo WhatsApp, um por um.</li>
-        <li><strong>O gerente</strong> abre o link, vê cada pessoa com o período, o saldo, a partir de quando pode começar e a data limite, escolhe início e dias (pode dividir em até 3 períodos: um com 14 dias ou mais e os outros com 5 ou mais) e envia. O link avisa quando duas pessoas ficam de férias ao mesmo tempo e bloqueia datas fora das regras. Ele pode corrigir e reenviar até o prazo.</li>
+        <li><strong>O gerente</strong> abre o link e vê, de cada pessoa: nome, <em>período aquisitivo</em>, <em>pode programar a partir de</em>, <em>precisa começar até</em> e o quadro <em>dias de direito − dias já gozados = dias restantes</em> (direito e gozados vêm do PDF da contabilidade e do que já está lançado no sistema). Ele escolhe início e dias (pode dividir em até 3 períodos: um com 14 dias ou mais e os outros com 5 ou mais) e envia. O link avisa quando duas pessoas ficam de férias ao mesmo tempo e bloqueia datas fora das regras. Ele pode corrigir e reenviar até o prazo.</li>
         <li><strong>A resposta fica salva no Drive</strong> (RH BIN Embalagens › Férias › Programações dos gerentes, em planilha) e o sistema busca sozinho ao abrir Férias (ou em <em>📋 Envios e respostas › 🔄 Buscar respostas</em>). Entra no Controle de Férias como <strong>📝 Programado pelo gerente · aguardando RH</strong>.</li>
         <li><strong>✅ Autorizar:</strong> na própria linha do Controle de Férias ou na aba Autorizar (uma a uma ou todas). Autorizado vira ⚪ Programada com "✅ Autorizado pelo RH". <strong>✖ Recusar</strong> pede o motivo e volta para 🟡 A programar. Para ajustar uma data antes de autorizar, use ✏️.</li>
         <li>Usa o Apps Script das assinaturas — depois desta versão é preciso <strong>atualizar o código do Apps Script</strong> e publicar nova versão.</li>
@@ -15147,7 +15147,7 @@ td{padding:8px 14px;border-bottom:1px solid #eee;vertical-align:top;}
 @media print{body{background:#fff;}.btn-print,.indice{display:none;}.sec{box-shadow:none;border:1px solid #eee;page-break-inside:avoid;}
 .topo,th,.sec h2{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
 </style></head><body>
-<div class="topo"><div><h1>📘 Manual do Sistema de RH</h1><p>${emp} · Guia de uso · Versão 6.1 · atualizado em 29/12/2026</p></div>
+<div class="topo"><div><h1>📘 Manual do Sistema de RH</h1><p>${emp} · Guia de uso · Versão 6.2 · atualizado em 29/12/2026</p></div>
 <button class="btn-print" onclick="window.print()">🖨️ Exportar PDF</button></div>
 <div class="container"><div class="indice"><h2>📋 Índice</h2><div class="indice-grid">
 ${secoes.map(function (x) { return '<a href="#' + x[0] + '">' + x[1] + '</a>'; }).join('')}
@@ -33819,17 +33819,17 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       if (r.st !== 'A programar' || r.ini || r.prog) return;
       var c = C.find(function (x) { return x.ai === r.ai; });
       if (C.length && !c) return;   // com o PDF da contabilidade, vale o período que ela informa
-      var dias = c ? Math.round(n0(c.rest)) : Math.round(n0(r.dias) || 30), tk = tomado(r.ai);
-      if (tk > 0) dias = Math.min(dias, 30 - tk);
+      // direito = gozados + restantes informados pela contabilidade (sem o PDF: 30); gozados = o maior entre contabilidade e o que já está lançado no sistema
+      var dir = c ? Math.round(n0(c.goz) + n0(c.rest)) : 30, goz = Math.round(Math.max(c ? n0(c.goz) : 0, tomado(r.ai), n0(r.saldoAnt))), dias = Math.max(0, dir - goz);
       if (c) vistos[c.ai] = 1;
-      if (dias > 0) out.push({ k: r.id, fid: f.id, n: f.n, car: f.car || r.car || '', per: r.per || '', ai: r.ai || '', af: r.af || '', lim: (c && c.lim) || r.lim || '', dias: Math.min(30, dias), adm: f.adm || '' });
+      if (dias > 0) out.push({ k: r.id, fid: f.id, n: f.n, car: f.car || r.car || '', per: r.per || '', ai: r.ai || '', af: r.af || '', lim: (c && c.lim) || r.lim || '', dir: dir, goz: goz, dias: Math.min(30, dias), adm: f.adm || '' });
     });
     // períodos que a contabilidade informa e o sistema ainda não tem
     C.forEach(function (c) {
       if (vistos[c.ai] || !(n0(c.rest) > 0)) return;
       if (R.some(function (r) { return r.ai === c.ai && (r.ini || r.st !== 'A programar'); })) return;
       var a = +String(c.ai).slice(0, 4);
-      out.push({ k: 'new:' + f.id + ':' + c.ai, fid: f.id, n: f.n, car: f.car || '', per: a + '/' + (a + 1), ai: c.ai, af: c.af, lim: c.lim, dias: Math.min(30, Math.round(n0(c.rest))), adm: f.adm || '' });
+      out.push({ k: 'new:' + f.id + ':' + c.ai, fid: f.id, n: f.n, car: f.car || '', per: a + '/' + (a + 1), ai: c.ai, af: c.af, lim: c.lim, dir: Math.round(n0(c.goz) + n0(c.rest)), goz: Math.round(n0(c.goz)), dias: Math.min(30, Math.round(n0(c.rest))), adm: f.adm || '' });
     });
     return out.sort(function (a, b) { return String(a.lim).localeCompare(String(b.lim)); });
   }
@@ -33867,12 +33867,12 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
       return '<div style="border:1.5px solid ' + (on ? '#1f8a4c' : 'var(--gray-200,#e5e5e5)') + ';border-radius:10px;padding:9px 12px;margin-bottom:8px;' + (on ? 'background:#f6fbf6;' : '') + '">' +
         '<label style="display:flex;gap:8px;align-items:center;text-transform:none;margin:0;font-size:13.5px;cursor:pointer;"><input type="checkbox" style="width:auto;"' + (on ? ' checked' : '') + ' onchange="fpSel(\'' + g.id + '\',this.checked)"> <b>' + esc(g.n) + '</b> · ' + esc(D[g.dep] || 'sem departamento') + ' · ' + (telWa(g.tel) ? esc(g.tel) : '<span style="color:#c62828;">sem celular</span>') +
         '<span style="margin-left:auto;font-size:12px;color:var(--gray-600);">' + eq.length + ' na equipe · <b>' + itens.length + '</b> período(s) a programar</span></label>' +
-        (on ? '<div style="margin-top:6px;max-height:220px;overflow:auto;"><table class="table" style="font-size:12px;width:100%;"><thead><tr><th></th><th>Funcionário</th><th>Período aquisitivo</th><th>Saldo</th><th>Começar até</th></tr></thead><tbody>' +
+        (on ? '<div style="margin-top:6px;max-height:220px;overflow:auto;"><table class="table" style="font-size:12px;width:100%;"><thead><tr><th></th><th>Funcionário</th><th>Período aquisitivo</th><th>Pode programar a partir de</th><th>Direito</th><th>Já gozados</th><th>Restantes</th><th>Começar até</th></tr></thead><tbody>' +
           (eq.length ? eq.map(function (f) {
             var p = pendentes(f), dentro = !FORA[f.id];
             return '<tr' + (dentro ? '' : ' style="opacity:.45;"') + '><td><input type="checkbox" style="width:auto;"' + (dentro ? ' checked' : '') + ' onchange="fpFora(\'' + f.id + '\',!this.checked)"></td><td><b>' + esc(f.n) + '</b><div style="font-size:11px;color:var(--gray-500);">' + esc(f.car || '') + '</div></td>' +
-              (p.length ? '<td>' + p.map(function (x) { return fd(x.ai) + ' a ' + fd(x.af); }).join('<br>') + '</td><td>' + p.map(function (x) { return x.dias + ' dias'; }).join('<br>') + '</td><td>' + p.map(function (x) { return '<span style="' + (x.lim && x.lim <= soma(hoje(), 60) ? 'color:#c62828;font-weight:700;' : '') + '">' + fd(x.lim) + '</span>'; }).join('<br>') + '</td>' : '<td colspan="3" style="color:var(--gray-500);">nada a programar agora</td>') + '</tr>';
-          }).join('') : '<tr><td colspan="5">Ninguém no departamento deste gerente.</td></tr>') + '</tbody></table></div>' : '') + '</div>';
+              (p.length ? '<td>' + p.map(function (x) { return fd(x.ai) + ' a ' + fd(x.af); }).join('<br>') + '</td><td>' + p.map(function (x) { return fd(soma(x.af, 1)); }).join('<br>') + '</td><td>' + p.map(function (x) { return (x.dir != null ? x.dir : 30) + ' dias'; }).join('<br>') + '</td><td>' + p.map(function (x) { return (x.goz || 0) + ' dias'; }).join('<br>') + '</td><td><b>' + p.map(function (x) { return x.dias + ' dias'; }).join('<br>') + '</b></td><td>' + p.map(function (x) { return '<span style="' + (x.lim && x.lim <= soma(hoje(), 60) ? 'color:#c62828;font-weight:700;' : '') + '">' + fd(x.lim) + '</span>'; }).join('<br>') + '</td>' : '<td colspan="6" style="color:var(--gray-500);">nada a programar agora</td>') + '</tr>';
+          }).join('') : '<tr><td colspan="8">Ninguém no departamento deste gerente.</td></tr>') + '</tbody></table></div>' : '') + '</div>';
     }).join('') || '<p>Nenhum funcionário com "gerente" no cargo.</p>';
     var n = Object.keys(SEL).filter(function (k) { return SEL[k]; }).length;
     return h + '<div style="display:flex;gap:8px;align-items:center;margin-top:10px;"><button class="btn btn-primary" onclick="fpCriar()"' + (n ? '' : ' disabled') + '>📲 Preparar envio para ' + n + ' gerente(s)</button><span id="fp-msg" style="font-size:12.5px;"></span></div>';
