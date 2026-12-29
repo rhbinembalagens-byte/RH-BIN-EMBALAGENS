@@ -15124,6 +15124,15 @@ function abrirManual() {
         <li><strong>A resposta fica salva no Drive</strong> (RH BIN Embalagens › Férias › Programações dos gerentes, em planilha) e o sistema busca sozinho ao abrir Férias (ou em <em>📋 Envios e respostas › 🔄 Buscar respostas</em>). Entra no Controle de Férias como <strong>📝 Programado pelo gerente · aguardando RH</strong>.</li>
         <li><strong>✅ Autorizar:</strong> na própria linha do Controle de Férias ou na aba Autorizar (uma a uma ou todas). Autorizado vira ⚪ Programada com "✅ Autorizado pelo RH". <strong>✖ Recusar</strong> pede o motivo e volta para 🟡 A programar. Para ajustar uma data antes de autorizar, use ✏️.</li>
         <li>Usa o Apps Script das assinaturas — depois desta versão é preciso <strong>atualizar o código do Apps Script</strong> e publicar nova versão.</li>
+      </ul>`],
+    ['s43', '43. 📋 Avaliação de experiência preenchida pelo gestor (WhatsApp)', `
+      <ul>
+        <li>Em <strong>Período de Experiência</strong>, cada pessoa (CLT, Agência e Sem registro) tem o botão <strong>📲 Enviar ao gestor (online)</strong>. O sistema sugere o gestor (campo Gestor do cadastro ou o gerente do departamento) e o WhatsApp dele — dá para trocar.</li>
+        <li>O gestor recebe um link e preenche no celular: notas de 1 a 5 nos 8 critérios do formulário (com observação), resultado (<em>Efetivar</em>, <em>Prorrogar</em> — só nos 45 dias — ou <em>Desligar</em>), parecer e confirmação com o nome.</li>
+        <li>Ao enviar, a avaliação é <strong>salva no Drive em PDF</strong> na pasta do funcionário (Funcionários › nome › Avaliação de experiência) e o sistema recebe a resposta sozinho (ao abrir, a cada 15 minutos e ao abrir Experiência).</li>
+        <li><strong>Alertas:</strong> no Dashboard aparece <em>📋 Avaliação de experiência preenchida pelo gestor</em> (até você abrir) e <em>⌛ Experiência vencendo</em> — de 10 dias antes até 5 dias depois do vencimento, com a situação da avaliação: não enviada, enviada aguardando ou preenchida. Também aparece um aviso na tela (e notificação do navegador, se você permitir) quando o gestor preenche.</li>
+        <li>Na tabela: <em>📨 Enviada · aguardando</em> (🔁 reenviar) ou <em>📋 Preenchida · resultado · média</em> — clique para ver as notas, o parecer e abrir o PDF.</li>
+        <li>Usa o Apps Script das assinaturas — depois desta versão é preciso <strong>atualizar o código do Apps Script</strong> e publicar nova versão.</li>
       </ul>`]
   ];
   var html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -15147,7 +15156,7 @@ td{padding:8px 14px;border-bottom:1px solid #eee;vertical-align:top;}
 @media print{body{background:#fff;}.btn-print,.indice{display:none;}.sec{box-shadow:none;border:1px solid #eee;page-break-inside:avoid;}
 .topo,th,.sec h2{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
 </style></head><body>
-<div class="topo"><div><h1>📘 Manual do Sistema de RH</h1><p>${emp} · Guia de uso · Versão 6.2 · atualizado em 29/12/2026</p></div>
+<div class="topo"><div><h1>📘 Manual do Sistema de RH</h1><p>${emp} · Guia de uso · Versão 6.3 · atualizado em 29/12/2026</p></div>
 <button class="btn-print" onclick="window.print()">🖨️ Exportar PDF</button></div>
 <div class="container"><div class="indice"><h2>📋 Índice</h2><div class="indice-grid">
 ${secoes.map(function (x) { return '<a href="#' + x[0] + '">' + x[1] + '</a>'; }).join('')}
@@ -34082,6 +34091,179 @@ window.rhDeptoDe = function (p) { if (!p) return ''; var v = p.dep || ''; if (!v
     return r;
   };
   setTimeout(botao, 1500); setTimeout(botao, 4000);
+})();
+</script>
+
+<script>
+/* ═══════ 📋 AVALIAÇÃO DE EXPERIÊNCIA ONLINE (gestor preenche pelo WhatsApp) ═══════
+   • Em Período de Experiência, cada linha ganha "📲 Enviar ao gestor": cria um link individual
+     (Apps Script …/exec?xp=CÓDIGO) com os critérios do formulário; o gestor preenche no celular.
+   • A resposta fica no Drive (_sistema/experiencia-avaliacoes.json + PDF na pasta do funcionário) e o
+     sistema busca sozinho (ao abrir, a cada 15 min e ao abrir a Experiência), avisa e mostra no Dashboard.
+   • Lista 'exp-aval' (sincronizada): { id, pk, dias, n, ges, tel, pini, pfim, criado, env, resp, visto }        */
+(function () {
+  var K = 'exp-aval';
+  if (window.RT && RT.LIST && RT.LIST.indexOf(K) === -1) { RT.LIST.push(K); if (RT.ALL && RT.ALL.indexOf(K) === -1) RT.ALL.push(K); }
+  var CRIT = ['Pontualidade e assiduidade', 'Comprometimento e responsabilidade', 'Qualidade do trabalho realizado', 'Relacionamento interpessoal / trabalho em equipe',
+    'Iniciativa e proatividade', 'Conhecimento técnico e adaptação à função', 'Apresentação pessoal e uso do uniforme', 'Organização e zelo com materiais e equipamentos'];
+  var RES = { efetivar: '✅ Efetivar', prorrogar: '🔄 Prorrogar', desligar: '❌ Desligar' };
+  function el(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function fdx(s) { var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; }
+  function brh(s) { if (!s) return ''; var d = new Date(s); return isNaN(d) ? '' : d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }
+  function rid(n) { var a = new Uint8Array(n || 20), c = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; crypto.getRandomValues(a); return Array.prototype.map.call(a, function (b) { return c[b % c.length]; }).join(''); }
+  function url() { var u = ''; try { u = (DB.go('assdig-cfg') || {}).url || ''; } catch (e) {} return u ? u.replace(/\?.*$/, '') : ''; }
+  function telWa(t) { var d = String(t || '').replace(/\D/g, '').replace(/^0+/, ''); if (d.length === 12 || d.length === 13) d = d.replace(/^55/, ''); return d.length === 10 || d.length === 11 ? '55' + d : ''; }
+  function primeiro(n) { var s = String(n || '').trim().split(/\s+/)[0] || ''; return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase(); }
+  function nrm(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase(); }
+  function toast2(t) { if (typeof toast === 'function') try { toast(t); } catch (e) {} }
+  function L() { return DB.g(K) || []; }
+  function salvar(x) { DB.s(K, x); }
+  function hojeI() { return typeof _expHoje === 'function' ? _expHoje() : new Date().toISOString().slice(0, 10); }
+  function pessoa(pk) {
+    if (/^x:/.test(pk)) { var c = (DB.g('colab-ext') || []).find(function (x) { return 'x:' + x.id === pk; }); return c ? { p: c, adm: c.ini || c.adm, ext: true } : null; }
+    var f = (DB.g('funcionarios') || []).find(function (x) { return x.id === pk; }); return f ? { p: f, adm: f.adm, ext: false } : null;
+  }
+  function nomeDep(id) { var d = (DB.g('departamentos') || []).find(function (x) { return x.id === id; }); return d ? d.nome : ''; }
+  function nomeEmp(id) { var e = (DB.g('empresas') || []).find(function (x) { return x.id === id; }); return e ? e.razao || '' : ''; }
+  function gestorPadrao(p) {
+    var nome = p.ges || '', tel = p.geswha || '';
+    var G = (DB.g('funcionarios') || []).filter(function (f) { return !f._ext && f.st !== 'Desligado' && /GERENTE/.test(nrm(f.car)) && f.id !== p.id; });
+    var g = (nome && G.find(function (f) { return nrm(f.n).indexOf(nrm(nome).split(' ')[0]) === 0; })) || G.find(function (f) { return p.dep && f.dep === p.dep && !/SUB/.test(nrm(f.car)); }) || G.find(function (f) { return p.dep && f.dep === p.dep; });
+    if (g) { if (!nome) nome = g.n; if (!tel) tel = g.tel || ''; }
+    return { n: nome, tel: tel };
+  }
+  function atual(pk, dias) { return L().filter(function (a) { return a.pk === pk && +a.dias === +dias; }).sort(function (a, b) { return String(b.criado).localeCompare(String(a.criado)); })[0] || null; }
+
+  // ── modal de envio ──
+  var ATU = null;
+  function injetar() {
+    if (el('modal-xp')) return;
+    document.body.insertAdjacentHTML('beforeend', '<div class="modal-bg" id="modal-xp" style="z-index:1300;"><div class="modal" style="max-width:560px;"><div class="modal-header"><span class="modal-title">📲 Avaliação de experiência pelo gestor</span><button class="modal-close" onclick="closeModal(\'modal-xp\')">×</button></div><div id="xp-corpo"></div></div></div>' +
+      '<div class="modal-bg" id="modal-xpv" style="z-index:1300;"><div class="modal" style="max-width:720px;"><div class="modal-header"><span class="modal-title">📋 Avaliação preenchida pelo gestor</span><button class="modal-close" onclick="closeModal(\'modal-xpv\')">×</button></div><div id="xpv-corpo" style="max-height:70vh;overflow:auto;"></div></div></div>');
+  }
+  function abrir(id) { if (typeof openModal === 'function') openModal(id); else el(id).classList.add('open'); }
+  window.xpEnviar = function (pk, dias) {
+    injetar(); var P = pessoa(pk); if (!P) return; var p = P.p, a = atual(pk, dias), g = a ? { n: a.ges, tel: a.tel } : gestorPadrao(p);
+    var per = expPeriodos(P.adm)[+dias === 90 ? 'p90' : 'p45']; ATU = { pk: pk, dias: +dias };
+    var G = (DB.g('funcionarios') || []).filter(function (f) { return !f._ext && f.st !== 'Desligado' && /GERENTE|SUPERVIS|ENCARREG|COORDEN/.test(nrm(f.car)); }).sort(function (x, y) { return x.n.localeCompare(y.n); });
+    el('xp-corpo').innerHTML = (!url() ? '<div style="color:#c62828;font-size:13px;margin-bottom:8px;">Configure o Apps Script em Gerar Documentos ▸ 📲 Assinaturas digitais ▸ ⚙️ Configuração.</div>' : '') +
+      '<div style="font-size:13.5px;line-height:1.7;margin-bottom:8px;"><b>' + esc(p.n) + '</b> · ' + esc(p.car || '') + '<br>Experiência de <b>' + dias + ' dias</b>: ' + fdx(per.ini) + ' a ' + fdx(per.fim) + ' · vence <b style="color:#b71c1c;">' + fdx(per.fim) + '</b></div>' +
+      '<div class="form-grid"><div class="form-group"><label>Gestor que vai avaliar</label><input id="xp-gn" value="' + esc(g.n) + '" list="xp-gl" onchange="xpGestor(this.value)"><datalist id="xp-gl">' + G.map(function (f) { return '<option value="' + esc(f.n) + '">' + esc(f.car) + '</option>'; }).join('') + '</datalist></div>' +
+      '<div class="form-group"><label>WhatsApp do gestor</label><input id="xp-gt" value="' + esc(g.tel) + '" placeholder="(11) 90000-0000"></div></div>' +
+      (a ? '<div style="font-size:12px;color:var(--gray-600);margin:4px 0 8px;">Já existe um link para este período' + (a.env ? ' (enviado ' + brh(a.env.em) + ')' : '') + (a.resp ? ' — <b>já preenchido</b>' : '') + '. Enviar de novo usa o mesmo link.</div>' : '') +
+      '<div class="modal-footer"><button class="btn btn-outline" onclick="closeModal(\'modal-xp\')">Cancelar</button><button class="btn btn-outline" onclick="xpCriar(false)">📋 Copiar mensagem</button><button class="btn btn-whatsapp" onclick="xpCriar(true)">💬 Enviar pelo WhatsApp</button></div>';
+    abrir('modal-xp');
+  };
+  window.xpGestor = function (n) { var f = (DB.g('funcionarios') || []).find(function (x) { return x.n === n; }); if (f && f.tel && !el('xp-gt').value) el('xp-gt').value = f.tel; else if (f && f.tel) el('xp-gt').value = f.tel; };
+  function msg(a) {
+    return 'Olá, ' + primeiro(a.ges) + '! 👋 Aqui é o RH da *BIN Embalagens*.\n\nPrecisamos da sua *avaliação de experiência (' + a.dias + ' dias)* de *' + a.n + '*.\n📅 O período vence em *' + fdx(a.pfim) + '*.\n\n👉 Preencha aqui (leva 2 minutos): ' + url() + '?xp=' + a.id + '\n\nA avaliação vai direto para o RH. Obrigado! 💛';
+  }
+  window.xpCriar = function (wa) {
+    var gn = el('xp-gn').value.trim(), gt = el('xp-gt').value.trim(); if (!gn) { alert('Informe o gestor.'); return; }
+    if (wa && !telWa(gt)) { alert('Informe o WhatsApp do gestor (DDD + número).'); return; }
+    if (!url() || !window.rhAdCall) { alert('Configure o Apps Script primeiro (📲 Assinaturas digitais ▸ ⚙️ Configuração).'); return; }
+    var P = pessoa(ATU.pk), p = P.p, per = expPeriodos(P.adm)[ATU.dias === 90 ? 'p90' : 'p45'], lista = L(), a = atual(ATU.pk, ATU.dias);
+    var win = wa ? window.open('', '_blank') : null;
+    if (!a) { a = { id: rid(20), pk: ATU.pk, dias: ATU.dias, criado: new Date().toISOString(), env: null, resp: null, visto: false }; lista.push(a); }
+    else a = lista.find(function (x) { return x.id === a.id; });
+    Object.assign(a, { n: p.n, ges: gn, tel: gt, pini: per.ini, pfim: per.fim });
+    rhAdCall({ acao: 'expPublicar', itens: [{ id: a.id, n: p.n, cpf: p.cpf || '', car: p.car || '', dep: nomeDep(p.dep), emp: nomeEmp(p.emp), adm: P.adm, dias: a.dias, pini: per.ini, pfim: per.fim, ges: gn, crit: CRIT }] })
+      .then(function () {
+        a.env = { em: new Date().toISOString(), n: ((a.env && a.env.n) || 0) + (wa ? 1 : 0) }; salvar(lista);
+        try { localStorage.setItem('exp_env_' + (/^x:/.test(a.pk) ? a.pk.slice(2) : a.pk) + '_' + a.dias, '1'); } catch (e) {}
+        var t = msg(a);
+        if (wa) { var u = 'https://wa.me/' + telWa(gt) + '?text=' + encodeURIComponent(t); if (win) win.location = u; else window.open(u, '_blank'); }
+        else if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { toast2('✔ Mensagem copiada — cole no WhatsApp do gestor'); }, function () { prompt('Copie:', t); }); else prompt('Copie:', t);
+        closeModal('modal-xp'); rerender();
+      }).catch(function (e) { if (win) win.close(); alert('❌ ' + (e.message || e) + (/desconhecida/i.test(String(e.message)) ? '\nAtualize o código do Apps Script e publique uma nova versão.' : '')); });
+  };
+
+  // ── ver resposta ──
+  window.xpVer = function (id) {
+    injetar(); var lista = L(), a = lista.find(function (x) { return x.id === id; }); if (!a || !a.resp) return; var r = a.resp;
+    el('xpv-corpo').innerHTML = '<div style="font-size:13.5px;line-height:1.7;"><b>' + esc(a.n) + '</b> · experiência ' + a.dias + ' dias (' + fdx(a.pini) + ' a ' + fdx(a.pfim) + ')<br>Preenchida por <b>' + esc(r.nome) + '</b> em ' + brh(r.em) + '</div>' +
+      '<table class="table" style="font-size:12.5px;width:100%;margin:8px 0;"><thead><tr><th>Critério</th><th>Nota</th><th>Observação</th></tr></thead><tbody>' +
+      CRIT.map(function (c, i) { return '<tr><td>' + esc(c) + '</td><td style="text-align:center;"><b>' + (r.notas[i] || '—') + '</b></td><td>' + esc((r.obs || [])[i] || '') + '</td></tr>'; }).join('') + '</tbody></table>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;font-size:14px;"><div style="flex:1;border:1px solid #e5e5e5;border-radius:9px;padding:8px 12px;">Média<br><b style="font-size:20px;">' + String(r.media).replace('.', ',') + '</b> / 5</div><div style="flex:2;border:1px solid #e5e5e5;border-radius:9px;padding:8px 12px;">Resultado indicado<br><b style="font-size:18px;">' + (RES[r.res] || r.res) + '</b></div></div>' +
+      '<div style="margin-top:8px;font-size:13px;"><b>Parecer do gestor:</b><div style="border:1px solid #eee;border-radius:8px;padding:8px 10px;margin-top:4px;white-space:pre-wrap;">' + esc(r.parecer || '—') + '</div></div>' +
+      '<div class="modal-footer">' + (r.pdf ? '<a class="btn btn-outline" href="' + esc(r.pdf) + '" target="_blank">📄 PDF no Drive</a>' : '<span style="font-size:12px;color:#b26a00;">PDF não foi gerado no Drive' + (r.pdfErro ? ' (' + esc(r.pdfErro) + ')' : '') + '</span>') + '<button class="btn btn-primary" onclick="closeModal(\'modal-xpv\')">OK</button></div>';
+    if (!a.visto) { a.visto = new Date().toISOString(); salvar(lista); setTimeout(function () { try { updDash(); } catch (e) {} rerender(); }, 50); }
+    abrir('modal-xpv');
+  };
+
+  // ── buscar respostas ──
+  var buscando = false, ult = 0;
+  window.xpBuscar = function (quieto) {
+    if (buscando || !url() || !window.rhAdCall) return Promise.resolve();
+    var lim = new Date(Date.now() - 150 * 86400000).toISOString(), P = L().filter(function (a) { return a.env && String(a.criado) >= lim; });
+    if (!P.length) return Promise.resolve();
+    buscando = true; ult = Date.now();
+    return rhAdCall({ acao: 'expStatus', ids: P.map(function (a) { return a.id; }) }).then(function (j) {
+      var st = j.status || {}, lista = L(), novos = [];
+      lista.forEach(function (a) { var s = st[a.id]; if (s && s.resp && (!a.resp || a.resp.em !== s.resp.em)) { a.resp = s.resp; a.visto = false; novos.push(a); } });
+      if (novos.length) {
+        salvar(lista);
+        toast2('📋 ' + novos.length + ' avaliação(ões) de experiência preenchida(s) pelo gestor: ' + novos.map(function (a) { return primeiro(a.n); }).join(', '));
+        try { if ('Notification' in window && Notification.permission === 'granted') new Notification('Avaliação de experiência preenchida', { body: novos.map(function (a) { return a.n + ' (' + a.dias + ' dias): ' + (RES[a.resp.res] || ''); }).join('\n') }); } catch (e) {}
+        try { updDash(); } catch (e) {} rerender();
+      } else if (!quieto) toast2('Nenhuma avaliação nova.');
+    }).catch(function (e) { if (!quieto) alert('❌ ' + (e.message || e)); }).then(function () { buscando = false; });
+  };
+  setTimeout(function () { xpBuscar(true); }, 6000);
+  setInterval(function () { xpBuscar(true); }, 15 * 60000);
+
+  // ── coluna nas tabelas de experiência ──
+  function celula(pk, dias) {
+    var a = atual(pk, dias), h = '';
+    if (a && a.resp) h = '<div style="margin-top:4px;font-size:11px;"><button class="btn btn-sm" style="background:#e8f5e9;color:#1b5e20;border:1px solid #a5d6a7;padding:2px 8px;font-size:11px;" onclick="xpVer(\'' + a.id + '\')">📋 Preenchida · ' + (RES[a.resp.res] || '') + ' · ' + String(a.resp.media).replace('.', ',') + '</button>' + (a.visto ? '' : ' <b style="color:#c62828;">NOVA</b>') + '</div>';
+    else if (a && a.env) h = '<div style="margin-top:4px;font-size:11px;color:#b26a00;">📨 Enviada a ' + esc(primeiro(a.ges)) + ' ' + fdx(String(a.env.em).slice(0, 10)) + ' · aguardando <button class="btn-icon" title="Reenviar" onclick="xpEnviar(\'' + pk + '\',' + dias + ')">🔁</button></div>';
+    else h = '<div style="margin-top:4px;"><button class="btn btn-sm" style="background:#25d366;color:#fff;border:0;padding:3px 9px;font-size:11px;white-space:nowrap;" onclick="xpEnviar(\'' + pk + '\',' + dias + ')">📲 Enviar ao gestor (online)</button></div>';
+    return h;
+  }
+  function decorar() {
+    [['tb-e45', 45], ['tb-e90', 90]].forEach(function (t) {
+      var tb = el(t[0]); if (!tb) return;
+      tb.querySelectorAll('button[data-fid][data-dias]').forEach(function (b) { var td = b.closest('td'); if (!td || td.querySelector('.xp-cel')) return; var d = document.createElement('div'); d.className = 'xp-cel'; d.innerHTML = celula(b.dataset.fid, +b.dataset.dias); td.appendChild(d); });
+    });
+    var tx = el('cx-exp-tb'); if (tx) tx.querySelectorAll('button[onclick^="cxEnvio("]').forEach(function (b) {
+      var m = b.getAttribute('onclick').match(/cxEnvio\('([^']+)',(\d+)\)/); if (!m) return; var td = b.closest('td'); if (td.querySelector('.xp-cel')) return;
+      var d = document.createElement('div'); d.className = 'xp-cel'; d.innerHTML = celula('x:' + m[1], +m[2]); td.appendChild(d);
+    });
+  }
+  function rerender() { try { if (el('sec-experiencia') && el('sec-experiencia').classList.contains('active')) rdExp(); } catch (e) {} }
+  var _rdExp = window.rdExp;
+  if (typeof _rdExp === 'function') window.rdExp = function () { var r = _rdExp.apply(this, arguments); try { decorar(); } catch (e) { console.error(e); } if (Date.now() - ult > 3 * 60000) setTimeout(function () { xpBuscar(true); }, 300); return r; };
+  var _rdX = window.rdExpExt;
+  if (typeof _rdX === 'function') window.rdExpExt = function () { var r = _rdX.apply(this, arguments); try { decorar(); } catch (e) {} return r; };
+
+  // ── Dashboard: vencimentos com a situação da avaliação + avaliações preenchidas ──
+  function linhasVenc() {
+    var h = hojeI(), out = [];
+    (DB.g('funcionarios') || []).forEach(function (f) { if (f._ext || f.st === 'Desligado' || !f.adm) return; [45, 90].forEach(function (d) { var per = expPeriodos(f.adm)[d === 90 ? 'p90' : 'p45'], ate = _expDif(h, per.fim); if (_expDif(per.ini, h) >= 0 && ate >= -5 && ate <= 10) out.push({ pk: f.id, n: f.n, dias: d, fim: per.fim, ate: ate }); }); });
+    (DB.g('colab-ext') || []).forEach(function (c) { if ((c.st || 'Ativo') !== 'Ativo' || !c.ini) return; [45, 90].forEach(function (d) { var per = expPeriodos(c.ini)[d === 90 ? 'p90' : 'p45'], ate = _expDif(h, per.fim); if (_expDif(per.ini, h) >= 0 && ate >= -5 && ate <= 10) out.push({ pk: 'x:' + c.id, n: c.n, dias: d, fim: per.fim, ate: ate }); }); });
+    return out.sort(function (a, b) { return a.fim.localeCompare(b.fim); });
+  }
+  window.xpIr = function () { var ni = document.querySelector('.nav-item[onclick*="experiencia"]'); if (typeof nav === 'function') nav('experiencia', ni || document.createElement('div')); };
+  var _ud = window.updDash;
+  if (typeof _ud === 'function') window.updDash = function () {
+    var r = _ud.apply(this, arguments);
+    try {
+      var box = el('alertas'); if (!box) return r; var o = el('xp-alerta'); if (o) o.remove();
+      var V = linhasVenc(), N = L().filter(function (a) { return a.resp && !a.visto; });
+      if (!V.length && !N.length) return r;
+      var h = '<div class="alert alert-warning" id="xp-alerta" style="display:block;">';
+      if (N.length) h += '<div style="margin-bottom:' + (V.length ? '8px' : '0') + ';">📋 <strong>Avaliação de experiência preenchida pelo gestor:</strong> ' + N.map(function (a) { return '<a href="javascript:void(0)" onclick="xpVer(\'' + a.id + '\')" style="font-weight:700;">' + esc(a.n) + ' (' + a.dias + 'd · ' + (RES[a.resp.res] || '') + ')</a>'; }).join(' · ') + '</div>';
+      if (V.length) h += '<div style="cursor:pointer;" onclick="xpIr()">⌛ <strong>Experiência vencendo:</strong><div style="font-size:12.5px;line-height:1.7;margin-top:2px;">' + V.map(function (x) {
+        var a = atual(x.pk, x.dias), s = a && a.resp ? '✅ avaliação preenchida (' + (RES[a.resp.res] || '') + ')' : a && a.env ? '📨 enviada ao gestor, aguardando' : '<b style="color:#c62828;">⏳ avaliação não enviada</b>';
+        return '<b>' + esc(x.n) + '</b> — ' + x.dias + ' dias ' + (x.ate < 0 ? '<b style="color:#c62828;">venceu há ' + (-x.ate) + 'd</b>' : x.ate === 0 ? '<b style="color:#c62828;">vence HOJE</b>' : 'vence em ' + x.ate + 'd') + ' (' + fdx(x.fim) + ') · ' + s;
+      }).join('<br>') + '</div></div>';
+      h += '</div>'; if (!box.querySelector('.alert')) box.innerHTML = ''; box.insertAdjacentHTML('afterbegin', h);
+    } catch (e) { console.error(e); }
+    return r;
+  };
+  // pede permissão de notificação do navegador uma vez (para avisar quando o gestor preencher)
+  setTimeout(function () { try { if ('Notification' in window && Notification.permission === 'default' && L().some(function (a) { return a.env && !a.resp; })) Notification.requestPermission(); } catch (e) {} }, 9000);
 })();
 </script>
 
